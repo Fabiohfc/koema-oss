@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {ComponentPropsWithRef,ReactNode} from 'react';
-import {faixaDoAudio,fimDoTrecho} from './recorteReuniao';
-import type {FaixaAudio} from './recorteReuniao';
+import {faixaDoAudio,fimDoTrecho} from './recorteReuniaoAudio';
+import type {FaixaAudio} from './recorteReuniaoAudio';
 
 type AudioControlado=Pick<ComponentPropsWithRef<'audio'>,
  'ref'|'onLoadedMetadata'|'onDurationChange'|'onTimeUpdate'|'onEnded'|'onSeeking'|'onPause'|'onError'>;

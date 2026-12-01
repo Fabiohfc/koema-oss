@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileAudio } from 'lucide-react';
 import { erroLegivel, manda } from './api';
-import { criarRevisaoAudio } from './vozArquivo.mjs';
+import { criarRevisaoAudio } from './vozArquivoRevisao.mjs';
 
 export interface EstadoVozArquivo {
  transcrever: { disponivel: boolean };

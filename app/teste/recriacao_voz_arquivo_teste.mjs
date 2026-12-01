@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const salvo=()=>import('../src/v2/vozArquivo.mjs');
+const salvo=()=>import('../src/v2/vozArquivoRevisao.mjs');
 const arquivo={type:'audio/x-wav',name:'amostra-sintetica.wav',size:180};
 const voz={audio_bytes:256*1024,formatos:['audio/wav','audio/ogg','audio/mpeg']};
 const escreva=()=>new Promise((resolve)=>setImmediate(resolve));

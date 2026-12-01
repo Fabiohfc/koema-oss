@@ -3,7 +3,7 @@ import { RuntimeArea } from './RuntimeArea';
 import BuscaComOrigem from './BuscaComOrigem';
 import Presenca from './koema/Presenca';
 import VozArquivo, { type EstadoVozArquivo } from './VozArquivo';
-import { anexaTranscricao } from './vozArquivo.mjs';
+import { anexaTranscricao } from './vozArquivoRevisao.mjs';
 import FalhaResposta from './FalhaResposta';
 import { OuvirResposta } from './Voz';
 import { estadoConversa } from './koema/estado';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const mod=()=>import('../src/v2/recorteReuniao.ts');
+const mod=()=>import('../src/v2/recorteReuniaoAudio.ts');
 test('intervalo de áudio depende de metadado real, segundos explícitos e intervalo válido',async()=>{
  const {faixaDoAudio}=await mod();
  assert.deepEqual(faixaDoAudio('0.5','1.500',5),{inicio:0.5,fim:1.5});
