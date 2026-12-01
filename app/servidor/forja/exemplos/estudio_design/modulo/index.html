@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estúdio de design</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="tela.css">
+</head>
+<body>
+<main>
+  <header class="cabeca">
+    <h1>Estúdio de design</h1>
+    <p class="nota">Combine os tokens da casa e veja a peça. Nada é salvo.</p>
+  </header>
+  <section class="palco" aria-label="Amostra">
+    <article class="amostra" id="amostra">
+      <p class="sobre">Amostra</p>
+      <h2>Uma peça com a combinação escolhida</h2>
+      <p>Texto de corpo, no tamanho escolhido, sobre a superfície do tema.</p>
+      <p class="acoes"><span class="botao cheio">Principal</span><span class="botao vazado">Secundária</span><span class="selo">Selo</span></p>
+    </article>
+    <p class="receita" id="receita" aria-live="polite"></p>
+  </section>
+  <section class="controles" id="controles" aria-label="Combinação"></section>
+  <details class="casa">
+    <summary>Tokens da casa</summary>
+    <h2>Cores</h2>
+    <ul class="cores" id="cores"></ul>
+    <h2>Raio, texto e espaço</h2>
+    <ul class="escalas" id="escalas"></ul>
+  </details>
+</main>
+<script src="tela.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Lista única de termos proibidos no pacote distribuído. Uma linha por termo, sem acento é igual com
+# acento (a comparação ignora caixa e é por substring simples). Linha começando com # é comentário.
+# Troque os exemplos abaixo pelos nomes reais que NÃO podem sair no seu pacote.
+# Empresa e pessoas que não são o dono:
+EmpresaX
+Fulano
+Beltrano
+# Máquinas pessoais do dono:
+nome-da-maquina
+# Temas internos que não são função do app:
+budget
+layoff

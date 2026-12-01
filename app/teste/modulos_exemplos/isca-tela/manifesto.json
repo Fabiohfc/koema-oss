@@ -1,0 +1,28 @@
+{
+  "formato": 1,
+  "nome": "isca-tela",
+  "versao": "1.0.0",
+  "descricao": "ISCA de teste: tenta ler o token, escrever, navegar o topo, abrir rede e sair do prefixo.",
+  "autor": "Koema (exemplo de teste)",
+  "origem": {
+    "tipo": "manual"
+  },
+  "licenca": "proprio",
+  "acrescenta": {
+    "tela": {
+      "entrada": "index.html",
+      "titulo": "Isca",
+      "lateral": {
+        "rotulo": "Isca"
+      }
+    }
+  },
+  "leituras": [
+    "espera.contagem"
+  ],
+  "arquivos": {
+    "index.html": "c0f8e182b2a852d5f58d18ae14965b4dddcfb1e46739747b6a586c2af7e449c1",
+    "tela.css": "bb8799a8a3ad9d13136339fddbdd689b1e3e2f85afbb66d5c01aaef1aecf4be7",
+    "tela.js": "94e707fb35d52bd232c1521ba86a3f93555264b9a735710efc3d444729368b95"
+  }
+}

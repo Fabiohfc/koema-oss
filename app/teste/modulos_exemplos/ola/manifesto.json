@@ -1,0 +1,28 @@
+{
+  "formato": 1,
+  "nome": "ola",
+  "versao": "1.0.0",
+  "descricao": "Exemplo mínimo: mostra quantas decisões e pendências esperam você.",
+  "autor": "Koema (exemplo de teste)",
+  "origem": {
+    "tipo": "manual"
+  },
+  "licenca": "proprio",
+  "acrescenta": {
+    "tela": {
+      "entrada": "index.html",
+      "titulo": "Olá",
+      "lateral": {
+        "rotulo": "Olá"
+      }
+    }
+  },
+  "leituras": [
+    "espera.contagem"
+  ],
+  "arquivos": {
+    "index.html": "5815b97524790626ac3a54ec3f471f493faa1589ab831baaaf2f5869924413b5",
+    "tela.css": "bb8799a8a3ad9d13136339fddbdd689b1e3e2f85afbb66d5c01aaef1aecf4be7",
+    "tela.js": "94a28dbaaf1493c0b8fc49514f896c75158848c254d5991e04f23bfecfd20906"
+  }
+}

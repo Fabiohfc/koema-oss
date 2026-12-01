@@ -1,0 +1,48 @@
+.ficha-agente-entrada {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    max-width: 100%;
+    color: inherit;
+    text-align: inherit;
+    border-radius: var(--k-radius-sm, 8px);
+    cursor: pointer;
+}
+.ficha-agente-entrada:focus-visible { outline: 2px solid rgb(var(--k-accent)); outline-offset: 4px; }
+.av-sala-personagem > .ficha-agente-entrada,
+[data-personagens] .ficha-agente-entrada,
+.av-grande > .ficha-agente-entrada { flex-direction: column; }
+.av-sala-cab:has(> .ficha-agente-entrada) { flex-wrap: wrap; }
+.ficha-agente-linha { flex-direction: column; align-items: stretch; cursor: default; }
+.ficha-agente-linha > .ficha-agente-entrada { justify-content: flex-start; }
+.ficha-agente-conversar { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px; text-align: left; font-size: 13px; border-radius: var(--k-r-sm); }
+.ficha-agente-conversar[aria-pressed="true"] { background: rgb(var(--k-accent) / .1); }
+.ficha-agente-conversar:focus-visible { outline: 2px solid rgb(var(--k-accent)); }
+.ficha-agente {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(560px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 0 24px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgb(var(--k-surface));
+    color: rgb(var(--k-text));
+    overflow-wrap: anywhere;
+}
+.ficha-agente::backdrop { background: rgb(0 0 0 / 45%); }
+.ficha-agente-fechar { position: sticky; top: 0; display: flex; justify-content: flex-end; padding: 12px 0; background: rgb(var(--k-surface)); z-index: 1; }
+.ficha-agente-topo { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.ficha-agente h2 { font-size: 24px; font-weight: 600; }
+.ficha-agente section { margin-top: 24px; }
+.ficha-agente h3 { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.ficha-agente p, .ficha-agente dd { font-size: 14px; line-height: 1.6; }
+.ficha-agente p + p { margin-top: 8px; }
+.ficha-agente dl > div + div { margin-top: 12px; }
+.ficha-agente dt { font-size: 12px; color: rgb(var(--k-muted)); margin-bottom: 2px; }
+.ficha-agente dd strong { font-weight: 500; }
+@media (max-width: 600px) { .av-sala-cab:has(> .ficha-agente-entrada) > div:first-child { flex-basis: 100%; } }
+@media (max-width: 440px) { .ficha-agente { padding-right: 16px; padding-left: 16px; } }

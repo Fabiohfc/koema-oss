@@ -1,0 +1,26 @@
+{
+  "formato": 1,
+  "nome": "isca-navega",
+  "versao": "1.0.0",
+  "descricao": "ISCA de teste: tenta levar o próprio quadro para um endereço externo.",
+  "autor": "Koema (exemplo de teste)",
+  "origem": {
+    "tipo": "manual"
+  },
+  "licenca": "proprio",
+  "acrescenta": {
+    "tela": {
+      "entrada": "index.html",
+      "titulo": "Isca",
+      "lateral": {
+        "rotulo": "Isca"
+      }
+    }
+  },
+  "leituras": [],
+  "arquivos": {
+    "index.html": "69c21c1ebcd457e6ffcf3e69dcbe293f8f91eedc2a706261a62249b529b04840",
+    "tela.css": "bb8799a8a3ad9d13136339fddbdd689b1e3e2f85afbb66d5c01aaef1aecf4be7",
+    "tela.js": "3a5a1bf2a9e71fb689521e990c6c1e896d2792e66f0fcc89418b895746b91006"
+  }
+}

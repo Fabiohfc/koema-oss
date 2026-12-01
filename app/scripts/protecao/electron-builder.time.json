@@ -1,0 +1,19 @@
+{
+  "extraResources": [
+    {
+      "from": "build/servidor_protegido",
+      "to": "servidor",
+      "filter": [
+        "**/*"
+      ]
+    },
+    {
+      "from": "dist-renderer",
+      "to": "dist-web"
+    },
+    {
+      "from": "build/icons",
+      "to": "icones"
+    }
+  ]
+}

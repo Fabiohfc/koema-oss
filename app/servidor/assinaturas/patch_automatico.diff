@@ -1,0 +1,78 @@
+--- a/servidor/modelos/escolher.mjs
++++ b/servidor/modelos/escolher.mjs
+@@ -3,6 +3,7 @@
+ // R2 máquina ocupada ou fila de bake-off viva, R3 tabela classe → modelo, R4 custo/velocidade.
+ // Classificação e avaliação presa por sha256 são o mecanismo do `koema-local-router` (router.py, :8092) portado:
+ // mesmos termos, mesmo formato de registro, MESMO arquivo de política. Nada aqui carrega ou descarrega modelo.
++import { proporAssinatura } from '../assinaturas/automatico.mjs';
+ 
+ export const ROTA_CARREGAR = '/api/k/o2/modelo/carregar'; // onda 2: é dela a confirmação e a trava de fila
+ // Piso de Número: constante no código, não dado (N12). 72 é a régua de aprovação dos bake-offs (veredito.py: mediana > 72).
+@@ -46,6 +47,7 @@
+ // shortcut: marcas embutidas; não achei arquivo único de marcas do guarda-saída para ler. Trocar quando ele existir.
+ const MARCAS = [
+   ['marca_bp', /\bBP\b|business plan|plano de neg[oó]cios?/],
++  ['marca_bp', /business plan|plano de neg[oó]cios?/i], // D503: "Business Plan" com maiúscula não casava
+   ['canal_reservado', /\b(fulano|beltrano|projetox|sicrano)\b/i],
+   ['caminho_empresa', /(?:~|\/home\/[^/\s]+)\/Documents\/Empresa\//],
+   ['cpf', /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/], // shortcut: só com pontuação; 11 dígitos corridos marcariam qualquer número longo
+@@ -145,9 +147,14 @@
+   const { catalogo, politica, vivo, filas = [] } = estado, padrao = politica.default_model;
+   const modo = sessao.modo && sessao.modo !== 'auto' ? sessao.modo : 'auto', manual = modo !== 'auto';
+   const classe = classificar(pedido, cap(padrao, estado).contexto), nome = CLASSES[classe].nome;
+-  const base = { classe, modo, privacidade: marcar(pedido, sessao), sugestao: null, avisos: [], selo: classe === 'numero' ? 'número em motor local: conferir' : null }; // R0: registra, não muda a escolha (não há nuvem)
++  const base = { classe, modo, privacidade: marcar(pedido, sessao), sugestao: null, avisos: [], selo: classe === 'numero' ? 'número em motor local: conferir' : null }; // R0 (D503): a marca agora decide; conversa confidencial nunca sai para assinatura de nuvem
+   const fim = (modelo, regra, motivo, extra) => ({ ok: true, ...base, modelo, regra, motivo, ...extra });
+   const nega = (regra, motivo, extra) => ({ ok: false, ...base, modelo: null, regra, motivo, ...extra });
++  // RA (D503) · assinatura fixada (`assinatura:<id>`) ou apontada pela tabela `politica.assinaturas`. Sem tabela e sem modo fixado, nada muda.
++  const ass = proporAssinatura({ classe, nomeClasse: nome, classeFixa: Boolean(CLASSES[classe].fixo), privacidade: base.privacidade, modo, tabela: politica.assinaturas, catalogo: estado.assinaturas });
++  if (ass.aviso) base.avisos.push(ass.aviso);
++  if (ass.recusa) return nega('R0', ass.motivo);
++  if (ass.id) return fim(ass.id, 'RA', ass.motivo, { motor: 'assinatura', selo: null });
+   if (!vivo.ok) return nega('R2', 'o motor local não respondeu; nada foi enviado a outro motor');
+ 
+   const ids = Object.keys(catalogo.modelos).filter((id) => id in vivo.modelos && catalogo.modelos[id].estado !== 'descartado');
+@@ -187,5 +194,5 @@
+ export function linha(ev) {
+   const quem = ev.modelo_real ?? ev.modelo_pedido ?? 'sem modelo', rotulo = ev.modo === 'auto' ? `Automático ${ev.regra}` : ev.regra === 'manual' ? 'Manual' : `Manual ${ev.regra}`;
+   const nota = ev.divergente ? ` (pedido: ${ev.modelo_pedido}; o motor respondeu com ${ev.modelo_real})` : ev.ok && !ev.modelo_real ? ' (o motor não informou o modelo)' : '';
+-  return `${quem} · local · ${rotulo}: ${ev.motivo}${nota}`;
++  return `${quem} · ${ev.motor === 'assinatura' ? 'assinatura' : 'local'} · ${rotulo}: ${ev.motivo}${nota}`;
+ }
+--- a/servidor/modelos/loja.mjs
++++ b/servidor/modelos/loja.mjs
+@@ -32,6 +32,7 @@
+   llm = process.env.KOEMA_LLM_URL || 'http://127.0.0.1:8091',
+   work = path.join(HOME, 'work'),
+   buscar = fetch, filas = () => filasVivas(), agora = Date.now, limiteHistorico = 2 << 20, geracoes = 3,
++  assinaturas = async () => [], // D503: `() => ASSINATURAS.catalogo().then((c) => c.assinaturas)`
+ } = {}) {
+   const arq = (n) => path.join(dir, n), ARQ_CATALOGO = arq('catalogo.json'), ARQ_HIST = arq('historico.jsonl');
+   const json = (p, alt) => tenta(() => JSON.parse(fs.readFileSync(p, 'utf8')), alt);
+@@ -86,14 +87,15 @@
+       fonte: `${llm} (/v1/models, /running, /slots)`, lido_em: hoje() };
+   }
+   const nomesFilas = () => filas().map((f) => path.basename(f.pasta ?? f));
+-  async function estado() { const p = politica(); return { catalogo: catalogo(), politica: p, avaliacoes: avaliacoes(p), vivo: await vivo(), filas: nomesFilas(), agora: agora() }; }
++  async function estado() { const p = politica(); return { catalogo: catalogo(), politica: p, avaliacoes: avaliacoes(p), vivo: await vivo(), filas: nomesFilas(), agora: agora(), assinaturas: await assinaturas() }; }
+ 
+   // Modo por conversa e padrão global, e a marca de privacidade que gruda na conversa (só sobe).
+   const sessoes = () => json(arq('sessoes.json'), { padrao: 'auto', conversas: {} });
+   const modoDe = (s, conversa) => s.conversas[conversa]?.modo ?? s.padrao ?? 'auto';
+   function modo(conversa) { const s = sessoes(); return { padrao: s.padrao ?? 'auto', conversa: conversa ?? null, modo: modoDe(s, conversa), marca: s.conversas[conversa]?.marca ?? [] }; }
+   function definirModo(corpo) {
+-    const m = corpo.modo === 'auto' || (ID.test(corpo.modo ?? '') && catalogo().modelos[corpo.modo]) ? corpo.modo : recusa(400, 'modo inválido: use "auto" ou um modelo do catálogo');
++    // D503: `assinatura:<id>` é aceito pela forma; se a assinatura não existir ou a conversa for confidencial, o turno recusa com o motivo.
++    const m = corpo.modo === 'auto' || /^assinatura:[a-z0-9-]{1,40}$/.test(corpo.modo ?? '') || (ID.test(corpo.modo ?? '') && catalogo().modelos[corpo.modo]) ? corpo.modo : recusa(400, 'modo inválido: use "auto", um modelo do catálogo ou uma assinatura');
+     if (corpo.conversa != null && !ID.test(corpo.conversa)) recusa(400, 'conversa inválida');
+     const s = sessoes(), rotulo = m === 'auto' ? 'Automático' : m;
+     if (corpo.conversa) (s.conversas[corpo.conversa] ||= {}).modo = m; else s.padrao = m;
+@@ -224,7 +226,7 @@
+   function telaPolitica() {
+     const p = politica(), av = avaliacoes(p), cat = catalogo(), e = { catalogo: cat, politica: p, avaliacoes: av, agora: agora() };
+     return { arquivo: arqPolitica, padrao: p.default_model, avaliacoes_cadastradas: (p.evaluations ?? []).length, erro_avaliacoes: av.erro ?? null, avisos: integridade(),
+-      fixo: [`R0 privacidade: calculada em todo turno e gravada; nesta onda não muda a escolha (não há motor de nuvem). Não é editável.`,
++      fixo: [`R0 privacidade: calculada em todo turno e gravada; conversa marcada confidencial só usa modelo local, nunca assinatura de nuvem. Não é editável.`,
+         `Piso de Número: só modelo com nota REA medida de ${PISO_NUMERO_REA} ou mais. Não é editável.`],
+       classes: Object.entries(CLASSES).map(([id, c]) => ({ id, nome: c.nome, editavel: Boolean(c.tarefa), fixo: c.fixo ?? null, modelo: p.tabela?.[id] ?? p.default_model,
+         // lista filtrada pelo servidor: só o padrão e quem tem avaliação que vale agora

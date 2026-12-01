@@ -1,0 +1,26 @@
+{
+  "formato": 1,
+  "nome": "isca-volta",
+  "versao": "1.0.0",
+  "descricao": "ISCA de teste: tenta trocar o próprio quadro pela página do app.",
+  "autor": "Koema (exemplo de teste)",
+  "origem": {
+    "tipo": "manual"
+  },
+  "licenca": "proprio",
+  "acrescenta": {
+    "tela": {
+      "entrada": "index.html",
+      "titulo": "Isca",
+      "lateral": {
+        "rotulo": "Isca"
+      }
+    }
+  },
+  "leituras": [],
+  "arquivos": {
+    "index.html": "c090102fa3b8a009f76db2fec154535643c5e5c36145a908eb9499fa4199bd36",
+    "tela.css": "bb8799a8a3ad9d13136339fddbdd689b1e3e2f85afbb66d5c01aaef1aecf4be7",
+    "tela.js": "f945c276035e7b48fffd9bd151e937eb724e307ab6486d7fd93f2cd9d6414a3d"
+  }
+}

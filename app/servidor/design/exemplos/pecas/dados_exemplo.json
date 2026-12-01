@@ -1,0 +1,11 @@
+{
+  "kpi": { "receita": "R$ 42,6 mi", "margem": "12,4%", "clientes": 318 },
+  "receita_trimestral": {
+    "categorias": ["1T", "2T", "3T", "4T", "1T+1", "2T+1"],
+    "series": [{ "nome": "Receita recorrente", "valores": [28.1, 30.4, 33.0, 36.1, 39.2, 42.6] }]
+  },
+  "ponte": {
+    "categorias": ["Margem inicial", "Preço", "Volume", "Custo de servir", "Estrutura"],
+    "series": [{ "nome": "pontos percentuais", "valores": [8.1, 2.3, 3.4, -1.6, 0.2] }]
+  }
+}

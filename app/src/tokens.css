@@ -1,0 +1,124 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   TOKENS DA KOEMA — o único lugar onde cor, tipo, espaço, raio e sombra nascem.
+   tailwind.config.js lê daqui (koema-*, rounded-k*, shadow-k*, text-k-*).
+   Escuro é o padrão (classe .dark no <html>); claro troca só os valores.
+   Regra: componente nenhum escreve cor literal. Texto terciário é cor sólida
+   com contraste AA (>= 4,5:1 sobre o fundo), nunca opacidade.
+   Rodada 4: casca plana e fundo sólido (sem vidro, sem gradiente); azul só em link, foco e botão primário.
+   Origem: DESIGN.md §6 (azul #0A84FF, Inter) + medidas do dsh
+   (camadas neutras, fios a 6/12/16%, raios 8/12/16, linha de 32-34 px).
+   ──────────────────────────────────────────────────────────────────────────── */
+:root {
+  /* cor (tripletos RGB para o <alpha-value> do Tailwind) */
+  --k-bg: 255 255 255;      /* fundo do conteúdo: sólido (o mesmo valor está em electron/main.ts, FUNDO) */
+  --k-side: 247 247 248;    /* lateral e barras da casca */
+  --k-surface: 255 255 255;
+  --k-surface-2: 247 248 250;
+  --k-text: 15 17 21;
+  --k-muted: 78 83 94;      /* secundário  7,6:1 */
+  --k-faint: 92 97 109;     /* terciário   6,0:1 */
+  --k-accent: 0 88 190;     /* 6,6:1 sobre branco; 5,4:1 sobre o próprio tom a 12% */
+  --k-accent-fg: 255 255 255;
+  --k-glow: 205 225 255;
+  --k-line: 15 17 21;
+  --k-ok: 10 104 44;
+  --k-warn: 138 72 0;
+  --k-danger: 180 28 28;
+  --k-violet: 109 62 214;
+  /* onda 18f (P3-13): uma cor por tipo de nota da Memória (antes 13 tipos dividiam 6 cores) */
+  --k-nota-project: 0 100 210;
+  --k-nota-feedback: 180 85 0;
+  --k-nota-reference: 10 120 50;
+  --k-nota-instinct: 120 60 210;
+  --k-nota-user: 0 125 150;
+  --k-nota-hardware: 200 30 50;
+  --k-nota-episode: 150 120 0;
+  --k-nota-timeline: 60 60 190;
+  --k-nota-index: 120 90 60;
+  --k-nota-skill: 0 130 120;
+  --k-nota-codex-thread: 200 40 120;
+  --k-nota-ramo: 100 110 30;
+  --k-nota-familia: 170 50 190;
+  --k-nota-nota: 110 110 115;
+  /* camadas */
+  --k-panel-bg: 255 255 255;
+  --k-panel-alpha: 1;
+  --k-panel-line: 0.09;
+  /* sombra */
+  --k-shadow-1: 0 1px 2px rgb(15 17 21 / .04);
+  --k-shadow-2: 0 8px 28px rgb(15 17 21 / .12);   /* só o que flutua: diálogo, comando rápido, aviso */
+  --k-shadow: var(--k-shadow-1);
+  --k-inset: 0 0 #0000;
+  /* raio */
+  --k-r-xs: 4px;
+  --k-r-sm: 6px;
+  --k-r-md: 8px;
+  --k-r-lg: 10px;
+  --k-r-panel: 14px;
+  --k-r-pill: 999px;
+  /* tipo */
+  --k-fs-xs: 12px;     /* menor texto permitido */
+  --k-fs-sm: 13px;
+  --k-fs-md: 14px;     /* corpo */
+  --k-fs-lg: 16px;
+  --k-fs-xl: 18px;
+  --k-fs-2xl: 15px;    /* nome da tela na faixa do topo: tamanho de interface */
+  --k-lh: 1.5;
+  /* espaço (passo de 4) */
+  --k-s-1: 4px; --k-s-2: 8px; --k-s-3: 12px; --k-s-4: 16px; --k-s-5: 20px; --k-s-6: 24px;
+  /* movimento */
+  --k-ease: cubic-bezier(.2, .8, .2, 1);
+  --k-fast: 100ms;   /* espec REA, item 4: 100 / 150 / 240 */
+  --k-dur: 150ms;
+  --k-slow: 240ms;
+  /* medidas da casca */
+  --k-sidebar: 260px;
+  --k-row: 32px;
+  --k-topo: 44px;      /* faixa do topo (arrastável no app) */
+}
+
+/* Onda 17L item 6: coluna central simétrica reutilizável.
+   Aplica mx-auto + padding lateral mínimo; o max-width vem da classe Tailwind ao lado. */
+.k-coluna-central { margin-left: auto; margin-right: auto; padding-left: var(--k-s-4); padding-right: var(--k-s-4); }
+@media (min-width: 768px) { .k-coluna-central { padding-left: var(--k-s-6); padding-right: var(--k-s-6); } }
+/* Onda 18c (P2-9): UMA largura de coluna para todas as seções de Configurações e para o Predador (título alinhado com o cartão). */
+.k-coluna-tela { max-width: 860px; }
+
+.dark {
+  --k-bg: 25 26 29;
+  --k-side: 19 20 22;
+  --k-surface: 34 35 39;
+  --k-surface-2: 40 41 46;
+  --k-text: 245 245 247;
+  --k-muted: 178 182 194;   /* 9,3:1 */
+  --k-faint: 136 141 155;   /* 5,6:1 no fundo; em superfície com realce (linha selecionada, caixa de contexto) cai abaixo de 4,5: lá usar o secundário */
+  --k-accent: 46 148 255;   /* azul da casa clareado p/ texto: 6,2:1 */
+  --k-accent-fg: 255 255 255;
+  --k-glow: 20 60 120;
+  --k-line: 255 255 255;
+  --k-ok: 48 209 88;
+  --k-warn: 255 169 40;
+  --k-danger: 255 99 90;
+  --k-violet: 176 132 255;
+  /* onda 18f (P3-13): uma cor por tipo de nota da Memória (antes 13 tipos dividiam 6 cores) */
+  --k-nota-project: 64 156 255;
+  --k-nota-feedback: 255 159 10;
+  --k-nota-reference: 48 209 88;
+  --k-nota-instinct: 191 90 242;
+  --k-nota-user: 100 210 255;
+  --k-nota-hardware: 255 69 58;
+  --k-nota-episode: 255 214 10;
+  --k-nota-timeline: 125 122 255;
+  --k-nota-index: 172 142 104;
+  --k-nota-skill: 0 199 190;
+  --k-nota-codex-thread: 255 100 130;
+  --k-nota-ramo: 180 190 80;
+  --k-nota-familia: 218 143 255;
+  --k-nota-nota: 142 142 147;
+  --k-panel-bg: 255 255 255;
+  --k-panel-alpha: 0.04;
+  --k-panel-line: 0.09;
+  --k-shadow-1: 0 1px 2px rgb(0 0 0 / .3);
+  --k-shadow-2: 0 10px 32px rgb(0 0 0 / .5);
+  --k-inset: 0 0 #0000;
+}

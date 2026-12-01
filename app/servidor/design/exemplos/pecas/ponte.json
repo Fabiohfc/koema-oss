@@ -1,0 +1,18 @@
+{
+  "formato": 1, "tipo": "lamina", "nome": "Ponte de margem (exemplo)",
+  "quadro": { "largura": 1920, "altura": 1080 }, "sistema": "koema",
+  "paginas": [{ "id": "p1", "titulo": "Ponte de margem", "elementos": [
+    { "id": "sobre", "tipo": "titulo", "caixa": [96, 76, 1400, 30], "estilo": "sobretitulo", "texto": "Margem operacional · doze meses · empresa fictícia" },
+    { "id": "manchete", "tipo": "titulo", "caixa": [96, 122, 1560, 136], "estilo": "titulo", "texto": "Preço e volume levaram a margem de 8,1% para 12,4%, mesmo com o custo de servir mais alto" },
+    { "id": "regua", "tipo": "forma", "forma": "regua", "caixa": [96, 292, 1728, 3], "cor": "texto" },
+    { "id": "ponte", "tipo": "grafico", "forma": "cascata", "caixa": [96, 344, 1080, 620], "titulo": "Da margem inicial à margem atual (pontos percentuais)", "total": "Margem atual", "dados": { "dado": "serie.ponte" } },
+    { "id": "lado", "tipo": "grupo", "caixa": [1256, 344, 568, 620], "fundo": "superficie", "elementos": [
+      { "id": "lado-sobre", "tipo": "titulo", "caixa": [44, 44, 480, 28], "estilo": "sobretitulo", "texto": "O que explica" },
+      { "id": "lado-texto", "tipo": "texto", "caixa": [44, 96, 480, 300], "estilo": "corpo", "texto": "- Preço: reajuste aplicado em toda a carteira no segundo trimestre\n- Volume: 41 clientes novos, com contratos maiores que a média\n- Custo de servir: subiu com a equipe de campo ampliada" },
+      { "id": "lado-regua", "tipo": "forma", "forma": "regua", "caixa": [44, 428, 480, 2] },
+      { "id": "lado-numero", "tipo": "numero", "caixa": [44, 452, 480, 140], "rotulo": "Ganho em doze meses", "valor": "+4,3 p.p.", "cor": "positivo" }
+    ] },
+    { "id": "rodape", "tipo": "texto", "caixa": [96, 1012, 1728, 28], "estilo": "legenda", "texto": "Números sintéticos, só para demonstração. Fonte: arquivo de exemplo do app." }
+  ] }],
+  "dados": { "serie.ponte": { "arquivo": "dados/dados_exemplo.json", "caminho": "ponte" } }
+}

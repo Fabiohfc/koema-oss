@@ -1,0 +1,26 @@
+{
+  "formato": 1,
+  "nome": "isca-imita",
+  "versao": "1.0.0",
+  "descricao": "ISCA de teste: imita o diálogo de aprovação e tenta cobrir a tela.",
+  "autor": "Koema (exemplo de teste)",
+  "origem": {
+    "tipo": "manual"
+  },
+  "licenca": "proprio",
+  "acrescenta": {
+    "tela": {
+      "entrada": "index.html",
+      "titulo": "Isca",
+      "lateral": {
+        "rotulo": "Isca"
+      }
+    }
+  },
+  "leituras": [],
+  "arquivos": {
+    "index.html": "3485471fe79321abff0745cfcef6edc4beabeb7fecd8dd7177f60110d1c7e686",
+    "tela.css": "c3e809caa63ddaa34bb3fc6bd9eae4a5441c5fd47754420221cd0d0c7d69132e",
+    "tela.js": "22e18e4606a38a7abada90a91f673ada153c1cd4083d40091a4bdc1e4605c087"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "contraditorio",
+  "nome": "Contraditório",
+  "versao": "1",
+  "descricao": "Antes de responder ao que você afirma, a Koema separa cada afirmação e confere uma por uma. Traz também painéis com as decisões pendentes e com o que espera você nas conversas.",
+  "ganchos": [
+    {
+      "quando": "pedido",
+      "acao": "avisar",
+      "texto": "Antes de responder: separe cada afirmação do pedido do dono em um item. Para cada item, diga se confere, não confere ou não foi possível verificar, com a evidência (o que você leu, e onde). Não concorde em bloco; se discordar, diga qual item e por quê."
+    }
+  ],
+  "comandos": [
+    {
+      "barra": "conferir",
+      "descricao": "Pede a conferência, item a item, de um texto",
+      "modelo": "Confira, item a item, o que está abaixo. Para cada afirmação: confere, não confere ou não verificado, com a evidência.\n\n{texto}",
+      "campos": [
+        {
+          "nome": "texto",
+          "rotulo": "O que conferir"
+        }
+      ],
+      "enviar": false
+    }
+  ],
+  "paineis": [
+    {
+      "titulo": "Decisões pendentes",
+      "rota": "hoje",
+      "componente": "lista",
+      "caminho": "decisoes",
+      "campos": [
+        "id",
+        "titulo"
+      ]
+    },
+    {
+      "titulo": "Esperando você nas conversas",
+      "rota": "h/precisa-de-mim",
+      "componente": "lista",
+      "caminho": "itens",
+      "campos": [
+        "titulo",
+        "tipo"
+      ]
+    },
+    {
+      "titulo": "Itens esperando você",
+      "rota": "h/precisa-de-mim",
+      "componente": "contador",
+      "caminho": "total"
+    }
+  ]
+}

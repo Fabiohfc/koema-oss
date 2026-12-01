@@ -1,0 +1,81 @@
+/* Avatar Folclórico — sticker chibi webp (onda 16 F).
+   Animações só com transform/opacity; prefers-reduced-motion desliga tudo. */
+
+.af-mascote {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.af-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--af-face-pos, center 35%);
+  border-radius: 50%;
+  transition: opacity var(--k-dur) var(--k-ease);
+}
+
+/* Animação de respiração suave para todos os estados ativos */
+.af-trabalhando .af-img {
+  animation: af-respira 2s ease-in-out infinite;
+}
+
+.af-esperando .af-img {
+  animation: af-respira 2.4s ease-in-out infinite;
+}
+
+.af-erro .af-img {
+  animation: af-treme 0.4s ease-in-out;
+}
+
+/* Indicador de pontos para "trabalhando" (mantido para paridade com testes) */
+.af-pontos {
+  display: flex;
+  gap: 3px;
+  position: absolute;
+  bottom: 0;
+  padding: 3px 5px;
+  border-radius: 10px;
+  background: rgb(var(--k-surface));
+}
+.af-pontos i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(var(--k-accent));
+  animation: af-ponto 1.3s ease-in-out infinite;
+}
+.af-pontos i:nth-child(2) { animation-delay: 160ms; }
+.af-pontos i:nth-child(3) { animation-delay: 320ms; }
+
+@keyframes af-respira {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@keyframes af-treme {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2px); }
+  40% { transform: translateX(2px); }
+  60% { transform: translateX(-1px); }
+  80% { transform: translateX(1px); }
+}
+
+@keyframes af-ponto {
+  0%, 70%, 100% { transform: translateY(0); opacity: 0.45; }
+  35% { transform: translateY(-3px); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-mascote *,
+  .af-mascote *::before,
+  .af-mascote *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "name": "koema-canvas",
+  "private": true,
+  "version": "1.1.8",
+  "description": "Koema: assistente que roda neste computador",
+  "author": {
+    "name": "Koema",
+    "email": "koema@localhost"
+  },
+  "main": "dist-electron/main.js",
+  "build": {
+    "appId": "com.koema.canvas",
+    "electronLanguages": [
+      "en-US",
+      "pt-BR"
+    ],
+    "files": [
+      "dist-electron/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "extraResources": [
+      {
+        "from": "servidor",
+        "to": "servidor",
+        "filter": [
+          "**/*",
+          "!**/*.bak*",
+          "!**/*.antes*",
+          "!**/*.diff",
+          "!**/INTEGRACAO.md",
+          "!**/patch_*",
+          "!REVISAO_SEGURANCA_PENDENTE.md",
+          "!onda3/*.md"
+        ]
+      },
+      {
+        "from": "dist-renderer",
+        "to": "dist-web"
+      },
+      {
+        "from": "build/icons",
+        "to": "icones"
+      }
+    ],
+    "productName": "Koema",
+    "executableName": "koema-canvas",
+    "artifactName": "Koema-${version}-${arch}.${ext}",
+    "directories": {
+      "buildResources": "build"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "build/predador-tools/win-x64",
+          "to": "predador-tools",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "build/openbot-win",
+          "to": "openbot-win"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "runAfterFinish": true,
+      "language": "1046",
+      "createStartMenuShortcut": true,
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "Koema",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icons",
+      "category": "Office",
+      "extraResources": [
+        {
+          "from": "build/predador-tools/linux-x64",
+          "to": "predador-tools",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "build/openbot-linux",
+          "to": "openbot-linux"
+        }
+      ],
+      "synopsis": "Koema: assistente que roda neste computador",
+      "maintainer": "Koema <koema@localhost>",
+      "desktop": {
+        "entry": {
+          "Name": "Koema",
+          "StartupWMClass": "koema-canvas"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build:time": "tsc -b && npm run build:web && vite build && node scripts/proteger.mjs && node scripts/protecao/gerar_manifesto_hash.mjs && node scripts/protecao/config_time.mjs && electron-builder --config build/electron-builder.time.json",
+    "dev": "vite",
+    "dev:web": "vite --config vite.web.config.ts",
+    "build": "tsc -b && npm run build:web && vite build && electron-builder",
+    "build:web": "vite build --config vite.web.config.ts --outDir dist-web",
+    "build:predador-tools": "bash scripts/predador/montar_ferramentas.sh",
+    "lint": "eslint .",
+    "test:local-runtime": "node --test electron/lemonade.test.ts electron/openbot.test.ts",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@lezer/highlight": "^1.2.5",
+    "@tootallnate/quickjs-emscripten": "0.23.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "clsx": "^2.1.1",
+    "framer-motion": "^12.34.3",
+    "lucide-react": "^0.575.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "react-qr-code": "^2.0.18",
+    "react-split": "^2.0.14",
+    "remark-gfm": "^4.0.1",
+    "socket.io-client": "^4.8.3",
+    "tailwind-merge": "^3.5.0",
+    "xterm": "^5.3.0",
+    "xterm-addon-fit": "^0.8.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "autoprefixer": "^10.4.27",
+    "concurrently": "^9.2.1",
+    "electron": "^40.6.1",
+    "electron-builder": "^26.8.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "globals": "^16.5.0",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vite": "^7.3.1",
+    "vite-plugin-electron": "^0.29.0",
+    "vite-plugin-electron-renderer": "^0.14.6",
+    "wait-on": "^9.0.4"
+  }
+}

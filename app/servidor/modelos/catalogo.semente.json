@@ -1,0 +1,230 @@
+{
+  "versao": 1,
+  "montado_em": "2026-11-12",
+  "nota": "Semente da onda 1 (D494). null = não medido; nunca zero. Cada medida leva fonte e data. O estado vivo (carregado, ocupado) não mora aqui: vem do llama-swap a cada leitura.",
+  "modelos": {
+    "inkling-26b": {
+      "nome": "Inkling 2 Mini 26B Heretic Q6_K · visão e ferramentas",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": { "valor": 32768, "fonte": "Configuração validada com llama.cpp b12670; não representa o contexto máximo anunciado pelo autor", "data": "2026-11-24" },
+        "ferramentas": { "valor": true, "fonte": "Inferência local conferida: chamada somar com argumentos 19 e 23", "data": "2026-11-24" },
+        "visao": { "valor": true, "fonte": "Inferência local conferida com mmproj BF16: descrição correta de ilustração", "data": "2026-11-24" }
+      },
+      "medidas": { "tok_s": { "valor": null, "fonte": "Sem comparação de desempenho por tarefa", "data": null }, "notas": {} }
+    },
+    "heretic-27b": {
+      "nome": "Heretic 27B Q6_K MTP (ROCm b11887)",
+      "motor": "local",
+      "estado": "residente",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "GET 127.0.0.1:8091/v1/models (context_length)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": {
+          "valor": true,
+          "fonte": "GET 127.0.0.1:8091/v1/models (capabilities.function_calling, declarado pelo servidor)",
+          "data": "2026-11-12"
+        },
+        "visao": {
+          "valor": false,
+          "fonte": "GET 127.0.0.1:8091/v1/models (input_modalities: text)",
+          "data": "2026-11-12"
+        }
+      },
+      "medidas": {
+        "tok_s": {
+          "valor": 11,
+          "fonte": "~/work/koema_tabelao/tabelao.md, linha 198 (REA §1); o DESENHO.md §1 cita a faixa 11 a 17",
+          "data": null
+        },
+        "notas": {
+          "codigo": {
+            "nota": 72,
+            "regua": "REA",
+            "rodadas": null,
+            "fonte": "~/.config/llama-swap/config.yaml, comentário de 30-10 (\"72 do heretic-27b MAX\")",
+            "data": "2026-10-30"
+          }
+        }
+      }
+    },
+    "heretic-27b-low": {
+      "nome": "Heretic 27B LOW Q6_K MTP (ROCm b11887)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      }
+    },
+    "deepseek-v41-flash": {
+      "nome": "DeepSeek-V4.1-Flash 2.00bpw (Strata, sob demanda)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": null,
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": {
+          "valor": 21,
+          "fonte": "~/.config/llama-swap/config.yaml, comentário de 30-10 (\"~21 t/s\", aproximado)",
+          "data": "2026-10-30"
+        },
+        "notas": {
+          "codigo": {
+            "nota": 65,
+            "regua": "REA",
+            "rodadas": 5,
+            "fonte": "~/.config/llama-swap/config.yaml, comentário de 30-10 (\"REA mediana 65 (5 rodadas)\")",
+            "data": "2026-10-30"
+          }
+        }
+      },
+      "obs": "ocupa ~100 GB: trocar derruba o residente"
+    },
+    "jumbo-27b": {
+      "nome": "Qwen3.8 27B Jumbo Q6_K MTP (DavidAU)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      }
+    },
+    "coder390-27b": {
+      "nome": "Qwen3.8 27B Coder390 Q6_K MTP (Merkyor)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      }
+    },
+    "neocode-40b": {
+      "nome": "Qwen3.6 40B NEO-CODE Q6_K (DavidAU, sem MTP)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      }
+    },
+    "ornith-35b-a3b": {
+      "nome": "Ornith 1.5 35B-A3B Q6_K (MoE, 3B ativos)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      }
+    },
+    "qwen35-122b-a10b": {
+      "nome": "Qwen3.5 122B-A10B Heretic Q3_K_M MTP",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      },
+      "obs": "a config diz que exige root_setup; não conferido se cabe hoje"
+    },
+    "ornith-122b-iq4xs": {
+      "nome": "Ornith 1.5 122B IQ4_XS (AtomicChat)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      },
+      "obs": "a config diz que exige root_setup; não conferido se cabe hoje"
+    },
+    "ornith-122b-q4km": {
+      "nome": "Ornith 1.5 122B Q4_K_M (dealignai)",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 131072,
+          "fonte": "~/.config/llama-swap/config.yaml (-c 131072: configurado, não medido ao vivo)",
+          "data": "2026-11-12"
+        },
+        "ferramentas": null,
+        "visao": null
+      },
+      "medidas": {
+        "tok_s": null,
+        "notas": {}
+      },
+      "obs": "a config diz que exige root_setup; não conferido se cabe hoje"
+    }
+  }
+}

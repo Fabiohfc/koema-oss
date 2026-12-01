@@ -1,0 +1,17 @@
+{
+  "id": "resumo-manha",
+  "nome": "Resumo da manhã",
+  "descricao": "Dias úteis às 08:00: lê o quadro e as decisões pendentes, pede 5 linhas à Koema local e avisa dentro do app.",
+  "gatilhos": [
+    { "id": "manha", "tipo": "horario", "dia_util": true, "hora": "08:00" },
+    { "id": "agora", "tipo": "manual" }
+  ],
+  "passos": [
+    { "id": "quadro", "tipo": "ler_fonte", "nome": "Ler o quadro", "params": { "fonte": "quadro" } },
+    { "id": "decisoes", "tipo": "ler_fonte", "nome": "Ler decisões pendentes", "params": { "fonte": "decisoes" } },
+    { "id": "tem-algo", "tipo": "condicao", "nome": "Há pendência ou decisão?", "params": { "esquerda": "{{passos.quadro.saida.pendencias}}{{passos.decisoes.saida.pendentes}}", "operador": "diferente", "direita": "[][]", "se_falso": "encerrar" } },
+    { "id": "pedir", "tipo": "pedir_koema", "nome": "Pedir o resumo", "params": { "pedido": "Resuma em 5 linhas, em português, o estado da casa para o Fábio começar o dia. Use só os dados abaixo e não invente número.\n\nQUADRO:\n{{passos.quadro.saida}}\n\nDECISÕES PENDENTES:\n{{passos.decisoes.saida}}" }, "ajustes": { "prazo_ms": 300000 } },
+    { "id": "avisar", "tipo": "aviso_app", "nome": "Avisar no app", "params": { "titulo": "Resumo da manhã", "texto": "{{passos.pedir.saida.texto}}" } }
+  ],
+  "ajustes": { "atraso": "uma", "max_por_dia": 3 }
+}

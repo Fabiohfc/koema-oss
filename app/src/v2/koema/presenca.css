@@ -1,0 +1,54 @@
+/* Tokens próprios do avatar fora do escopo .av-tela. */
+.kv-presenca {
+  --av-0: rgb(var(--k-warn)); --av-1: rgb(var(--k-ok));
+  --av-2: rgb(var(--k-violet)); --av-3: rgb(var(--k-accent)); --av-4: rgb(var(--k-danger));
+  --av-ink: rgb(var(--k-text)); --av-highlight: rgb(var(--k-text));
+  --kv-texto: rgb(var(--k-muted));
+}
+.kv-presenca { display: inline-flex; align-items: center; gap: 8px; min-width: 0; vertical-align: middle; }
+.kv-avatar { display: inline-flex; flex-shrink: 0; width: 30px; height: 34px; align-items: center; justify-content: center; }
+.kv-avatar .av-mascote { width: 30px; height: 34px; }
+.kv-avatar .av-mascote svg { width: 30px; height: 30px; }
+.kv-legenda { color: var(--kv-texto); font-size: var(--k-fs-xs); overflow-wrap: anywhere; }
+
+/* Cabeçalho da lateral: avatar inteiro + status curto em 1 linha, sem corte nem sobreposição.
+ Onda 17L item 2: garante que o texto nunca fique atrás do avatar. */
+.kv-compacta { gap: 8px; max-width: 100%; overflow: visible; align-items: center; flex-wrap: nowrap; }
+.kv-compacta .kv-avatar { width: 28px; height: 28px; flex-shrink: 0; position: relative; z-index: 0; }
+.kv-compacta .kv-avatar .av-mascote { width: 28px; height: 28px; }
+.kv-compacta .kv-avatar .av-mascote svg { width: 28px; height: 28px; }
+.kv-compacta .kv-avatar .av-vivo { width: 28px; height: 28px; }
+.kv-status { color: var(--kv-texto); font-size: var(--k-fs-xs); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; position: relative; z-index: 1; margin-left: 0; }
+
+/* Onda 17L item 2: cabeçalho da conversa — avatar, nome e estado numa linha limpa. */
+.kv-cabecalho-conversa { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.kv-cabecalho-conversa .kv-avatar { width: 32px; height: 32px; flex-shrink: 0; }
+.kv-cabecalho-conversa .kv-avatar .av-vivo { width: 32px; height: 32px; }
+.kv-cabecalho-conversa .kv-info { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.kv-cabecalho-conversa .kv-nome { font-size: var(--k-fs-md); font-weight: 500; color: rgb(var(--k-text)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kv-cabecalho-conversa .kv-estado { font-size: var(--k-fs-xs); color: var(--kv-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.kv-trabalhando svg { animation: kv-trabalha 2.4s ease-in-out infinite; }
+
+@keyframes kv-trabalha { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-2px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .kv-presenca *, .kv-presenca *::before, .kv-presenca *::after { animation: none !important; transition: none !important; }
+}
+
+.kv-avatar { position: relative; }
+.kv-conexao { position: absolute; right: 0; bottom: 1px; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--k-muted)); border: 1px solid rgb(var(--k-side)); }
+.kv-conexao-conectada { background: rgb(var(--k-ok)); }
+.kv-conexao-sem_motor, .kv-conexao-sem_servico_central { background: rgb(var(--k-warn)); }
+/* Esperar uma pessoa não comprova execução: o anel é estático. */
+.kv-esperando .av-anel { animation: none; }
+/* Onda 16 F: avatar ilustrado (af-mascote) no lugar do SVG antigo (av-mascote). */
+.kv-avatar { flex-shrink: 0; }
+.kv-avatar .af-mascote { display: block; border-radius: 50%; overflow: hidden; }
+.kv-compacta .kv-avatar .af-mascote, .kv-compacta .kv-avatar .af-mascote img { width: 28px; height: 28px; border-radius: 50%; }
+/* Onda 18b: avatar da lateral é ícone de 28px fixos, com 8px até o texto; nunca cobre "em silêncio".
+   Em 28px o movimento do WebGL (1–2%) não se vê: um respiro lo-fi de corpo inteiro (escala + leve inclinação) por cima. */
+.kv-compacta { column-gap: 8px; }
+.kv-compacta .kv-status { margin-left: 0; }
+@keyframes kv-respira-icone { 0%, 100% { transform: translateY(0) scale(1) rotate(0deg); } 35% { transform: translateY(-0.5px) scale(1.07) rotate(-3deg); } 70% { transform: translateY(0.5px) scale(1.03) rotate(2deg); } }
+.kv-compacta .kv-avatar-quadro > .av-vivo.av-pronto { animation: kv-respira-icone 4.2s ease-in-out infinite; transform-origin: 50% 80%; }
+@media (prefers-reduced-motion: reduce) { .kv-compacta .kv-avatar-quadro > .av-vivo.av-pronto { animation: none !important; } }

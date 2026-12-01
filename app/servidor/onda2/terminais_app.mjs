@@ -1,0 +1,51 @@
+// Rodada 10C (D512 e item C) · a conversa enxerga e opera os terminais ABERTOS PELO APP (prefixo reservado, `kapp-`).
+// Sessão de fora (dos outros agentes) não entra aqui: nem lista, nem lê, nem escreve. Tudo por lista de argumentos ao tmux, sem shell.
+// Mora fora de servidor/harness de propósito: o harness não executa processo; recebe isto pronto em `efeitos.terminais` (e as leituras em `leitura`).
+import { ler as lerSessao, TECLAS, NOME } from './sessao.mjs';
+import { recusa } from './comum.mjs';
+
+export const ROTULO = 'aberto por você no app';
+// Medido (10C, tmux de verdade): `list-sessions` devolve o painel ativo de CADA sessão. Logo depois de a sessão nascer, a pasta atual ainda
+// pode ser a do servidor tmux (o shell não trocou de pasta): nesse instante o envio pede cartão, que é o lado seguro.
+const FMT = '#{session_name}\t#{@kapp_lancador}\t#{pane_current_command}\t#{pane_current_path}';
+
+export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = null }) {
+  const DO_APP = new RegExp(`^${prefixo}[a-z0-9]{1,24}$`);
+  async function listar() {
+    return ((await tmux(['list-sessions', '-F', FMT])) || '').split('\n').filter(Boolean).map((l) => l.split('\t')).filter(([n]) => DO_APP.test(n))
+      .map(([nome, lancador, comando, pasta]) => ({ nome, rotulo: ROTULO, lancador: lancador || null, comando: comando || null, pasta: pasta || null }));
+  }
+  const ver = async (nome) => (typeof nome === 'string' && NOME.test(nome) && DO_APP.test(nome) && (await listar()).find((t) => t.nome === nome)) || recusa(404, 'esse terminal não existe ou não foi aberto pelo app');
+  return {
+    rotulo: ROTULO, listar, ver,
+    async ler(nome) { const t = await ver(nome), r = await lerSessao(t.nome, { tmux, manifesto: () => [t.nome] }); return { ...t, tela: r.tela, visto: r.visto, precisa: r.precisa }; },
+    // Mesma régua de `sessao.enviar`: texto de uma linha sem caractere de controle, teclas de lista fechada.
+    validar(texto = '', teclas = []) {
+      if (typeof texto !== 'string' || texto.length > 2000 || /[\u0000-\u001f\u007f]/.test(texto)) recusa(400, 'texto: até 2.000 caracteres, em uma linha (Enter vai como tecla)');
+      if (!Array.isArray(teclas) || teclas.length > 8 || !teclas.every((k) => TECLAS.has(k))) recusa(400, `teclas permitidas: ${[...TECLAS].join(', ')}`);
+      if (!texto && !teclas.length) recusa(400, 'nada a enviar');
+      return { texto, teclas };
+    },
+    // `limpar`: apaga o que estiver digitado na linha antes (C-u), para o comando conferido ser o comando inteiro que roda.
+    async enviar(nome, texto, teclas, { limpar = false } = {}) {
+      const alvo = `=${(await ver(nome)).nome}:`;
+      if (limpar && await tmux(['send-keys', '-t', alvo, 'C-u']) === null) recusa(502, 'o tmux não respondeu');
+      if (texto && await tmux(['send-keys', '-t', alvo, '-l', '--', texto]) === null) recusa(502, 'o tmux recusou o texto');
+      if (teclas.length && await tmux(['send-keys', '-t', alvo, ...teclas]) === null) recusa(502, 'o tmux recusou as teclas');
+    },
+    async prepararAbrir(pasta) {
+      if (!prepararAbrir) recusa(503, 'esta instância não abre terminal');
+      return prepararAbrir({ lancador: 'shell', pasta });
+    },
+  };
+}
+
+// Leituras que entram no registro do harness. A tela de terminal é conteúdo de fora: contamina a sessão e volta em envelope, como toda leitura externa.
+export const leiturasDeTerminal = (t) => ({
+  terminal_listar: { descricao: `Lista os terminais abertos pelo dono no app (rótulo: "${ROTULO}"), com o que roda em cada um e a pasta atual.`, parametros: {}, obrigatorios: [],
+    roda: async () => ({ terminais: await t.listar() }), resumo: (r) => (r.terminais.length ? `${r.terminais.length} terminal(is) ${ROTULO}: ${r.terminais.map((x) => x.nome).join(', ')}` : `nenhum terminal ${ROTULO}`) },
+  terminal_ler: { descricao: 'Lê a tela atual (últimas linhas) de um terminal aberto pelo dono no app. Na resposta, diga de qual terminal leu.',
+    parametros: { terminal: { type: 'string', description: 'nome do terminal, como veio de terminal_listar' } }, obrigatorios: ['terminal'],
+    roda: async (a) => { const r = await t.ler(a?.terminal); return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, tela: r.tela.join('\n') }; },
+    resumo: (r) => `lido do terminal ${r.terminal} (${ROTULO})` },
+});

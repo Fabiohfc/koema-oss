@@ -1,0 +1,64 @@
+{
+  "modelos": {
+    "simulado-teste": {
+      "nome": "Motor simulado (teste, sem GPU)",
+      "motor": "local",
+      "estado": "residente",
+      "capacidades": {
+        "contexto": {
+          "valor": 8000,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        },
+        "ferramentas": {
+          "valor": true,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        },
+        "visao": {
+          "valor": false,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        }
+      },
+      "medidas": {
+        "tok_s": {
+          "valor": 12,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        },
+        "notas": {}
+      }
+    },
+    "simulado-rapido": {
+      "nome": "Simulado rápido",
+      "motor": "local",
+      "estado": "sob_demanda",
+      "capacidades": {
+        "contexto": {
+          "valor": 8000,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        },
+        "ferramentas": {
+          "valor": true,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        },
+        "visao": {
+          "valor": false,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        }
+      },
+      "medidas": {
+        "tok_s": {
+          "valor": 30,
+          "fonte": "ensaio da rodada 7 (valor de mentira)",
+          "data": "2026-11-15"
+        },
+        "notas": {}
+      }
+    }
+  }
+}

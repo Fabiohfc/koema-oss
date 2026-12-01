@@ -1,0 +1,12 @@
+{
+  "nome": "Empresa (tokens por caminho configurado)",
+  "tokens_css_env": "KOEMA_DESIGN_TOKENS_EMPRESA",
+  "fonte_var": "--sol-font-sans",
+  "raio_var": "--sol-radius-md",
+  "cor": {
+    "texto": "--sol-ink", "texto_suave": "--sol-text-muted", "acento": "--sol-green", "acento_forte": "--sol-navy",
+    "positivo": "--sol-green-strong", "negativo": "--sol-danger", "alerta": "--sol-warning",
+    "fundo": "--sol-surface", "superficie": "--sol-teal-paper", "superficie_alt": "--sol-canvas", "linha": "--sol-hairline", "sobre_acento": "--sol-on-brand",
+    "serie1": "--sol-navy-2", "serie2": "--sol-c-terra", "serie3": "--sol-c-navy-mid", "serie4": "--sol-c-amber", "serie5": "--sol-c-mag", "serie6": "--sol-c-graph"
+  }
+}

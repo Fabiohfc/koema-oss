@@ -1,0 +1,312 @@
+#!/usr/bin/python3
+"""Gemini texto em stdin. Nenhuma dependência além da stdlib Linux e Bubblewrap."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import selectors
+import select
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+MODELOS = {"pro": "gemini-4-hydrogen-high", "flash": "gemini-3.8-flash-medium", "lite": "gemini-3.8-flash-low"}
+AGY_SHA256 = "05245f4346d16b679fd059a73081af0161607a76b4a164642bd007430934e785"
+PERFIS = {"@ga": Path("."), "@fc": Path(".agy-perfis/fabio.chagas")}
+AUTH = Path(".gemini/antigravity-cli/antigravity-oauth-token")
+AMBIENTE = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+TETO_ENTRADA = 1 << 20
+TETO_RESPOSTA = 512 << 10
+TETO_FLUXO = 4 << 20
+TEMPO_NATIVO = 145
+TEMPO_MANUAL_LEGADO = 600
+PASSOS_TEXTO = {"user_input", "agent_response", "thinking", "thought", "reasoning", "agent_thought", "finish"}
+DIAGNOSTICOS = {
+    2: 'Uso: koema-gemini [@fc|@ga] [pro|flash|lite] --stdin (ou "pedido" e contexto em stdin)',
+    3: "Gemini: limite de cota (HTTP 429).",
+    4: "Gemini: gateway recusou o acesso (HTTP 403).",
+    5: "Gemini: authentication unavailable; autentique a conta selecionada por meio suportado.",
+    6: "Gemini: falha ou protocolo de texto não confirmado; nada reapresentado.",
+    7: "Gemini: runtime Linux isolado ou integridade do binário não comprovados.",
+    124: "Gemini: tempo limite, processo encerrado.",
+    125: "Gemini: execução interrompida.",
+}
+
+class ErroSeguro(Exception):
+    def __init__(self, codigo):
+        super().__init__(DIAGNOSTICOS[codigo])
+        self.codigo = codigo
+
+def opcoes(args):
+    args = list(args)
+    conta = '@ga'
+    if args and args[0].startswith('@'):
+        conta = args.pop(0)
+        if conta not in PERFIS:
+            raise ErroSeguro(2)
+    modelo = MODELOS[args.pop(0)] if args and args[0] in MODELOS else MODELOS['flash']
+    if not args or ('--stdin' in args and args != ['--stdin']):
+        raise ErroSeguro(2)
+    return conta, modelo, None if args == ['--stdin'] else ' '.join(args)
+
+def restante(limite):
+    espera = limite - time.monotonic()
+    if espera <= 0:
+        raise ErroSeguro(124)
+    return espera
+
+def ler_prompt(pedido, fd, limite):
+    if pedido is None and os.isatty(fd):
+        raise ErroSeguro(2)
+    buffer = bytearray()
+    if not os.isatty(fd):
+        while True:
+            if not select.select([fd], [], [], restante(limite))[0]:
+                raise ErroSeguro(124)
+            bloco = os.read(fd, 65536)
+            if not bloco:
+                break
+            buffer.extend(bloco)
+            if len(buffer) > TETO_ENTRADA:
+                raise ErroSeguro(2)
+    try:
+        contexto = buffer.decode('utf-8')
+        if pedido is None:
+            prompt = contexto
+        else:
+            prompt = pedido + ('\n\n--- CONTEXTO ---\n' + contexto if contexto else '')
+        if not prompt.strip() or '\x00' in prompt or len(prompt.encode('utf-8')) > TETO_ENTRADA:
+            raise ErroSeguro(2)
+        return prompt
+    except UnicodeError:
+        raise ErroSeguro(2) from None
+
+def categoria(detalhe):
+    if re.search(r'\b429\b|RESOURCE_EXHAUSTED|rate[ -]?limit|quota', detalhe, re.I):
+        return 3
+    if re.search(r'\b403\b|\bforbidden\b|PERMISSION_DENIED', detalhe, re.I):
+        return 4
+    if re.search(r'\b401\b|unauthenti|not logged in|no .*authentication|authentication required|credentials? (?:unavailable|not found|expired)|(?:run|requires?|need).*login', detalhe, re.I):
+        return 5
+    if re.search(r'\btimeout\b|timed out|deadline exceeded', detalhe, re.I):
+        return 124
+    return 6
+
+def encerrar(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=.35)
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    proc.wait(timeout=1)
+
+def turno(comando, prompt, limite, *, pass_fds=(), observar=None):
+    """Bridge de um turno. O observador opcional existe só para a bancada interna."""
+    restante(limite)
+    dados = memoryview((json.dumps({'event': 'user', 'message': {'content': prompt}}, ensure_ascii=False)+'\n').encode())
+    try:
+        proc = subprocess.Popen(comando, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=AMBIENTE, close_fds=True, pass_fds=pass_fds, start_new_session=True, umask=0o077)
+    except OSError:
+        raise ErroSeguro(7) from None
+    iniciado = False
+    resultado = None
+    erro = ''
+    erro_avisado = False
+    enviado = 0
+    total = 0
+    pendente = bytearray()
+    stderr = bytearray()
+    finalizado = False
+
+    def recebe(linha):
+        nonlocal iniciado, resultado, erro, erro_avisado, finalizado
+        if not linha.strip():
+            return
+        try:
+            msg = json.loads(linha.decode('utf-8'))
+            if not isinstance(msg, dict):
+                raise TypeError()
+        except (ValueError, TypeError):
+            raise ErroSeguro(6) from None
+        tipo = msg.get('event')
+        parte = msg.get(tipo) if isinstance(tipo, str) else None
+        parte = parte if isinstance(parte, dict) else {}
+        if observar:
+            observar(tipo, parte)
+        if finalizado:
+            raise ErroSeguro(6)
+        if tipo == 'init':
+            if iniciado or parte.get('permission_mode') != 'strict':
+                raise ErroSeguro(6)
+            iniciado = True
+            os.set_blocking(proc.stdin.fileno(), False)
+            sel.register(proc.stdin, selectors.EVENT_WRITE, 'stdin')
+        elif tipo == 'step_update':
+            passo = parte.get('step_type')
+            if not iniciado:
+                raise ErroSeguro(6)
+            if passo == 'error_message':
+                # O aviso não carrega a causa. Aguarda terminal, sem aceitar resposta depois dele.
+                erro_avisado = True
+            elif passo not in PASSOS_TEXTO:
+                raise ErroSeguro(6)
+        elif tipo == 'result':
+            finalizado = True
+            if parte.get('status') != 'SUCCESS':
+                erro = str(parte.get('error') or '')[:8192]
+                return
+            resposta = parte.get('response')
+            if not iniciado or erro_avisado or enviado != len(dados) or not isinstance(resposta, str) or not resposta.strip() or len(resposta.encode('utf-8')) > TETO_RESPOSTA:
+                raise ErroSeguro(6)
+            resultado = resposta
+        else:
+            raise ErroSeguro(6)
+
+    try:
+        with selectors.DefaultSelector() as sel:
+            for fd, canal in ((proc.stdout, 'stdout'), (proc.stderr, 'stderr')):
+                sel.register(fd, selectors.EVENT_READ, canal)
+            while sel.get_map():
+                eventos = sel.select(restante(limite))
+                if not eventos:
+                    raise ErroSeguro(124)
+                for chave, _ in eventos:
+                    canal = chave.data
+                    if canal == 'stdin':
+                        try:
+                            enviado += os.write(chave.fd, dados[enviado:enviado+65536])
+                        except BlockingIOError:
+                            continue
+                        except BrokenPipeError:
+                            sel.unregister(chave.fileobj)
+                            proc.stdin.close()
+                            continue
+                        if enviado == len(dados):
+                            sel.unregister(chave.fileobj)
+                            proc.stdin.close()
+                        continue
+                    parte = os.read(chave.fd, 65536)
+                    if not parte:
+                        sel.unregister(chave.fileobj)
+                        if canal == 'stdout' and pendente:
+                            recebe(bytes(pendente))
+                        continue
+                    total += len(parte)
+                    if total > TETO_FLUXO:
+                        raise ErroSeguro(6)
+                    if canal == 'stderr':
+                        stderr.extend(parte)
+                        if len(stderr) > 8192:
+                            del stderr[:-8192]
+                    else:
+                        pendente.extend(parte)
+                        while (i := pendente.find(b'\n')) != -1:
+                            linha = bytes(pendente[:i])
+                            del pendente[:i+1]
+                            recebe(linha)
+        try:
+            codigo = proc.wait(timeout=restante(limite))
+        except subprocess.TimeoutExpired:
+            raise ErroSeguro(124) from None
+        if codigo != 0 or resultado is None:
+            raise ErroSeguro(categoria(erro + '\n' + stderr.decode('utf-8', errors='replace')))
+        return resultado
+    finally:
+        try:
+            if proc.poll() is None:
+                encerrar(proc)
+        finally:
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                stream.close()
+
+def abrir(pos, erro, *, executavel=False):
+    try:
+        fd = os.open(pos, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    except OSError:
+        raise ErroSeguro(erro) from None
+    st = os.fstat(fd)
+    esperado = bool(st.st_mode & 0o100) if executavel else not (st.st_mode & 0o077)
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or not esperado:
+        os.close(fd)
+        raise ErroSeguro(erro)
+    return fd
+
+def comando_isolado(binario_fd, auth_fd, modelo, segundos):
+    home = '/home/lab'
+    config = {'toolPermission': 'strict', 'agentMode': '', 'historySize': 0,
+              'permissions': {'allow': [], 'ask': [],
+                              'deny': [a+'(*)' for a in ('command','unsandboxed','read_file','write_file','read_url','execute_url','mcp')]}}
+    argv = ['/usr/bin/bwrap', '--unshare-all', '--share-net', '--die-with-parent', '--clearenv',
+            '--ro-bind', '/usr', '/usr', '--proc', '/proc', '--dev', '/dev',
+            '--tmpfs', '/tmp', '--tmpfs', '/home', '--tmpfs', '/run', '--tmpfs', '/work',
+            '--dir', '/etc', '--dir', home, '--dir', home+'/.gemini', '--dir', home+'/.gemini/antigravity-cli']
+    for pos in ('/bin','/sbin','/lib','/lib64'):
+        if os.path.islink(pos):
+            argv += ['--symlink', os.readlink(pos), pos]
+        elif os.path.isdir(pos):
+            argv += ['--ro-bind', pos, pos]
+    for pos in ('/etc/hosts','/etc/resolv.conf','/etc/nsswitch.conf','/etc/ssl','/etc/pki'):
+        if os.path.exists(pos):
+            argv += ['--ro-bind', pos, pos]
+    argv += ['--ro-bind-fd', str(binario_fd), '/run/agy',
+             '--ro-bind-fd', str(auth_fd), home+'/'+AUTH.as_posix()]
+    for k, v in {**AMBIENTE, 'HOME':home, 'TMPDIR':'/tmp', 'XDG_CONFIG_HOME':home+'/config',
+                 'XDG_STATE_HOME':home+'/state', 'XDG_DATA_HOME':home+'/dados', 'XDG_CACHE_HOME':home+'/cache',
+                 'XDG_RUNTIME_DIR':'/run', 'DBUS_SESSION_BUS_ADDRESS':'unix:path=/run/sem-dbus', 'TERM':'dumb'}.items():
+        argv += ['--setenv', k, v]
+    return argv + ['--chdir','/work','--', '/run/agy', '--input-format','stream-json','--output-format','stream-json',
+                   '--model',modelo,'--disable-slash-commands','--settings',json.dumps(config,separators=(',',':')),
+                   '--log-file','/dev/null','--print-timeout',f'{segundos}s']
+
+def executar(conta, modelo, prompt, limite, *, bancada=None, observar=None):
+    if sys.platform != 'linux' or not os.access('/usr/bin/bwrap', os.X_OK):
+        raise ErroSeguro(7)
+    home = Path.home()
+    agy = abrir(home.joinpath('.local', 'bin', 'agy'), 7, executavel=True)
+    try:
+        with os.fdopen(os.dup(agy), 'rb') as fp:
+            if hashlib.file_digest(fp, 'sha256').hexdigest() != AGY_SHA256:
+                raise ErroSeguro(7)
+        auth = abrir(home/PERFIS[conta]/AUTH, 5)
+        try:
+            argv = comando_isolado(agy, auth, modelo, max(1, int(restante(limite))))
+            if bancada:
+                argv = bancada(argv)
+            return turno(argv, prompt, limite, pass_fds=(agy,auth), observar=observar)
+        finally:
+            os.close(auth)
+    finally:
+        os.close(agy)
+
+def main():
+    def cancelou(_signal, _frame):
+        raise ErroSeguro(125)
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, cancelou)
+    try:
+        conta, modelo, pedido = opcoes(sys.argv[1:])
+        # O catálogo nativo só chama --stdin; o prazo posicional é do CLI manual.
+        limite = time.monotonic() + (TEMPO_NATIVO if pedido is None else TEMPO_MANUAL_LEGADO)
+        r = executar(conta, modelo, ler_prompt(pedido, 0, limite), limite)
+        sys.stdout.write(r + ('' if r.endswith('\n') else '\n'))
+        return 0
+    except ErroSeguro as erro:
+        print(str(erro), file=sys.stderr)
+        return erro.codigo
+    except Exception:
+        print(DIAGNOSTICOS[6], file=sys.stderr)
+        return 6
+
+if __name__ == '__main__':
+    sys.exit(main())

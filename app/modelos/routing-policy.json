@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "default_model": "simulado-teste",
+  "models": {
+    "simulado-teste": {"role": "measured-standard", "context": 8000},
+    "simulado-rapido": {"role": "candidate", "context": 8000}
+  },
+  "minimum_speedup": 1.15,
+  "max_evaluation_age_days": 30,
+  "evaluations": [{"path":"evidence/simulado-teste-coding.json","sha256":"ac63593bcfa9fd06eaedba2f606465fecd76ff68bafd52fbb7b443f92d059387"},{"path":"evidence/simulado-rapido-coding.json","sha256":"419bec07574ba38649fd10c641d76e1cec92cb1fe11789d74029f14846722f01"}]
+}

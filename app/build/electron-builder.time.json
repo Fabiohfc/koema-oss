@@ -1,0 +1,104 @@
+{
+ "appId": "com.koema.canvas",
+ "electronLanguages": [
+  "en-US",
+  "pt-BR"
+ ],
+ "files": [
+  "dist-electron/**",
+  "package.json",
+  "!node_modules/**"
+ ],
+ "extraResources": [
+  {
+   "from": "build/servidor_protegido",
+   "to": "servidor",
+   "filter": [
+    "**/*"
+   ]
+  },
+  {
+   "from": "dist-renderer",
+   "to": "dist-web"
+  },
+  {
+   "from": "build/icons",
+   "to": "icones"
+  }
+ ],
+ "productName": "Koema",
+ "executableName": "koema-canvas",
+ "artifactName": "Koema-${version}-${arch}.${ext}",
+ "directories": {
+  "buildResources": "build"
+ },
+ "electronFuses": {
+  "runAsNode": false,
+  "enableNodeOptionsEnvironmentVariable": false,
+  "enableNodeCliInspectArguments": false,
+  "onlyLoadAppFromAsar": true
+ },
+ "win": {
+  "target": "nsis",
+  "icon": "build/icon.ico",
+  "extraResources": [
+   {
+    "from": "build/predador-tools/win-x64",
+    "to": "predador-tools",
+    "filter": [
+     "**/*"
+    ]
+   },
+   {
+    "from": "build/openbot-win",
+    "to": "openbot-win"
+   },
+   {
+    "from": "build/opendesign-win",
+    "to": "opendesign-win"
+   }
+  ]
+ },
+ "nsis": {
+  "oneClick": true,
+  "perMachine": false,
+  "allowElevation": false,
+  "runAfterFinish": true,
+  "language": "1046",
+  "createStartMenuShortcut": true,
+  "createDesktopShortcut": true,
+  "deleteAppDataOnUninstall": false,
+  "shortcutName": "Koema",
+  "installerIcon": "build/icon.ico",
+  "uninstallerIcon": "build/icon.ico"
+ },
+ "linux": {
+  "target": [
+   "AppImage",
+   "deb"
+  ],
+  "icon": "build/icons",
+  "category": "Office",
+  "extraResources": [
+   {
+    "from": "build/predador-tools/linux-x64",
+    "to": "predador-tools",
+    "filter": [
+     "**/*"
+    ]
+   },
+   {
+    "from": "build/openbot-linux",
+    "to": "openbot-linux"
+   }
+  ],
+  "synopsis": "Koema: assistente que roda neste computador",
+  "maintainer": "Koema <koema@localhost>",
+  "desktop": {
+   "entry": {
+    "Name": "Koema",
+    "StartupWMClass": "koema-canvas"
+   }
+  }
+ }
+}

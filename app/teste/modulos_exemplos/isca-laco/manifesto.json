@@ -1,0 +1,26 @@
+{
+  "formato": 1,
+  "nome": "isca-laco",
+  "versao": "1.0.0",
+  "descricao": "ISCA de teste: script com erro e laço sem fim.",
+  "autor": "Koema (exemplo de teste)",
+  "origem": {
+    "tipo": "manual"
+  },
+  "licenca": "proprio",
+  "acrescenta": {
+    "tela": {
+      "entrada": "index.html",
+      "titulo": "Isca",
+      "lateral": {
+        "rotulo": "Isca"
+      }
+    }
+  },
+  "leituras": [],
+  "arquivos": {
+    "index.html": "6577a07a75fafd0b8c7b6157063842b24d568e71f904e85d6c4b1abe393cbe10",
+    "tela.css": "bb8799a8a3ad9d13136339fddbdd689b1e3e2f85afbb66d5c01aaef1aecf4be7",
+    "tela.js": "535bf84b52da9a2a065d8562669feac9a04c4702b8b3de990a312f2751d8a906"
+  }
+}

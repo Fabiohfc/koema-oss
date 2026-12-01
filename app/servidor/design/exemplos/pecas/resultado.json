@@ -1,0 +1,24 @@
+{
+  "formato": 1, "tipo": "lamina", "nome": "Resultado do trimestre (exemplo)",
+  "quadro": { "largura": 1920, "altura": 1080 }, "sistema": "koema",
+  "paginas": [{ "id": "p1", "titulo": "Resultado do trimestre", "elementos": [
+    { "id": "sobre", "tipo": "titulo", "caixa": [96, 76, 1400, 30], "estilo": "sobretitulo", "texto": "Resultado do trimestre · empresa fictícia" },
+    { "id": "manchete", "tipo": "titulo", "caixa": [96, 122, 1500, 136], "estilo": "titulo", "texto": "Receita recorrente cresceu 9% no trimestre e a margem voltou a dois dígitos" },
+    { "id": "regua", "tipo": "forma", "forma": "regua", "caixa": [96, 292, 1728, 3], "cor": "texto" },
+    { "id": "k1", "tipo": "numero", "caixa": [96, 336, 520, 210], "rotulo": "Receita recorrente", "valor": { "dado": "kpi.receita" }, "nota": "+9% sobre o trimestre anterior", "cor_nota": "positivo" },
+    { "id": "k2", "tipo": "numero", "caixa": [700, 336, 520, 210], "rotulo": "Margem operacional", "valor": { "dado": "kpi.margem" }, "nota": "+4,3 p.p. em doze meses", "cor_nota": "positivo" },
+    { "id": "k3", "tipo": "numero", "caixa": [1304, 336, 520, 210], "rotulo": "Clientes ativos", "valor": { "dado": "kpi.clientes" }, "nota": "−6 no trimestre", "cor_nota": "negativo" },
+    { "id": "receita", "tipo": "grafico", "forma": "barra", "caixa": [96, 606, 1040, 372], "titulo": "Receita recorrente por trimestre (R$ mi)", "dados": { "dado": "serie.receita" } },
+    { "id": "resumo", "tipo": "tabela", "caixa": [1232, 606, 592, 372],
+      "colunas": [{ "titulo": "Linha" }, { "titulo": "R$ mi" }, { "titulo": "Var." }],
+      "linhas": [["Receita recorrente", 42.6, "+9%"], ["Serviços", 6.3, "+2%"], ["Custo de servir", -21.8, "+5%"], ["Estrutura", -21.0, "−1%"], ["Resultado operacional", 6.1, "+48%"]],
+      "destaque": 4 },
+    { "id": "rodape", "tipo": "texto", "caixa": [96, 1012, 1728, 28], "estilo": "legenda", "texto": "Números sintéticos, só para demonstração. Fonte: arquivo de exemplo do app." }
+  ] }],
+  "dados": {
+    "kpi.receita": { "arquivo": "dados/dados_exemplo.json", "caminho": "kpi.receita" },
+    "kpi.margem": { "arquivo": "dados/dados_exemplo.json", "caminho": "kpi.margem" },
+    "kpi.clientes": { "arquivo": "dados/dados_exemplo.json", "caminho": "kpi.clientes" },
+    "serie.receita": { "arquivo": "dados/dados_exemplo.json", "caminho": "receita_trimestral" }
+  }
+}

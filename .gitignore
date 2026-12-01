@@ -1,0 +1,37 @@
+# dependências e builds
+node_modules/
+dist/
+dist-*/
+release/
+app/build/servidor_protegido/
+app/build/*-win/
+app/build/predador-tools/
+app/build/proteger_stats.json
+*.tsbuildinfo
+
+# saídas de teste e evidência
+.tmp_testes/
+prints_*/
+teste/p0*/
+__pycache__/
+*.pyc
+*.log
+
+# backups locais
+*.bak*
+*.orig
+*.antes_*
+
+# segredos e dados locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store

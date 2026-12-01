@@ -1,0 +1,274 @@
+@import './tokens.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   TOKENS (C2 appearance): triplets RGB consumidos pelo tailwind.config.js.
+   Light = paleta macOS grey; .dark no <html> troca tudo. Regra: nenhum
+   componente escreve cor literal — sempre via token, senão o dark quebra.
+   ──────────────────────────────────────────────────────────────────────────── */
+/* tokens: src/tokens.css (fonte única) */
+
+@layer base {
+  body {
+    @apply bg-koema-bg text-koema-text font-sans antialiased;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    overflow: hidden;            /* a janela não rola: quem rola é a área de conteúdo */
+    user-select: none;           /* a casca não se seleciona; o conteúdo sim (regra logo abaixo) */
+    cursor: default;
+    overscroll-behavior: none;
+    /* números tabulares: coluna de valor não "dança" ao atualizar telemetria */
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.011em;
+    font-size: var(--k-fs-md);
+    line-height: var(--k-lh);
+    font-feature-settings: "cv11", "ss01", "calt";
+  }
+
+  /* Hierarquia tipográfica base — a voz visual da Koema é peso leve + tracking
+     apertado nos títulos, mono só pra dado de máquina. */
+  h1 { font-size: var(--k-fs-2xl); line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+  h2 { font-size: var(--k-fs-xl); line-height: 1.25; font-weight: 640; letter-spacing: -0.02em; }
+  h3 { font-size: var(--k-fs-lg); line-height: 1.3; font-weight: 620; letter-spacing: -0.012em; }
+
+  /* Só o conteúdo se seleciona: telas, diálogos e campos. Botão nunca. */
+  main, [role='dialog'], [role='alertdialog'], input, textarea { user-select: text; }
+  button, [role='button'], summary, .k-item, nav a { user-select: none; cursor: default; }
+  a { -webkit-user-drag: none; }
+
+  /* Foco visível e consistente (antes: cada botão fazia o seu, muitos nenhum) */
+  :focus-visible {
+    outline: 2px solid rgb(var(--k-accent));
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+  ::selection {
+    background-color: rgb(var(--k-accent) / 0.28);
+  }
+
+  /* Lista de TODO <select> do app (rodada 10): no tema escuro a lista nativa abria com fundo branco e a letra clara do campo.
+     Uma regra só, por token, para todos: a lista passa a ser desenhada pela página (`base-select`, Chromium 135+; o app roda no 144),
+     com o teclado e o nome acessível nativos do <select> (setas, Enter, Esc). A regra de `option` cobre também a lista antiga do sistema. */
+  select, ::picker(select) { appearance: base-select; }
+  /* texto longo (caminho de pasta) é cortado no campo com reticências, não empurra a tela nem esconde a seta: a seta tem lugar reservado
+     à direita (rodada 10, correção) e o texto termina antes dela */
+  select { cursor: default; display: inline-block; align-content: center; position: relative; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline-end: 24px !important; }
+  select::picker-icon { color: rgb(var(--k-faint)); font-size: 0.8em; position: absolute; right: 8px; top: 50%; translate: 0 -50%; }
+  ::picker(select) {
+    margin-top: 4px; padding: 4px; max-height: min(320px, 60vh); overflow-y: auto;
+    background-color: rgb(var(--k-surface)); color: rgb(var(--k-text));
+    border: 1px solid rgb(var(--k-line) / 0.14); border-radius: var(--k-r-md); box-shadow: var(--k-shadow-2, var(--k-shadow));
+    font-size: var(--k-fs-sm);
+  }
+  option { background-color: rgb(var(--k-surface)); color: rgb(var(--k-text)); padding: 6px 10px; border-radius: var(--k-r-sm); min-height: 30px; }
+  option::checkmark { color: rgb(var(--k-accent)); }
+  option:hover, option:focus-visible { background-color: rgb(var(--k-line) / 0.08); outline: none; }
+  option:checked { font-weight: 600; }
+  option:disabled { color: rgb(var(--k-faint)); }
+}
+
+/* Preferência de densidade (Configurações > Aparência) */
+:root[data-densidade='compacta'] { --k-row: 28px; --k-topo: 38px; }
+
+@layer components {
+  .glass-panel {
+    background-color: rgb(var(--k-panel-bg) / var(--k-panel-alpha));
+    border: 1px solid rgb(var(--k-line) / var(--k-panel-line));
+    box-shadow: var(--k-shadow-1), var(--k-inset);
+    border-radius: var(--k-r-lg);
+  }
+
+  .glass-input {
+    @apply bg-koema-bg/50 border border-koema-line/10 rounded-xl px-4 py-3 focus:outline-none focus:border-koema-accent focus:ring-2 focus:ring-koema-glow/50 transition-all w-full text-koema-text placeholder-koema-muted;
+  }
+
+  /* Rótulo de metadado: usado em cabeçalho de grupo, coluna, chip de estado */
+  .k-label {
+    @apply text-k-xs font-semibold uppercase text-koema-faint;
+    letter-spacing: .06em;
+  }
+
+  .k-badge {
+    @apply inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-k-xs font-medium border whitespace-nowrap;
+  }
+
+  /* ── v2: primitivos (um por conceito) ───────────────────────────────────── */
+  /* O que flutua sobre a tela (diálogo, comando rápido, aviso, dica): superfície sólida com sombra. A casca não usa. */
+  .k-shell {
+    background-color: rgb(var(--k-surface));
+    border: 1px solid rgb(var(--k-line) / .12);
+    box-shadow: var(--k-shadow-2);
+    border-radius: var(--k-r-lg);
+  }
+  /* Faixa arrastável da janela (só faz efeito no app); o que é clicável dentro dela não arrasta. */
+  .k-drag { -webkit-app-region: drag; user-select: none; }
+  .k-drag button, .k-drag a, .k-drag input, .k-nodrag { -webkit-app-region: no-drag; }
+  /* Botão de ícone da casca (faixa do topo, lateral) */
+  .k-icone { @apply inline-flex items-center justify-center w-8 h-8 shrink-0 text-koema-muted; border-radius: var(--k-r-sm); }
+  .k-icone:hover { background-color: rgb(var(--k-line) / .08); color: rgb(var(--k-text)); }
+  /* Linha da lateral */
+  .k-item { @apply w-full flex items-center gap-2.5 px-2.5 text-left text-koema-text select-none; height: var(--k-row); border-radius: var(--k-r-sm); }
+  .k-item:hover { background-color: rgb(var(--k-line) / .06); }
+  .k-item[aria-current] { background-color: rgb(var(--k-line) / .10); font-weight: 500; }
+  .k-lateral .k-item[aria-current] { box-shadow: inset 2px 0 0 rgb(var(--k-accent)); }
+  @media (max-width: 767px) { .k-icone { width: 44px; height: 44px; } }
+  .k-card {
+    background-color: rgb(var(--k-panel-bg) / var(--k-panel-alpha));
+    border: 1px solid rgb(var(--k-line) / var(--k-panel-line));
+    border-radius: var(--k-r-lg);
+    overflow: hidden;
+  }
+  .k-hero {
+    border-radius: var(--k-r-lg);
+    border: 1px solid rgb(var(--k-line) / .16);
+    background-color: rgb(var(--k-panel-bg) / var(--k-panel-alpha));
+  }
+  .k-btn {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 h-9 text-k-sm font-semibold text-koema-text whitespace-nowrap select-none;
+    border-radius: var(--k-r-sm);
+    background-color: rgb(var(--k-line) / .07);
+    border: 1px solid rgb(var(--k-line) / .12);
+    transition: background-color var(--k-fast) var(--k-ease), transform var(--k-fast) var(--k-ease);
+  }
+  .k-btn:hover:not(:disabled) { background-color: rgb(var(--k-line) / .12); }
+  .k-btn:active:not(:disabled) { transform: scale(.97); }
+  /* onda 18g (P3-13): desabilitado sem opacidade (o azul a 50% no escuro ficava ilegível): texto secundário sobre fundo neutro, ≥ 7:1 nos dois temas */
+  .k-btn:disabled { cursor: not-allowed; color: rgb(var(--k-muted)); background-color: rgb(var(--k-line) / .06); border-color: rgb(var(--k-line) / .18); }
+  .k-btn-primary { background-color: rgb(0 98 209); border-color: rgb(0 98 209); color: rgb(var(--k-accent-fg)); } /* branco sobre este azul: 5,6:1 */
+  .k-btn-primary:hover:not(:disabled) { background-color: rgb(0 110 230); }
+  /* onda 18i (P3-6): o azul do primário vencia o .k-btn:disabled (vem depois): botão primário desabilitado parecia ativo */
+  .k-btn-primary:disabled { color: rgb(var(--k-muted)); background-color: rgb(var(--k-line) / .06); border-color: rgb(var(--k-line) / .18); }
+  @media (max-width: 767px) { .k-btn { height: 44px; } .k-btn-sm { height: 36px; } } /* alvo de toque */
+  .k-btn-danger { color: rgb(var(--k-danger)); border-color: rgb(var(--k-danger) / .4); background-color: rgb(var(--k-danger) / .1); }
+  .k-btn-danger:hover:not(:disabled) { background-color: rgb(var(--k-danger) / .18); }
+  .k-btn-ghost { background-color: transparent; border-color: transparent; color: rgb(var(--k-muted)); }
+  .k-btn-sm { @apply h-7 px-2.5 text-k-xs; }
+  .k-meta { @apply text-k-xs text-koema-faint; }
+  .k-id { @apply font-mono text-k-xs font-semibold text-koema-accent px-1.5 py-0.5 whitespace-nowrap; border-radius: 6px; background-color: transparent; box-shadow: inset 0 0 0 1px rgb(var(--k-accent) / .3); } /* sem fundo tingido: azul sobre azul a 7% media 4,17:1 no escuro em superfície realçada; o contorno mantém a forma de chip */
+  .k-dot { @apply inline-block w-2 h-2 rounded-full shrink-0 bg-koema-faint; }
+  .k-rowline { border-top: 1px solid rgb(var(--k-line) / .07); }
+  .k-rowline:first-child { border-top: 0; }
+  .k-term {
+    @apply font-mono text-k-xs text-koema-muted overflow-hidden;
+    background-color: rgb(var(--k-line) / .04);
+    border: 1px solid rgb(var(--k-line) / .07);
+    border-radius: var(--k-r-sm);
+    line-height: 1.55;
+  }
+  /* Detalhe dobrado: rótulo discreto, seta que gira; o conteúdo técnico só aparece a pedido */
+  .k-detalhe > summary { @apply inline-flex items-center gap-1.5 text-k-xs font-medium text-koema-faint cursor-pointer select-none; list-style: none; min-height: 28px; border-radius: var(--k-r-xs); }
+  .k-detalhe > summary::-webkit-details-marker { display: none; }
+  .k-detalhe > summary::before { content: '›'; display: inline-block; transition: transform var(--k-fast) var(--k-ease); }
+  .k-detalhe[open] > summary::before { transform: rotate(90deg); }
+  .k-detalhe > summary:hover { color: rgb(var(--k-text)); }
+  @media (max-width: 767px) { .k-detalhe > summary { min-height: 44px; } }
+  .k-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .k-clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  /* Markdown renderizado (nota, resposta, proposta): nunca cru */
+  .k-md { @apply text-koema-text; line-height: 1.6; overflow-wrap: anywhere; }
+  .k-md > :first-child { margin-top: 0; }
+  .k-md > :last-child { margin-bottom: 0; }
+  .k-md p, .k-md ul, .k-md ol, .k-md pre, .k-md table, .k-md blockquote { margin: 0 0 .7em; }
+  .k-md h1, .k-md h2, .k-md h3, .k-md h4 { font-size: var(--k-fs-lg); font-weight: 640; letter-spacing: -0.012em; margin: 1.1em 0 .45em; line-height: 1.3; }
+  .k-md h1 { font-size: var(--k-fs-xl); }
+  .k-md ul { list-style: disc; padding-left: 1.3em; }
+  .k-md ol { list-style: decimal; padding-left: 1.4em; }
+  .k-md li { margin: .15em 0; }
+  .k-md a { color: rgb(var(--k-accent)); text-decoration: underline; text-underline-offset: 2px; }
+  .k-md code { @apply font-mono; font-size: .92em; padding: .1em .35em; border-radius: 5px; background-color: rgb(var(--k-line) / .08); }
+  .k-md pre { @apply font-mono text-k-xs; padding: 10px 12px; border-radius: var(--k-r-sm); background-color: rgb(var(--k-line) / .05); border: 1px solid rgb(var(--k-line) / .07); overflow-x: auto; }
+  .k-md pre code { padding: 0; background: none; font-size: inherit; }
+  .k-md blockquote { padding-left: 12px; border-left: 2px solid rgb(var(--k-line) / .18); color: rgb(var(--k-muted)); }
+  .k-md table { border-collapse: collapse; display: block; overflow-x: auto; font-size: var(--k-fs-sm); }
+  .k-md th, .k-md td { border: 1px solid rgb(var(--k-line) / .1); padding: 4px 8px; text-align: left; }
+  .k-md hr { border: 0; border-top: 1px solid rgb(var(--k-line) / .1); margin: 1em 0; }
+  .k-md strong { font-weight: 640; }
+
+  /* Skeleton de carregamento — respiração lenta, sem spinner girando */
+  .k-skeleton {
+    @apply rounded-xl bg-koema-line/[0.07];
+    animation: k-breathe 1.8s ease-in-out infinite;
+  }
+
+  /* Palette (Ctrl+K) — overlay acima de tudo, inclusive sidebar z-50 */
+  .k-palette-backdrop {
+    @apply fixed inset-0 z-[100] flex items-start justify-center pt-[12vh] px-4;
+    background-color: rgb(0 0 0 / 0.35);
+  }
+}
+
+@keyframes k-blink { 50% { opacity: .25; } }
+@keyframes k-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-koema-muted/30 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-koema-muted/50;
+}
+
+/* Respeita quem desligou animação no OS */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Onda uso diário (item 6): a pergunta achada pela busca fica marcada por 2 s ao abrir a conversa */
+[data-achado] > p { outline: 2px solid rgb(var(--k-accent)); outline-offset: 2px; }
+
+/* A casca desconta cabeçalho e safe-area uma vez; a conversa ocupa só o restante. */
+.k-app-shell { height: 100vh; height: 100dvh; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+/* Índice lateral: hierarquia comum, com a cor do texto para o traço do caminho. */
+.k-lateral-secao + .k-lateral-secao {
+  margin-top: 5px;
+  border-top: 1px solid rgb(var(--k-line) / 0.10);
+  padding-top: 3px;
+}
+.k-lateral-cabeca, .k-lateral-legenda {
+  font-size: var(--k-fs-xs);
+  font-weight: 620;
+  letter-spacing: 0.015em;
+  color: rgb(var(--k-muted));
+}
+.k-lateral-cabeca {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 10px;
+  text-align: left;
+}
+.k-lateral-cabeca:focus-visible { outline-offset: -2px; }
+.k-lateral-cabeca:hover { color: rgb(var(--k-text)); }
+.k-lateral-cabeca-nome { flex: 1; min-width: 0; }
+.k-lateral-cabeca-total { font-variant-numeric: tabular-nums; }
+.k-lateral-cabeca [data-lateral-marker] {
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background-color: rgb(var(--k-text));
+}
+.k-lateral-legenda { padding: 10px 10px 4px; }

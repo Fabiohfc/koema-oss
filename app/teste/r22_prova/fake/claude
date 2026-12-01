@@ -1,0 +1,8 @@
+#!/usr/bin/node
+// CLI falso: só registra a chamada e a entrada INTEIRA (para ver o que "saiu" para a assinatura de nuvem). Nunca fala com rede.
+const fs = require('fs'); fs.mkdirSync(process.env.HOME + '/.fake-evid', { recursive: true }); const args = process.argv.slice(2);
+if (args.join(' ') === 'auth status') { process.stdout.write(JSON.stringify({ loggedIn: true, email: 'ficticio@exemplo.test' })); process.exit(0); }
+let e = ''; process.stdin.on('data', (d) => { e += d; });
+process.stdin.on('end', () => { fs.appendFileSync((process.env.HOME + '/.fake-evid') + '/claude-chamadas.log', JSON.stringify({ args: args.slice(0, 3), n: e.length }) + '\n');
+  fs.appendFileSync((process.env.HOME + '/.fake-evid') + '/claude-entradas.log', '=====CHAMADA=====\n' + args.join(' ').slice(0, 2000) + '\n' + e.slice(0, 60000) + '\n');
+  process.stdout.write(JSON.stringify({ type: 'result', result: 'resposta falsa' }) + '\n'); });

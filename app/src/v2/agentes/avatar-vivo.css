@@ -1,0 +1,85 @@
+/* AvatarVivo — animação lo-fi orgânica (WebGL + fallback CSS).
+   ZERO overlays, partículas, textos desenhados, fundo ou cenário.
+   Só o personagem se move via vertex shader.
+   prefers-reduced-motion = imagem estática com respiração CSS suave. */
+
+.av-vivo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.av-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+}
+
+/* Fallback quando WebGL não disponível ou prefers-reduced-motion */
+/* o fallback é o próprio .av-vivo: herda os 52px (ou o tamanho em linha). 100% aqui esticava o avatar até a largura do cartão. */
+.av-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.av-fb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+/* Onda 17L item 1: placeholder visual quando a imagem falha ao carregar */
+.av-fb-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: rgb(var(--k-muted));
+  background: rgb(var(--k-line) / 0.12);
+  border-radius: 50%;
+}
+
+/* Respiração suave no fallback CSS (só quando NÃO reduced-motion) */
+@keyframes av-respira-css {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+}
+
+.av-fallback:not(.av-encerrado):not(.av-sem_registro) .av-fb-img {
+  animation: av-respira-css 5s ease-in-out infinite;
+}
+
+/* ─── prefers-reduced-motion ─── */
+@media (prefers-reduced-motion: reduce) {
+  .av-vivo *,
+  .av-vivo *::before,
+  .av-vivo *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Onda 18b: personagem grande no topo de uma conversa de bot (BotConversa) */
+.av-grande .av-vivo { width: 104px; height: 104px; }
+/* Onda 18b: canvas por cima da imagem parada; a imagem sai quando a textura está pronta (primeiro quadro nunca vazio nem quebrado). */
+.av-vivo > .av-canvas { position: absolute; inset: 0; }
+.av-vivo:not(.av-pronto) > .av-canvas { opacity: 0; }
+/* Imagem parada (Electron, sem WebGL, contexto perdido, teto): movimento lo-fi visível em CSS — respira e balança. */
+@keyframes av-balanca { 0%, 100% { transform: translateY(0) scale(1) rotate(0deg); } 35% { transform: translateY(-1%) scale(1.05) rotate(-2.5deg); } 70% { transform: translateY(0.5%) scale(1.02) rotate(2deg); } }
+.av-fallback:not(.av-encerrado):not(.av-sem_registro) .av-fb-img,
+.av-vivo:not(.av-pronto) > .av-fb-img { animation: av-balanca 4.2s ease-in-out infinite; transform-origin: 50% 80%; }
+.av-fb-img { object-fit: contain; }
