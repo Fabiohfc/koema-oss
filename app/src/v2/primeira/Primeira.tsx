@@ -66,7 +66,7 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
                 {fase === 'conferindo' && <Fala estado="trabalhando"><p className="flex items-center gap-2" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Preparando a Koema…</p></Fala>}
                 {fase === 'precisa_entrar' && <>
                     <Fala estado="esperando"><p className="font-semibold">{texto || 'Falta só entrar na sua conta Claude.'}</p>
-                        <p>Vou abrir a página de login no seu navegador. Entre com o e-mail da empresa e volte para cá: eu percebo sozinha.</p></Fala>
+                        <p>Vou abrir a página de login no seu navegador. Entre com a sua conta e volte para cá: eu percebo sozinha.</p></Fala>
                     <div className="flex justify-end"><button className="k-btn k-btn-primary" data-entrar disabled={ocupado} onClick={() => void entrar()}>{ocupado ? 'Abrindo…' : 'Entrar com a conta Claude'}</button></div>
                     {erro && <p role="alert" className="text-k-sm text-koema-danger break-words">{erro}</p>}
                 </>}

@@ -84,17 +84,35 @@ export function criarTerminalLinha({ token, hosts, registro = () => {}, prefixo 
       ? { lancadores: lancadoresPty().map(({ id, nome, comando }) => ({ id, nome, comando, instalado: true })), raizes: permitidas, limite: maxSessoes, modo: 'pty' }
       : { lancadores: [{ id: 'shell', nome: 'Shell · modo linha (sem programas de tela cheia)', comando: shellDaPlataforma().programa, instalado: true }], raizes: permitidas, limite: maxSessoes, modo: 'linha' }),
     sessoes: async () => [...sessoes.values()].filter((s) => s.nome.startsWith(prefixo) && s.linha.viva()).map((s) => ({ nome: s.nome, pasta: s.pasta, do_app: true, lancador: s.lancador, criada: s.criada, anexada: false })),
-    async abrir(c = {}) {
+    // r25b: mesmo contrato do terminal com tmux (onda2/terminal.mjs). Sem ele a ferramenta terminal_abrir da conversa
+    // quebrava com "prepararAbrir is not a function" (achado no Windows do time, 01/12). Confere, devolve o resumo e um executar de uso único.
+    async prepararAbrir(c = {}) {
       const lanc = pty ? lancadoresPty().find((l) => l.id === c.lancador) : null;
       if (pty ? !lanc : c.lancador !== 'shell') recusa(409, pty ? 'lançador indisponível neste computador' : 'este computador tem terminal em modo linha: escolha Shell');
       const pasta = typeof c.pasta === 'string' && path.isAbsolute(c.pasta) ? tenta(() => fs.realpathSync(c.pasta), null) : null;
-      if (!pasta || !tenta(() => fs.statSync(pasta).isDirectory(), false)) recusa(400, 'pasta inválida ou inexistente');
-      if (!permitidas.some((r) => pasta === r || pasta.startsWith(r + path.sep))) recusa(403, 'pasta fora das raízes liberadas para o terminal');
-      if ((await api.sessoes()).length >= maxSessoes) recusa(409, 'encerre um terminal antes de abrir outro');
+      const conferir = async () => {
+        if (!pasta || !tenta(() => fs.statSync(pasta).isDirectory(), false)) recusa(400, 'pasta inválida ou inexistente');
+        if (!permitidas.some((r) => pasta === r || pasta.startsWith(r + path.sep))) recusa(403, 'pasta fora das raízes liberadas para o terminal');
+        if ((await api.sessoes()).length >= maxSessoes) recusa(409, 'encerre um terminal antes de abrir outro');
+      };
+      await conferir();
       const resumo = pty
         ? `Abrir um terminal com ${lanc.nome} (${lanc.comando}) na pasta ${pasta}. Ele roda com os seus poderes nesta máquina.`
         : `Abrir um shell em modo linha na pasta ${pasta}. Comandos só rodam ao pressionar Enter; programas de tela cheia não funcionam.`;
-      exigeConfirmacao(c, resumo);
+      let usado = false;
+      return Object.freeze({ resumo, pasta, executar: async () => {
+        if (usado) recusa(409, 'esta abertura de terminal já foi executada');
+        usado = true; await conferir();
+        return abrirJa(lanc, pasta, resumo);
+      } });
+    },
+    async abrir(c = {}) {
+      const preparo = await api.prepararAbrir(c);
+      exigeConfirmacao(c, preparo.resumo);
+      return preparo.executar();
+    },
+  };
+  function abrirJa(lanc, pasta, resumo) {
       const nome = prefixo + crypto.randomBytes(4).toString('hex');
       const linha = pty ? tenta(() => abrirPty(lanc, pasta), null) : abrirLinha({ pasta });
       if (!linha) recusa(502, 'o terminal não abriu neste computador');
@@ -106,7 +124,8 @@ export function criarTerminalLinha({ token, hosts, registro = () => {}, prefixo 
       linha.aoSair(() => { clearInterval(timer); for (const fn of s.ouvintes) fn({ t: 'fim' }); sessoes.delete(nome); passes.delete(nome); });
       nota({ o_que: pty ? 'terminal pty aberto' : 'terminal linha aberto', sessao: nome, lancador: s.lancador });
       return { feito: resumo, sessao: nome, passe: passeDe(nome), desfazer: { rota: '/api/k/o2/terminal/encerrar', corpo: { sessao: nome } } };
-    },
+  }
+  Object.assign(api, {
     async encerrar(c = {}) {
       const s = acharSessao(c.sessao), resumo = `Encerrar o terminal ${s.nome}: o comando em execução será interrompido.`;
       exigeConfirmacao(c, resumo); s.linha.fechar(); return { feito: resumo };
@@ -157,7 +176,7 @@ export function criarTerminalLinha({ token, hosts, registro = () => {}, prefixo 
       return true;
     },
     fechar: () => { for (const s of sessoes.values()) if (s.nome.startsWith(prefixo)) s.linha.fechar(); },
-  };
+  });
   process.once('exit', api.fechar);
   return api;
 }

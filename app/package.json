@@ -1,7 +1,7 @@
 {
   "name": "koema-canvas",
   "private": true,
-  "version": "1.1.8",
+  "version": "1.1.10",
   "description": "Koema: assistente que roda neste computador",
   "author": {
     "name": "Koema",
@@ -113,9 +113,19 @@
           "StartupWMClass": "koema-canvas"
         }
       }
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png"
     }
   },
   "scripts": {
+    "start": "node scripts/iniciar.mjs",
+    "fumaca": "node scripts/fumaca.mjs",
     "build:time": "tsc -b && npm run build:web && vite build && node scripts/proteger.mjs && node scripts/protecao/gerar_manifesto_hash.mjs && node scripts/protecao/config_time.mjs && electron-builder --config build/electron-builder.time.json",
     "dev": "vite",
     "dev:web": "vite --config vite.web.config.ts",
@@ -182,5 +192,11 @@
     "vite-plugin-electron": "^0.29.0",
     "vite-plugin-electron-renderer": "^0.14.6",
     "wait-on": "^9.0.4"
+  },
+  "optionalDependencies": {
+    "@lydell/node-pty": "1.1.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

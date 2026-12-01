@@ -46,3 +46,20 @@ test('pty · shell de verdade: eco, resize, capture-pane sem ANSI e encerramento
   for (let i = 0; i < 40 && (await terminal.sessoes()).length; i++) await pausa(50);
   assert.equal((await terminal.sessoes()).length, 0);
 });
+
+// r25b · achado no Windows do time (01/12): a ferramenta terminal_abrir da conversa chama prepararAbrir; o adaptador sem tmux não tinha.
+for (const modo of ['pty', 'linha']) test(`${modo} · prepararAbrir (contrato do harness): resumo, executar de uso único`, async (t) => {
+  process.env.SHELL = '/bin/sh';
+  const pasta = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kprep-')));
+  const terminal = criarTerminalLinha({ token: 'd'.repeat(64), hosts: new Set(), raizes: [pasta], prefixo: 'kprep-', ...(modo === 'linha' ? { pty: null } : {}) });
+  if (terminal.catalogo().modo !== modo) return t.skip(`modo ${modo} indisponível aqui`);
+  assert.equal(typeof terminal.prepararAbrir, 'function');
+  await assert.rejects(() => terminal.prepararAbrir({ lancador: 'shell', pasta: path.dirname(pasta) }), (e) => e.status === 403);
+  const p = await terminal.prepararAbrir({ lancador: 'shell', pasta });
+  assert.equal(p.pasta, pasta); assert.match(p.resumo, new RegExp(pasta.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const r = await p.executar();
+  assert.match(r.sessao, /^kprep-/);
+  await assert.rejects(() => p.executar(), (e) => e.status === 409);
+  assert.equal((await terminal.sessoes()).length, 1);
+  terminal.fechar(); for (let i = 0; i < 40 && (await terminal.sessoes()).length; i++) await pausa(50);
+});
