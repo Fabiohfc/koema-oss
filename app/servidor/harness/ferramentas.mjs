@@ -28,7 +28,7 @@ export const PROIBIDOS = Object.freeze({
   // relativos à casa do usuário: kernel, trust.json, mods, hooks, permissões e memória do Claude, llama-swap/systemd, chaves, código da Koema
   casa: Object.freeze(['.koema', '.claude', '.claude.json', '.codex', '.config', '.ssh', '.gnupg', '.local/state/syncthing', '.local/share/keyrings',
     '.local/bin', 'bin', 'koema', '.bashrc', '.bash_profile', '.profile', '.zshrc']),
-  absolutos: Object.freeze([CANVAS, '/var/lib/koema-decisoes', '/etc', '/usr', '/boot']),
+  absolutos: Object.freeze([CANVAS, '/var/lib/koema-decisoes', '/etc', '/private/etc', '/usr', '/boot']),
   // por nome, em qualquer pasta dentro da raiz (somado à régua de segredo de onda1/arquivos.mjs: .env, chaves, token, senha…)
   nomes: Object.freeze([/^trust\.json$/i, /^settings(\..+)?\.json$/i, /^permissions?(\..+)?\.json$/i, /^hooks?$/i, /^\.env/i, /^\.git$/i,
     /^(regras|aprovacoes)(\..+)?\.jsonl$/i]), // onda 2: os registros do próprio harness nunca são alvo de escrita, nem de regra

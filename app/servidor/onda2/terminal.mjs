@@ -30,7 +30,7 @@ export const FRASES = Object.freeze({
   predador_codex: Object.freeze({ texto: 'Leia o arquivo BRIEFING.md desta pasta e siga-o; ele diz onde está a skill koema-predador e o contrato da sessão.', lancadores: /^codex$/, exige: 'BRIEFING.md' }),
 });
 const instalado = (bin) => tenta(() => { fs.accessSync(bin, fs.constants.X_OK); return fs.statSync(bin).isFile(); }, false);
-const raizesPadrao = () => (process.env.KOEMA_UI_RAIZES_TERMINAL || HOME).split(':').filter(Boolean).map((r) => tenta(() => fs.realpathSync(r), null)).filter(Boolean);
+const raizesPadrao = () => (process.env.KOEMA_UI_RAIZES_TERMINAL || HOME).split(path.delimiter).filter(Boolean).map((r) => tenta(() => fs.realpathSync(r), null)).filter(Boolean);
 const tmuxReal = async (args) => { const r = await roda('tmux', args, { timeout: 5000 }); return r.ok ? r.saida : null; };
 
 // --- WebSocket mínimo (RFC 6455): só texto, sem fragmentação, quadro do cliente até 64 KiB.

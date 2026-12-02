@@ -24,7 +24,7 @@ export const LANCADORES = [
     ['claudep', 'Claude Code · pessoal (claudep)'], ['codex-kotas', 'Codex · kotas'], ['koema-gemini', 'Gemini · Antigravity (koema-gemini)'], ['kimi', 'Kimi']].map(([id, nome]) => ({ id, nome, bin: path.join(BIN, id) })),
 ];
 const instalado = (bin) => tenta(() => { fs.accessSync(bin, fs.constants.X_OK); return fs.statSync(bin).isFile(); }, false);
-const raizesPadrao = () => (process.env.KOEMA_UI_RAIZES_TERMINAL || HOME).split(':').filter(Boolean).map((r) => tenta(() => fs.realpathSync(r), null)).filter(Boolean);
+const raizesPadrao = () => (process.env.KOEMA_UI_RAIZES_TERMINAL || HOME).split(path.delimiter).filter(Boolean).map((r) => tenta(() => fs.realpathSync(r), null)).filter(Boolean);
 const tmuxReal = async (args) => { const r = await roda('tmux', args, { timeout: 5000 }); return r.ok ? r.saida : null; };
 
 // --- WebSocket mínimo (RFC 6455): só texto, sem fragmentação, quadro do cliente até 64 KiB.

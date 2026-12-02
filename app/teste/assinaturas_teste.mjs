@@ -114,7 +114,7 @@ test('tabela: todo id é da lista do terminal, e o terminal não foi editado', (
   // 24/11: claudep, codex-kotas, koema-gemini e kimi entram na lista (contas já configuradas na máquina); revisado e atualizado de propósito.
   // D773 (26/11): `escreverTodas` (o mesmo `escrever`, em todas as frentes de uma vez, lista no cartão); revisado e atualizado de propósito.
   // r21 (30/11): D903 do mainline: FRASES (lista fechada no servidor, 1 argumento sem shell); diff revisado na mescla; pin atualizado de propósito.
-  assert.ok(sha.startsWith('be8423b93a74227f'), `terminal.mjs mudou (${sha.slice(0, 16)})`);
+  assert.ok(sha.startsWith('83b760d43336aea4'), `terminal.mjs mudou (${sha.slice(0, 16)})`);
 });
 
 // ---- trava de confidencialidade ---------------------------------------------------------------------------------------
