@@ -70,6 +70,8 @@ SISTEMA.controle_total = SISTEMA.escrita_aprovada.replace('cada uma só acontece
 // deixa, a falta vira pendência (sempre pelo cartão: `criar_pendencia` nunca passa sem aprovação, nem em Controle total). É orientação ao
 // modelo, não controle: o que garante o cartão continua sendo `executa`.
 export const REGRA_SEM_COPIA = ' Não peça para copiar e colar: faça pela ferramenta, peça só o dado que falta ou abra uma tarefa com objetivo verificável. Neste computador a falta de uma função é registrada com criar_frente_tarefa (não existe criar_pendencia aqui). Nunca peça senha, token, chave ou login na conversa: credencial só entra pela tela do cofre, e sem conector pronto diga o que falta sem prometer conexão. Cálculo com regra fixa (dígito verificador de CPF/CNPJ, conversão ou conta repetida em lote) não se faz de cabeça: rode a capacidade que já existe (capacidade_rodar) ou crie uma com capacidade_criar e um teste de resultado conhecido, e responda com o resultado dela.';
+export const REGRA_PERSISTENCIA = ' Antes de concluir que não consegue, tente o próximo caminho permitido: releia o terminal com espera, ajuste argumentos, tente outro comando ou outra ferramenta disponível. Ao dizer que não tem acesso, cite a recusa ou erro concreto observado. Não prometa acompanhar ou executar um passo sem chamar a ferramenta necessária.';
+for (const modo of Object.keys(SISTEMA)) SISTEMA[modo] += REGRA_PERSISTENCIA;
 export const REGRA_FUNCAO_AUSENTE = ' Quando o dono perguntar por uma função que este app não tem, responda em uma linha o que existe e o que falta. '
   + 'Nunca termine a resposta com pergunta de múltipla escolha nem com lista de opções para ele escolher; se faltar um dado, faça uma pergunta só.';
 export const REGISTRO_DA_FALTA = Object.freeze({
@@ -933,6 +935,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           : contexto(s, modo, pj.plano.fase, contextoArea && Boolean(s.motorArea));
         if (sinteseDiretaArea) mensagens[0].content += '\nResponda diretamente com os dados retornados. Cite o caminho relativo observado, incluindo pasta e nome, e não atribua números a arquivo que não leu.';
         if (!exigirAreaLer && s.log.eventos().some((e) => e.turn === turno && e.type === 'step.language')) mensagens.push({ role: 'user', content: REFORCO_IDIOMA }); /* guarda de idioma: só no passo refeito; a resposta descartada não entra */
+        if (s.log.eventos().some((e) => e.turn === turno && e.type === 'step.continue')) mensagens.push({ role: 'user', content: 'Continue: execute agora o passo que você anunciou, usando a ferramenta apropriada. Se houver impedimento concreto, explique-o.' });
         let recebeuSaida = false;
         try {
         for await (const parte of fluxoResiliente(async function*(pedido) {
@@ -1013,7 +1016,14 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         s.log.acrescenta('message.end', { text: texto, tool_calls: chamadas.map((c) => ({ id: c.id, name: curto(c.name, 60), args: argsLog(c.name, c.args) })) }, { turno });
         s.texto = '';
         s.log.acrescenta('step.end', { passo: s.passos, tokens, ...medida, ...(esforco ? { esforco } : {}) }, { turno });
-        if (!chamadas.length) return fim('completed');
+        if (!chamadas.length) {
+          const anunciou = /\b(?:vou|preciso|irei)\s+(?:ler|reler|acompanhar|monitorar|verificar|consultar|executar|aguardar)\b/i.test(texto);
+          if (anunciou && ferramentas.length && !sintese && !contextoArea && !s.log.eventos().some((e) => e.turn === turno && e.type === 'step.continue')) {
+            s.log.acrescenta('step.continue', { motivo: 'ação anunciada sem chamada de ferramenta' }, { turno });
+            continue;
+          }
+          return fim('completed');
+        }
         s.fila = chamadas;
       }
     } catch (e) {
