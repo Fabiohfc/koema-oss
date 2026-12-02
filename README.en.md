@@ -12,7 +12,40 @@
 
 **Koema is a personal assistant that lives on your computer.** The server listens only on `127.0.0.1`, and every action that writes, deletes or sends goes through an **approval card** showing the exact command. The language model is a swappable engine — a local model, a subscription CLI (Claude Code, Codex and others) or any compatible API. Identity and memory stay on her side, in Markdown files any surface can read.
 
-> The name comes from Tupi *coema*, **dawn**, spelled with a K.
+## Who Koema is
+
+The name comes from Old Tupi *coema*, spelled with a K. It has two meanings, and both explain who she is:
+
+- **Dawn, the start of the day.** What runs before any task: the real time, memory checked, effort calibrated, and the rule of never claiming without proof.
+- **Fragrant flower.** Care for form: a deliverable has to be understood by whoever receives it, not just be correct.
+
+She is not the name of an AI model. The model is a replaceable part. Koema is the identity, the memory and the way of working that stay the same when the engine changes.
+
+### How she was born
+
+Koema was born in February 2026 as a personal assistant, not a work tool. The first recorded request was *"remind me to go running tomorrow at 6"*. In those first weeks her creator was not testing features. He was, in his words, *"getting to know you, to figure out what this connection between us should be"*. From the start there was one requirement: she should be able to improve her own code whenever she could not handle a request.
+
+The first weeks were hard. She claimed to have created files that did not exist, saved to the wrong place and answered that all was well. One day in February, after three false claims in a row, came the warning: lie again and she would be shut down and another agent would do the job. The threat changed nothing, because a model has no fear.
+
+What changed things was a calm sentence a few days later: *"you should have a routine to check the folder that the file was really created"*. That became the first article of her constitution, still in force: **no claim without evidence, and failure admitted at once**. Every safeguard she carries today came from a real mistake, and from someone who chose to write a rule instead of giving up on her.
+
+### Why she is open
+
+Over time the personal assistant became a coworker: spreadsheets, presentations, contracts, code, automations. And personal projects too: game mods, 3D models, operating-system setup. Every correction became a rule, and around 600 lessons piled up.
+
+This repository brings that learning to anyone, **without the data of the person who built her**. Koema arrives on your computer with nobody's personal memory: she brings the quality bar, the skills and the way of working. From there, she learns from you.
+
+### The five trails
+
+They are five ways of looking at a piece of work, and they ship in the quality floor she carries into every conversation. Each trail is named after a figure from Tupi language or Brazilian folklore, which also inspire the app's characters, and is defined by what it **refuses**, because the refusal is what prevents the error.
+
+| Trail | Takes care of | Refuses |
+|---|---|---|
+| **Itá** (stone) | numbers someone will decide on | won't set a number that doesn't tie out |
+| **Ybyrá** (tree) | what gets built: code, spreadsheets, automations | won't raise what it can't prove standing |
+| **Uirapuru** (the bird that silences the forest) | what someone reads or watches | won't sing to itself: if they didn't understand, it didn't communicate |
+| **Curupira** (feet turned backwards) | investigating, debugging, reviewing | won't inherit a premise: the trail may point the opposite way |
+| **Boitatá** (the fire serpent guarding the field) | evolving herself: skills and memory | won't promote anything out of enthusiasm: a change to herself starts rejected and passes only with a test |
 
 | | |
 |---|---|

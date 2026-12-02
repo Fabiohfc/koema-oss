@@ -6,7 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { criarImportacaoMemoria } from '../servidor/importacao/rotas_memoria.mjs';
 import { criarMemoriaLocal } from '../servidor/identidade/memoria_local.mjs';
-import { instalarIndice, leiturasDoPacote } from '../servidor/identidade/identidade.mjs';
+import { instalarIndice, leiturasDoPacote, PACOTE } from '../servidor/identidade/identidade.mjs';
+
+// D947: o pacote cresce; conta as skills de verdade em vez de fixar um número
+const NO_PACOTE = fs.readdirSync(path.join(PACOTE, 'habilidades')).filter((d) => fs.existsSync(path.join(PACOTE, 'habilidades', d, 'SKILL.md'))).length;
 
 const casaFicticia = () => {
   const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'd944-'));
@@ -43,7 +46,7 @@ test('índice soma o pacote com as skills da máquina, sem repetir nome', () => 
   instalarIndice(destino, undefined, [path.join(casa, '.koema', 'skills'), path.join(casa, '.claude', 'skills'), path.join(casa, 'nao-existe')]);
   const linhas = fs.readFileSync(destino, 'utf8').trim().split('\n').slice(1).map((l) => l.split('\t'));
   const nomes = linhas.map((l) => l[1]);
-  assert.equal(linhas.filter((l) => l[2] === 'pacote-inicial').length, 13);
+  assert.equal(linhas.filter((l) => l[2] === 'pacote-inicial').length, NO_PACOTE);
   assert.ok(nomes.includes('minha-skill') && nomes.includes('outra'));
   assert.ok(!nomes.includes('sem-capa'));
   assert.equal(new Set(nomes).size, nomes.length);
@@ -54,6 +57,6 @@ test('a conversa lista e lê as skills da máquina, dizendo a origem', () => {
   const casa = casaFicticia(), l = leiturasDoPacote(undefined, [path.join(casa, '.claude', 'skills')]);
   const lista = l.habilidades_iniciais.roda();
   assert.equal(lista.find((h) => h.nome === 'minha-skill').origem, 'deste computador');
-  assert.equal(lista.filter((h) => h.origem === 'do app').length, 13);
+  assert.equal(lista.filter((h) => h.origem === 'do app').length, NO_PACOTE);
   assert.equal(l.habilidade_inicial_ler.roda({ nome: 'minha-skill' }).passos, 'corpo');
 });

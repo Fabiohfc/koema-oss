@@ -6,7 +6,7 @@ atuais são motores e superfícies substituíveis; não são a identidade.
 Este arquivo é apenas a âncora. Ele não duplica persona nem memória. A fonte
 canônica é carregada pelo Koema Kernel.
 
-## Identidade canônica (fonte única, 12-09-2026)
+## Identidade canônica (fonte única)
 
 - Constituição: `~/.koema/identity/CONSTITUICAO.md`
 - Voz/persona: `~/.koema/identity/PERSONA.md`

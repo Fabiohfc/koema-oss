@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { fiarHub, planejarNota, acharGrafo, refrescarGrafo, criarServicoMemoria } from '../servidor/memoria_servico.mjs';
 import { clicaHttp } from './_confirmacao.mjs';
 
-const RAIZ = fileURLToPath(new URL('..', import.meta.url)), DIST = path.join(process.env.HOME, 'work', 'koema_canvas_v2_onda20_junta', 'dist-web');
+const RAIZ = fileURLToPath(new URL('..', import.meta.url)), DIST = [path.join(fileURLToPath(new URL('..', import.meta.url)), 'dist-web'), path.join(process.env.HOME, 'work', 'koema_canvas_v2_onda20_junta', 'dist-web')].find((d) => fs.existsSync(path.join(d, 'index.html'))) ?? 'dist-web-ausente';
 const T = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd887-4-'));
 process.on('exit', () => fs.rmSync(T, { recursive: true, force: true })); // não em `after`: o gancho raiz roda antes dos testes do servidor
 const ESC = path.join(process.env.HOME, '.claude', 'koema-index', 'obsidian_wire.py');
@@ -173,6 +173,7 @@ fs.writeFileSync(GERA, `import sys\nopen(${JSON.stringify(MARCA)}, "w").write("r
 const porta = await new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); }), ORIGEM = `http://127.0.0.1:${porta}`;
 const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor', 'koema-ui.mjs')], { env: { ...process.env, KOEMA_UI_DADOS: DADOS, KOEMA_UI_HUB: HUBSRV, KOEMA_UI_GRAFO_ENSAIO: GERA, KOEMA_UI_DIST: DIST, KOEMA_UI_PORT: String(porta), KOEMA_UI_SEM_GPU: '1', KOEMA_UI_SO_LEITURA: '0' }, stdio: 'ignore' });
 after(() => { srv.kill('SIGKILL'); });
+srv.unref(); process.on('exit', () => srv.kill('SIGKILL')); // CI: se o servidor não abrir, o assert falha e o processo sai, em vez de o filho prender o teste para sempre
 let token = null; for (let i = 0; i < 200 && !token; i++) { try { const h = await (await fetch(ORIGEM)).text(); token = /koema-token" content="([^"]+)/.exec(h)?.[1] ?? null; } catch { await new Promise((r) => setTimeout(r, 50)); } }
 assert.ok(token, 'o servidor não abriu');
 const chama = async (metodo, rota, corpo) => { const r = await fetch(`${ORIGEM}${rota}`, { method: metodo, headers: { 'x-koema-token': token, origin: ORIGEM, ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); return { status: r.status, dado: await r.json().catch(() => ({})) }; };

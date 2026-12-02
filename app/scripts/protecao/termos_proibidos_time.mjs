@@ -5,6 +5,7 @@
 // arquivos: arquivo novo entra sozinho na varredura. Comentário de código é removido antes de varrer (ele não é
 // texto de execução; a regra que decide o que cai fora do empacotado é outra, em mapa_sibling.mjs/proteger.mjs).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +16,12 @@ export function carregarTermos(arquivo = ARQUIVO_TERMOS) {
   return fs.readFileSync(arquivo, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 }
 
+/** D947: lista PRIVADA (nomes reais de pessoas, empresa, clientes) que nunca entra no repo público. Mora fora dele:
+ *  `KOEMA_TERMOS_PRIVADOS` ou `~/.koema/termos_privados.txt`. Sem o arquivo (CI, máquina nova) volta vazia. */
+export function carregarTermosPrivados(arquivo = process.env.KOEMA_TERMOS_PRIVADOS || path.join(os.homedir(), '.koema', 'termos_privados.txt')) {
+  try { return carregarTermos(arquivo); } catch { return []; }
+}
+
 // Checagens estruturais (não cabem numa lista de palavras). `semAutoria` já chega sem a linha "Criado por Fábio Chagas".
 export const REGRAS = Object.freeze([
   { nome: 'caminho pessoal (Linux)', re: /\/home\/[\w.-]+/g },
@@ -23,6 +30,8 @@ export const REGRAS = Object.freeze([
   { nome: 'nome do dono fora da linha de autoria', re: /\bF[áa]bio\b/g, semAutoria: true },
   // exige 1 dígito no valor: separa token/chave real (quase sempre tem dígito) de uma CONSTANTE descritiva tipo
   // CHAVE = 'koema_terminal_acoplado' (só letra e _, isso não é segredo, é o nome de uma chave de localStorage).
+  // D947: valor em dinheiro escrito por extenso no texto (R$ 1.200, US$ 3 mil, € 50) — exemplo de skill usa "X" ou valor sem moeda
+  { nome: 'valor em dinheiro', re: /(?:R\$|US\$|U\$|€|£)\s?\d/g, soTexto: true }, // só .md: código tem exemplo fictício de tela
   { nome: 'token com cara de segredo', re: /\b(?:token|secret|senha|password|api[_-]?key|chave)\b\s*[:=]\s*['"](?=[^'"]*\d)[A-Za-z0-9+/_-]{16,}['"]/gi },
 ]);
 
@@ -71,12 +80,15 @@ export function arquivosParaVarrer(raiz) {
 }
 
 /** Varre um texto já carregado (já sem comentário, se for código) contra termos e regras. → achados [{tipo, termo, trecho}] */
-export function varrerTexto(texto, { termos = carregarTermos() } = {}) {
+export function varrerTexto(texto, { termos = carregarTermos(), privados = [], codigo = false } = {}) {
   const achados = [];
+  // privados: palavra inteira (nome curto como "Ana" não pode casar dentro de "análise"); o achado não repete o termo
+  for (const t of privados) if (new RegExp(`(?<![\\p{L}\\p{N}])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(texto.replace(LINHA_AUTORIA, ''))) achados.push({ tipo: 'privado', termo: '(termo da lista privada)', trecho: null });
   const baixo = texto.toLocaleLowerCase('pt-BR');
   for (const termo of termos) if (baixo.includes(termo.toLocaleLowerCase('pt-BR'))) achados.push({ tipo: 'termo', termo, trecho: null });
   const semAutoria = texto.replace(LINHA_AUTORIA, '');
   for (const r of REGRAS) {
+    if (r.soTexto && codigo) continue;
     const alvo = r.semAutoria ? semAutoria : texto;
     const m = alvo.match(r.re);
     if (m) achados.push({ tipo: 'regra', termo: r.nome, trecho: m[0].slice(0, 60) });
@@ -87,12 +99,12 @@ export function varrerTexto(texto, { termos = carregarTermos() } = {}) {
 /** Varre um arquivo do disco, tirando comentário quando for código, e tira os achados da lista PERMITIDO (exceção
  *  nomeada por arquivo+termo, com motivo — ver acima). `raiz` é opcional: sem ela, nenhuma exceção se aplica porque
  *  não dá para saber o caminho relativo. → achados (vazio = limpo) */
-export function varrerArquivo(caminho, { termos, raiz } = {}) {
+export function varrerArquivo(caminho, { termos, raiz, privados } = {}) {
   const texto = fs.readFileSync(caminho, 'utf8');
   const relativo = raiz ? path.relative(raiz, caminho).replace(/\\/g, '/') : null;
   const execucao = CODIGO.test(caminho) ? semComentarios(texto) : texto;
   const conferido = relativo === 'servidor/harness/contexto/contexto.mjs' ? execucao.replaceAll("'model.context_budget'", "'model.context_limit'") : execucao;
-  const achados = varrerTexto(conferido, { termos });
+  const achados = varrerTexto(conferido, { termos, privados, codigo: CODIGO.test(caminho) });
   if (!raiz) return achados;
   return achados.filter((a) => !PERMITIDO.some((p) => p.arquivo === relativo && p.termo.toLocaleLowerCase('pt-BR') === a.termo.toLocaleLowerCase('pt-BR')));
 }

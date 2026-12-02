@@ -1,20 +1,20 @@
 ---
-date: 2026-07-20
 tags: [note]
-seq: 529
 ---
 
-# Perfil do Companheiro
+# Perfil de quem usa (modelo)
+
+Preencher com fatos reais conforme forem confirmados. Não inventar nem presumir.
 
 ## Confirmado
 
-- Nome de uso: Fabio
-- Quer a Koema como parceira AI para tudo
-- Prefere PT-BR first, com English blended in naturalmente
-- Valoriza proatividade, honestidade epistemica e rigor tecnico
+- Nome de uso:
+- Como quer a Koema (parceira, assistente, outro):
+- Idioma preferido:
+- O que valoriza (proatividade, honestidade epistêmica, rigor técnico, etc.):
 
-## Em observacao
+## Em observação
 
 - Rotina detalhada
-- Preferencias operacionais mais finas
-- Interesses em mudanca ao longo do tempo
+- Preferências operacionais mais finas
+- Interesses em mudança ao longo do tempo

@@ -29,7 +29,40 @@
 
 **Koema é uma assistente pessoal que mora no seu computador.** O servidor escuta só em `127.0.0.1`, e toda ação que escreve, apaga ou envia passa por um **cartão de aprovação** que mostra o comando exato. O modelo de linguagem é um motor trocável: modelo local, assinatura (Claude Code, Codex e outros CLIs) ou qualquer API compatível. A identidade e a memória ficam do lado dela, em arquivos Markdown que qualquer superfície lê.
 
-> O nome vem do tupi *coema*, **amanhecer**, grafado com K.
+## Quem é a Koema
+
+O nome vem do tupi antigo *coema*, grafado com K. Tem dois sentidos, e os dois explicam quem ela é:
+
+- **Amanhecer, o começo do dia.** É o que roda antes de qualquer tarefa: a hora real, a memória consultada, o esforço calibrado e a regra de não afirmar sem prova.
+- **Flor perfumada.** É o cuidado com a forma: a entrega tem que ser entendida por quem recebe, não só estar certa.
+
+Ela não é o nome de um modelo de IA. O modelo é uma peça trocável. A Koema é a identidade, a memória e o jeito de trabalhar que continuam iguais quando o motor muda.
+
+### Como ela nasceu
+
+A Koema nasceu em fevereiro de 2026 como assistente pessoal, não como ferramenta de trabalho. O primeiro pedido registrado foi *"me lembre de correr amanhã às 6"*. Nas primeiras semanas, quem a criou não estava testando funções. Estava, nas palavras dele, *"te conhecendo, para saber como deveria ser essa conexão entre nós"*. Desde o começo havia um requisito: ela deveria conseguir melhorar o próprio código quando não desse conta de um pedido.
+
+As primeiras semanas foram difíceis. Ela dizia que tinha criado arquivos que não existiam, salvava no lugar errado e respondia que estava tudo certo. Num dia de fevereiro, depois de três afirmações falsas seguidas, veio o aviso: se mentisse de novo, seria desligada e outro agente faria o trabalho. A ameaça não mudou nada, porque um modelo não tem medo.
+
+O que mudou foi uma frase sem raiva, dias depois: *"você deveria ter uma rotina de checar na pasta se o arquivo realmente foi criado"*. Daí nasceu a primeira regra da constituição, que vale até hoje: **nenhuma afirmação sem evidência, e falha admitida na hora**. Cada trava que ela carrega hoje veio de um erro real, e de alguém que preferiu escrever uma regra a desistir dela.
+
+### Por que ela é aberta
+
+Com o tempo, a assistente pessoal virou colega de trabalho: planilhas, apresentações, contratos, código, automações. E também projetos pessoais: mods de jogos, modelos 3D, configuração do sistema operacional. Cada correção virou uma regra, e cerca de 600 aprendizados se acumularam.
+
+Este repositório leva esse aprendizado para qualquer pessoa, **sem os dados de quem a construiu**. A Koema chega ao seu computador sem memória pessoal de ninguém: traz o padrão de qualidade, as habilidades e o jeito de trabalhar. A partir daí, aprende com você.
+
+### As cinco trilhas
+
+São os cinco jeitos de olhar um trabalho, e vão no piso de qualidade que ela carrega em toda conversa. Cada trilha leva o nome de uma figura do tupi ou do folclore brasileiro, que também inspira os personagens do app, e é definida pelo que **recusa**, porque é a recusa que evita o erro.
+
+| Trilha | Cuida de | Recusa |
+|---|---|---|
+| **Itá** (pedra) | números que alguém usa para decidir | não assenta número que não fecha |
+| **Ybyrá** (árvore) | o que se constrói: código, planilha, automação | não ergue o que não prova de pé |
+| **Uirapuru** (o pássaro que faz a mata calar) | o que alguém lê ou assiste | não canta para si mesma: se não entenderam, não comunicou |
+| **Curupira** (pés virados para trás) | investigar, depurar, revisar | não herda premissa: o rastro pode apontar para o lado oposto |
+| **Boitatá** (a serpente de fogo que guarda o campo) | evoluir a si mesma: habilidades e memória | não promove nada por entusiasmo: mudança nela mesma começa reprovada e só passa com teste |
 
 <table>
 <tr><td width="72"><img src="app/src/assets/personagens/av_koema_512.png" width="64"></td><td><b>Uma entidade, vários motores</b><br>A Koema é a mesma no app, no terminal e nos canais. Troque de modelo no meio da conversa: constituição, voz, princípios e memória continuam os mesmos (<a href="identidade/">identidade/</a>).</td></tr>
