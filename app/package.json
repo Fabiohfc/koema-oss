@@ -126,10 +126,10 @@
   "scripts": {
     "start": "node scripts/iniciar.mjs",
     "fumaca": "node scripts/fumaca.mjs",
-    "build:time": "tsc -b && npm run build:web && vite build && node scripts/proteger.mjs && node scripts/protecao/gerar_manifesto_hash.mjs && node scripts/protecao/config_time.mjs && electron-builder --config build/electron-builder.time.json",
+    "build:time": "tsc -b && npm run build:web && vite build && node scripts/avisos_terceiros.mjs && node scripts/proteger.mjs && node scripts/protecao/gerar_manifesto_hash.mjs && node scripts/protecao/config_time.mjs && electron-builder --config build/electron-builder.time.json",
     "dev": "vite",
     "dev:web": "vite --config vite.web.config.ts",
-    "build": "tsc -b && npm run build:web && vite build && electron-builder",
+    "build": "tsc -b && npm run build:web && vite build && node scripts/avisos_terceiros.mjs && electron-builder",
     "build:web": "vite build --config vite.web.config.ts --outDir dist-web",
     "build:predador-tools": "bash scripts/predador/montar_ferramentas.sh",
     "lint": "eslint .",
