@@ -16,11 +16,6 @@ import * as cofreAntigo from '../servidor/fontes/cofre.mjs';
 import { cofreDosConectores, criarConectores } from '../servidor/conectores/conectores.mjs';
 import { estadoDosCanais, DEPENDE_DO_TI } from '../servidor/conectores/rotas.mjs';
 import { criarFontes, RECUSA_CONFIDENCIAL, normalizarBase } from '../servidor/fontes/fontes.mjs';
-// A versão pública passou a exigir HTTPS para API/MCP com chave também em 127.0.0.1 (normalizarBase). Os testes abaixo sobem servidor
-// http local e esperam o comportamento anterior (loopback por http, marcado como desta máquina): ficam pulados enquanto a regra nova
-// valer, e voltam sozinhos se o dono decidir reabrir o loopback.
-const HTTP_LOCAL_RECUSADO = (() => { try { normalizarBase('http://127.0.0.1:1', 'api', () => { throw new Error('recusado'); }); return false; } catch { return true; } })();
-const PULA_HTTP_LOCAL = HTTP_LOCAL_RECUSADO && 'regra atual exige HTTPS para API/MCP com chave mesmo em 127.0.0.1; o teste usa servidor http local (decisão do dono pendente)';
 import { criarClienteMcp } from '../servidor/mcp/cliente.mjs';
 import { protecaoPrograma } from '../servidor/conexoes/quarentena.mjs';
 import { criarRemoto } from '../servidor/mcp/remoto.mjs';
@@ -203,7 +198,7 @@ test('19d quarentena local: HOME vazio, sem D-Bus ou outros segredos; ausência 
   const r = await confirmaPelaTela((c) => C.ligar(c), { nome: 'sim' }); assert.notEqual(env.HOME, d); assert.equal(env.DBUS_SESSION_BUS_ADDRESS, undefined); assert.deepEqual(fs.readdirSync(env.HOME), []); assert.match(r.conexao.verificacao.cartao.quarentena, /SEM PROTEÇÃO DO SISTEMA/); C.desligar({ nome: 'sim' }); assert.ok(!fs.existsSync(env.HOME));
 });
 
-test('19d rede local: API falsa em 127.0.0.1 testa Bearer e mantém DELETE desligado', { skip: PULA_HTTP_LOCAL }, async (t) => {
+test('19d rede local: API falsa em 127.0.0.1 testa Bearer e mantém DELETE desligado', async (t) => {
   const chave = segredo('api-local'), s = await apiFalsa({ chave }); t.after(() => s.fecha());
   const G = criarGenerico({ arquivo: path.join(pasta('api_http_real'), 'api.json'), verificacao: verificacaoDe('api_http_real_v'), cofre: cofreDeMemoria() });
   await confirmaPelaTela((c) => G.criar(c), { nome: 'api-local', base: s.base, documento: docApi(), auth: { tipo: 'bearer' }, segredo: chave });
@@ -390,7 +385,7 @@ function remotoDe(nome, url, extra = {}) {
   return { C, R, d, bruto, meta, registro };
 }
 
-test('MCP por endereço: desligado de fábrica; sem consentimento não liga; o texto diz que o DADO SAI DA MÁQUINA; http fora desta máquina é recusado', { skip: PULA_HTTP_LOCAL }, async (t) => {
+test('MCP por endereço: desligado de fábrica; sem consentimento não liga; o texto diz que o DADO SAI DA MÁQUINA; http fora desta máquina é recusado', async (t) => {
   const srv = await mcpRemotoFalso(); t.after(() => srv.fecha());
   const { C, d } = remotoDe('rem1', srv.url); t.after(() => C.encerrar());
   assert.deepEqual((await C.remotas()).remotas.map((r) => [r.nome, r.consentida, r.credencial, r.ligada, r.local]), [['fora', false, 'nenhuma', false, true]]);
@@ -406,7 +401,7 @@ test('MCP por endereço: desligado de fábrica; sem consentimento não liga; o t
   const semCred = await pega(() => confirmaPelaTela((c) => C.ligar(c), { nome: 'fora' })); assert.equal(semCred.status, 502); assert.match(semCred.message, /pede uma credencial/);
 });
 
-test('MCP por endereço com OAuth: descoberta, registro dinâmico, código + PKCE, tokens SÓ no cofre, refresh; chamada vai com Bearer', { skip: PULA_HTTP_LOCAL }, async (t) => {
+test('MCP por endereço com OAuth: descoberta, registro dinâmico, código + PKCE, tokens SÓ no cofre, refresh; chamada vai com Bearer', async (t) => {
   const srv = await mcpRemotoFalso({ vida: 3600 }); t.after(() => srv.fecha());
   const { C, bruto, meta, d } = remotoDe('rem2', srv.url); t.after(() => C.encerrar());
   assert.equal((await pega(() => C.remota('oauth', { nome: 'fora' }))).status, 409, 'OAuth só depois do consentimento');
@@ -433,7 +428,7 @@ test('MCP por endereço com OAuth: descoberta, registro dinâmico, código + PKC
   await C.remota('consentir', { nome: 'fora', consentida: false }); assert.equal(C.estado().conexoes.length, 0);
 });
 
-test('MCP por endereço: resposta em text/event-stream; token fixo pelo cofre; conversa fechada para a nuvem NÃO usa servidor de fora', { skip: PULA_HTTP_LOCAL }, async (t) => {
+test('MCP por endereço: resposta em text/event-stream; token fixo pelo cofre; conversa fechada para a nuvem NÃO usa servidor de fora', async (t) => {
   const srv = await mcpRemotoFalso({ sse: true }); t.after(() => srv.fecha());
   // endereço "de fora" de mentira: o mesmo servidor local, visto pelo cliente como fora desta máquina
   const d0 = pasta('rem3x'), R0 = criarRemoto({ arquivo: path.join(d0, 'r.json'), cofre: cofreDeMemoria() });

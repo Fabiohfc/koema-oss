@@ -54,9 +54,9 @@ const apiConfirma = (f, corpo) => confirmaPelaTela(f.adicionar, corpo);
 const URL_API = URL_P.replace(/^http:/, 'https:');
 const api = (extra = {}) => ({ nome: 'Provedor de teste', tipo: 'api', protocolo: 'openai', base: `${URL_API}/v1`, chave: CHAVE, ...extra });
 
-test('endereço-base: HTTPS obrigatório quando há chave, mesmo nesta máquina; nada de usuário, senha ou parâmetro no endereço', () => {
+test('endereço-base: com chave, HTTPS fora desta máquina (D946: http só no loopback); nada de usuário, senha ou parâmetro no endereço', () => {
   assert.deepEqual(normalizarBase('https://api.exemplo.test/v1/', 'api'), { base: 'https://api.exemplo.test/v1', local: false });
-  assert.throws(() => normalizarBase('http://127.0.0.1:1234/v1', 'api'), { status: 400 });
+  assert.deepEqual(normalizarBase('http://127.0.0.1:1234/v1', 'api'), { base: 'http://127.0.0.1:1234/v1', local: true }, 'D946: loopback por http, a chave não sai da máquina');
   assert.deepEqual(normalizarBase('http://localhost:11434/v1', 'local'), { base: 'http://localhost:11434/v1', local: true });
   assert.equal(normalizarBase('http://192.168.0.7:8080/v1', 'local').local, false, 'servidor em outra máquina da rede não conta como local');
   for (const [ruim, tipo] of [['http://api.exemplo.test/v1', 'api'], ['https://usuario:senha@api.exemplo.test/v1', 'api'], ['https://api.exemplo.test/v1?key=abc', 'api'], ['https://api.exemplo.test/v1#x', 'api'],

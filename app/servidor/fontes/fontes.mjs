@@ -29,8 +29,9 @@ export function normalizarBase(base, tipo, recusa = recusaPadrao) {
   if (!u || !['http:', 'https:'].includes(u.protocol)) recusa(400, 'endereço-base inválido: comece por https:// (ou http:// para servidor desta máquina)');
   if (u.username || u.password || u.search || u.hash) recusa(400, 'o endereço-base não leva usuário, senha, parâmetros nem âncora: a chave vai no campo próprio');
   const local = desta_maquina(u.hostname);
-  if (tipo === 'api' && u.protocol !== 'https:') recusa(400, 'fonte com chave exige HTTPS');
-  return { base: `${u.origin}${u.pathname.replace(/\/+$/, '')}`, local: tipo !== 'api' && local };
+  // D946: http só em loopback (a chave não sai da máquina); fora dela, só https
+  if (tipo === 'api' && u.protocol !== 'https:' && !local) recusa(400, 'fonte com chave fora desta máquina só por https: por http a chave viajaria em claro');
+  return { base: `${u.origin}${u.pathname.replace(/\/+$/, '')}`, local };
 }
 
 export function criarFontes({ arquivo, cofre, buscar = fetch, agora = Date.now, marcaDe = () => [], filas = () => [], locais = async () => null, contas = async () => null,

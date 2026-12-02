@@ -46,8 +46,9 @@ async function confirma(fn) {
   return { resposta, resumo };
 }
 
-test('chave só por HTTPS, inclusive no loopback', () => {
-  for (const base of ['http://provedor.invalid', 'http://127.0.0.1']) assert.throws(() => normalizarBase(base, 'api'), { status: 400 });
+test('chave por HTTPS fora desta máquina; http só no loopback (D946)', () => {
+  for (const base of ['http://provedor.invalid', 'http://192.168.0.7']) assert.throws(() => normalizarBase(base, 'api'), { status: 400 });
+  assert.equal(normalizarBase('http://127.0.0.1', 'api').local, true);
   assert.equal(normalizarBase('http://127.0.0.1', 'local').local, true);
 });
 
