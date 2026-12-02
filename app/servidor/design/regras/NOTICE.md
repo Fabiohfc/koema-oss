@@ -1,7 +1,7 @@
 # NOTICE — Atribuição Open Design (Apache-2.0)
 
 Este diretório contém regras de produção adaptadas do projeto **Open Design**
-(https://github.com/nichochar/open-design, commit `ac47678`, 22/10/2026),
+(https://github.com/nexu-io/open-design, commit `ac47678`, 22/10/2026),
 licenciado sob **Apache License 2.0**.
 
 ## Arquivos copiados ou adaptados
@@ -17,7 +17,8 @@ licenciado sob **Apache License 2.0**.
 
 ## Licença original
 
-Copyright 2024–2026 Open Design contributors. Licensed under the Apache License, Version 2.0.
+Copyright 2026 Open Design contributors. Licensed under the Apache License, Version 2.0.
+A cópia integral da licença acompanha estas regras em [LICENSE-OpenDesign.txt](LICENSE-OpenDesign.txt).
 You may obtain a copy at https://www.apache.org/licenses/LICENSE-2.0
 
 ## O que NÃO foi copiado
@@ -34,3 +35,6 @@ Koema Canvas (8 tipos de elemento, caixa absoluta `[x,y,w,h]`, tokens nomeados
 sem valores no prompt). As regras numéricas (contraste ≥ 4.5:1, corpo ≥ 24px
 no quadro 1920×1080, ritmo de 8px, área segura 70–80%) foram preservadas e
 convertidas para as unidades do Canvas.
+## Origem anterior: Refero
+
+Os arquivos `craft/anti-ai-slop.md`, `craft/typography.md` e `craft/color.md` do Open Design indicam que foram adaptados de [refero_skill](https://github.com/referodesign/refero_skill), sob a licença MIT. Uma cópia da licença e do aviso de copyright publicado pelo projeto Refero acompanha estas regras em [LICENSE-Refero.txt](LICENSE-Refero.txt). A versão exata de Refero usada pelo Open Design não foi identificada.
