@@ -13,6 +13,23 @@ export const limpa = (s) => String(s ?? '').replace(SEGREDO, (_m, _a, k) => (k |
 export const sha = (dado) => crypto.createHash('sha256').update(dado).digest('hex');
 export const tenta = (fn, alt) => { try { return fn(); } catch { return alt; } };
 
+// Caminho absoluto com só os links do SISTEMA resolvidos (dono root, ex.: /var → /private/var e /tmp → /private/tmp no macOS),
+// para comparar com o realpath. Link de qualquer outro dono fica no caminho e a comparação segue recusando. Rodando como root,
+// ou no Windows (sem uid; lá o lstat diz uid 0 para tudo), nada é resolvido: a régua antiga vale inteira.
+export function semLinkDoSistema(p) {
+  let fila = path.resolve(p), atual = path.parse(fila).root, saltos = 0;
+  if (typeof process.getuid !== 'function' || process.getuid() === 0) return fila;
+  fila = fila.slice(atual.length).split(path.sep).filter(Boolean);
+  while (fila.length) {
+    const prox = path.join(atual, fila.shift()), st = tenta(() => fs.lstatSync(prox), null);
+    if (!st) return path.join(prox, ...fila);
+    if (st.isSymbolicLink() && st.uid === 0 && ++saltos <= 40) {
+      fila = [...path.resolve(atual, fs.readlinkSync(prox)).split(path.sep).filter(Boolean), ...fila]; atual = path.sep;
+    } else atual = prox;
+  }
+  return atual;
+}
+
 export class Recusa extends Error {
   constructor(status, erro, extra = {}) { super(erro); this.status = status; this.extra = extra; }
 }

@@ -71,7 +71,7 @@ test('fonte por chave: cadastro entra desligado, a chave vai só para o cofre e 
   assert.equal((await cofre.ler(r.fonte.id)).segredo, CHAVE);
   const tudo = JSON.stringify([r, await f.listar(), await f.catalogo(), await f.testar({ id: r.fonte.id }), await f.buscarModelos({ id: r.fonte.id }), await f.ligar({ id: r.fonte.id, ligada: true }), await f.listar()]);
   assert.ok(!tudo.includes(CHAVE) && !disco().includes(CHAVE), 'a chave não volta em resposta nenhuma e não está no arquivo');
-  assert.equal(fs.statSync(path.join(TMP, `fontes-${n}.json`)).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(TMP, `fontes-${n}.json`)).mode & 0o777, 0o600);
   for (const ruim of [{ chave: undefined }, { chave: 'curta' }, { chave: 'com espaço dentro' }, { protocolo: 'outro' }, { tipo: 'nuvem' }, { nome: 'x' }, { nome: 'token=abcdefghijk' }, { base: 'http://fora.exemplo.test/v1' }])
     assert.equal((await pega(() => apiConfirma(f, api({ nome: 'Outra', ...ruim })))).status, 400, JSON.stringify(ruim));
   assert.equal((await pega(() => apiConfirma(f, api()))).status, 409, 'nome repetido');

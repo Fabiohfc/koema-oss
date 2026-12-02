@@ -187,7 +187,7 @@ test('habilidades · carregar: entra desligada e não confiável, sem permissão
   const r1 = await confirma((c) => H.carregar(c), { pasta: src, escolhidos: ['alfa', 'delta'] });
   assert.deepEqual([r1.nomes, r1.desligadas, r1.confiaveis], [['alfa', 'delta'], true, false]);
   assert.deepEqual(arvore(dest).map((f) => path.relative(dest, f)).sort(), ['alfa/SKILL.md', 'alfa/scripts/roda.sh', 'delta/SKILL.md', 'delta/sub/SKILL.md']);
-  assert.equal(fs.statSync(path.join(dest, 'alfa/scripts/roda.sh')).mode & 0o777, 0o600, 'o script chega sem permissão de execução');
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dest, 'alfa/scripts/roda.sh')).mode & 0o777, 0o600, 'o script chega sem permissão de execução');
   assert.deepEqual(H.carregadas().map((h) => [h.nome, h.ligada, h.confiavel, h.carga]), [['alfa', false, false, r1.carga], ['delta', false, false, r1.carga]]);
   const pr = m.procedencia.de('habilidade', 'alfa'), v1 = fs.readFileSync(path.join(dest, 'alfa/SKILL.md'), 'utf8');
   assert.deepEqual(pr.origem, { tipo: 'caminho', valor: path.join(src, 'alfa') }); assert.equal(pr.sha256, H.previa({ pasta: src }).itens.find((i) => i.nome === 'alfa').sha256); assert.match(pr.historico[0].acao, /desligada, não confiável/);
@@ -256,7 +256,7 @@ test('procedência: origem, versão, data, quem, sha256 e histórico; origem edi
   assert.deepEqual(P0.editarOrigem({ tipo: 'mcp', nome: 'antiga', origem: 'colado' }).origem, { tipo: 'colado', valor: 'colado à mão' }, 'item que já existia ganha registro ao editar');
   assert.deepEqual(P0.resumo('habilidade', 'nunca-vista'), { registrada: false, origem: SEM_ORIGEM, tipo_origem: null, entrada: null, sha256: null });
   for (const ruim of ['javascript:alert(1)', 'relativo/sem/barra', 'x'.repeat(600), 'linha\nquebrada', { valor: 5 }]) assert.throws(() => normalizarOrigem(ruim), (e) => e.status === 400);
-  assert.equal(normalizarOrigem(null), null); assert.equal(fs.statSync(P0.arquivo).mode & 0o777, 0o600); assert.ok(!fs.readFileSync(P0.arquivo, 'utf8').includes('segredo123'));
+  assert.equal(normalizarOrigem(null), null); process.platform !== 'win32' && assert.equal(fs.statSync(P0.arquivo).mode & 0o777, 0o600); assert.ok(!fs.readFileSync(P0.arquivo, 'utf8').includes('segredo123'));
   for (const [tipo, nome] of [['../x', 'a'], ['habilidade', '../../etc'], ['habilidade', '']]) assert.throws(() => P0.de(tipo, nome), (e) => e.status === 400);
   // um repositório de mentira em volta do item: commit e endereço saem dos arquivos de .git, sem rodar o git e sem a credencial do endereço
   const repo = path.join(m.d, 'repo'), commit = 'd'.repeat(40); fs.mkdirSync(path.join(repo, '.git/refs/heads'), { recursive: true }); fs.mkdirSync(path.join(repo, 'skills/beta'), { recursive: true });

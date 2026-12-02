@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { Recusa, limpa, sha, tenta } from '../onda2/comum.mjs';
+import { Recusa, limpa, sha, tenta, semLinkDoSistema } from '../onda2/comum.mjs';
 import { criarExecutor, OCUPADO, SEM_MEMORIA, SEM_MEDIDA } from './executor.mjs';
 
 const RE_NOME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -46,7 +46,7 @@ export function criarCapacidades({ dir, soLeitura = false, plataforma = process.
   limiarLivre = 2.5 * 1024 ** 3, memoriaLivre = null, raizCgroup = '/sys/fs/cgroup', raizProc = '/proc', prazos = {}, transporte, quickjs, aposConferir } = {}) {
   // raizProc, transporte, quickjs e aposConferir: injeção só para testes; em produção valem /proc, process.type, o pacote
   // resolvido e nenhum gancho (aposConferir roda entre a conferência de uma pasta e o seu uso).
-  dir = path.resolve(dir);
+  dir = semLinkDoSistema(dir); // prefixo do sistema (/var → /private/var no macOS) já resolvido; link de outro dono segue recusado
   const executar = criarExecutor({ execPath, env, plataforma, limiarLivre, memoriaLivre, raizCgroup, raizProc, prazos, ...(transporte ? { transporte } : {}), ...(quickjs ? { quickjs } : {}) });
   let est = { ok: false, motivo: 'autoteste do executor ainda não rodou' }, autotesteFeito = null;
   const exigeOk = () => est.ok || falha(503, est.motivo);

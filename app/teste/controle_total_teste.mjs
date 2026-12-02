@@ -16,7 +16,7 @@ import { criarRoteador, Recusa, roda } from '../servidor/onda2/comum.mjs';
 import { clica } from './_confirmacao.mjs';
 import { trava } from '../servidor/assinaturas/assinaturas.mjs';
 
-const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-teste-'));
+const BASE = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ct-teste-')));
 after(() => fs.rmSync(BASE, { recursive: true, force: true }));
 const chama = (nome, args) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) });
 const diz = (t) => ({ tipo: 'texto', delta: t });

@@ -182,7 +182,7 @@ test('R1·médio4: erro de escrita no serviço vira resposta dita (trava em anda
   const r = await criarServicoMemoria({ hub, casa, env: { KOEMA_HUB_WRITER: '1' }, roda: async () => ({ ok: true }), exige: () => {} }).grafo({ motor: 'js' }); assert.equal(r.feito, false); assert.equal(r.motivo, 'em_andamento'); assert.match(r.frase, /NÃO foi regravado/); assert.ok(!fs.existsSync(path.join(hub, 'skills_codep.json')));
 });
 
-test('R2·alto1: falha no 2º rename restaura o que o 1º já tinha trocado (hub como estava) e a mensagem do serviço é verdadeira; falha ao gravar a assinatura é dita (grafo novo, assinatura velha)', async () => {
+test('R2·alto1: falha no 2º rename restaura o que o 1º já tinha trocado (hub como estava) e a mensagem do serviço é verdadeira; falha ao gravar a assinatura é dita (grafo novo, assinatura velha)', { skip: process.platform === 'win32' && 'chmod 0o500 não nega escrita no Windows' }, async () => {
   const { casa, hub, idx } = casaDeMentira(); fs.mkdirSync(path.join(hub, 'skills')); fs.writeFileSync(path.join(hub, 'skills', 'skill_a.md'), 'A ANTIGA'); fs.writeFileSync(path.join(hub, 'skills_codep.json'), '{"velho": 1}');
   let n = 0; const F = new Proxy(fs, { get: (t, k) => (k === 'renameSync' ? (de, para) => { if (String(de).endsWith('.tmp') && ++n === 2) throw Object.assign(new Error('EIO: erro de E/S'), { code: 'EIO' }); return t.renameSync(de, para); } : t[k]) });
   const arq = new Map([['skills/skill_a.md', 'a nova'], ['skills/skill_b.md', 'b nova'], ['skills_codep.json', '{}']]);

@@ -34,7 +34,7 @@ test('variável de ambiente vence, mas só caminho ABSOLUTO (relativo e vazio s�
 test('migração: COPIA o que falta (0600), não sobrescreve o que já existe no novo, não apaga o antigo, e diz o que fez', () => {
   const c = casa(); for (const rel of Object.values(LEG)) grava(c, ...rel); fs.mkdirSync(path.join(c, '.koema/estado'), { recursive: true }); fs.writeFileSync(path.join(c, '.koema/estado/quadro.json'), '{"novo":true}');
   const r = migrarParaKoema({ casa: c }); assert.deepEqual(r, { copiados: ['politica', 'indice'], ja_existia: ['quadro'], sem_origem: [] });
-  assert.equal(fs.readFileSync(path.join(c, '.koema/estado/quadro.json'), 'utf8'), '{"novo":true}'); assert.equal(fs.readFileSync(path.join(c, '.koema/estado/whatsapp_politica_contatos.json'), 'utf8'), '{"x":1}'); assert.equal(fs.statSync(path.join(c, '.koema/estado/whatsapp_politica_contatos.json')).mode & 0o777, 0o600);
+  assert.equal(fs.readFileSync(path.join(c, '.koema/estado/quadro.json'), 'utf8'), '{"novo":true}'); assert.equal(fs.readFileSync(path.join(c, '.koema/estado/whatsapp_politica_contatos.json'), 'utf8'), '{"x":1}'); process.platform !== 'win32' && assert.equal(fs.statSync(path.join(c, '.koema/estado/whatsapp_politica_contatos.json')).mode & 0o777, 0o600);
   for (const rel of Object.values(LEG)) assert.ok(fs.existsSync(path.join(c, ...rel)), 'o antigo foi apagado'); assert.deepEqual(migrarParaKoema({ casa: c }), { copiados: [], ja_existia: ['quadro', 'politica', 'indice'], sem_origem: [] });
   assert.deepEqual(migrarParaKoema({ casa: casa() }), { copiados: [], ja_existia: [], sem_origem: ['quadro', 'politica', 'indice'] });
 });
@@ -62,10 +62,10 @@ test('LIGAÇÃO · quadro, política e lerQuadroReal leem do lugar resolvido (pr
 // ---- R1 do Codex: 2 ALTOS (permissão do hub com ~/.koema já aberto; cópia incompleta não pode virar fonte) ----
 test('R1 ALTO 1 · ~/.koema já existe 0755: o hub migrado nasce 0700 e os avulsos 0600 (nunca legíveis por outros)', () => {
   const c = casa(); grava(c, '.claude', 'koema-memory', 'n1.md'); for (const rel of Object.values(LEG)) grava(c, ...rel); fs.chmodSync(path.join(c, '.claude/koema-memory/n1.md'), 0o644); fs.mkdirSync(path.join(c, '.koema'), { mode: 0o755 }); fs.chmodSync(path.join(c, '.koema'), 0o755);
-  migrarParaKoema({ casa: c, hub: true }); assert.equal(fs.statSync(path.join(c, '.koema/memoria')).mode & 0o077, 0, 'hub aberto a outros'); for (const f of ['estado/quadro.json', 'estado/whatsapp_politica_contatos.json', 'indice/KOEMA_INDEX.tsv']) assert.equal(fs.statSync(path.join(c, '.koema', f)).mode & 0o077, 0, f);
+  migrarParaKoema({ casa: c, hub: true }); process.platform !== 'win32' && assert.equal(fs.statSync(path.join(c, '.koema/memoria')).mode & 0o077, 0, 'hub aberto a outros'); for (const f of ['estado/quadro.json', 'estado/whatsapp_politica_contatos.json', 'indice/KOEMA_INDEX.tsv']) process.platform !== 'win32' && assert.equal(fs.statSync(path.join(c, '.koema', f)).mode & 0o077, 0, f);
   assert.deepEqual(fs.readdirSync(path.join(c, '.koema')).filter((n) => /migrando|\.tmp/.test(n)), []);
 });
-test('R1 ALTO 2 · cópia do hub que FALHA no meio não deixa hub incompleto: o novo não existe, o resolvedor segue no antigo e a próxima migração recupera', { skip: process.getuid?.() === 0 }, () => {
+test('R1 ALTO 2 · cópia do hub que FALHA no meio não deixa hub incompleto: o novo não existe, o resolvedor segue no antigo e a próxima migração recupera', { skip: !(process.getuid?.() > 0) && 'root ou Windows: chmod 0o000 não nega leitura' }, () => {
   const c = casa(); grava(c, '.claude', 'koema-memory', 'a.md'); grava(c, '.claude', 'koema-memory', 'b.md'); const ruim = path.join(c, '.claude/koema-memory/b.md'); fs.chmodSync(ruim, 0o000);
   try { assert.throws(() => migrarParaKoema({ casa: c, hub: true })); } finally { fs.chmodSync(ruim, 0o644); }
   assert.ok(!fs.existsSync(path.join(c, '.koema/memoria')), 'sobrou hub incompleto'); assert.equal(caminhosKoema({ casa: c, env: {} }).hub, path.join(c, '.claude/koema-memory')); assert.deepEqual(fs.readdirSync(path.join(c, '.koema')).filter((n) => /migrando/.test(n)), []);

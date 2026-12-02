@@ -16,7 +16,7 @@ const coletar = async fluxo => { const partes = []; for await (const parte of fl
 const diz = texto => ({ tipo: 'texto', delta: texto });
 const chama = (nome, args) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) });
 function mundo(contexto, motor, extra = {}) {
-  const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'koema-resiliencia-'));
+  const casa = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'koema-resiliencia-')));
   contexto.after(() => fs.rmSync(casa, { recursive: true, force: true }));
   const raiz = path.join(casa, 'area'); fs.mkdirSync(raiz);
   const harness = criarHarness({ home: casa, raiz, dir: path.join(casa, 'estado'), motor, sincronizadas: { pastas: [], falhas: [] }, ...extra });

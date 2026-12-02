@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { limpa, sha, recusa, tenta, roda, HOME } from '../onda2/comum.mjs';
+import { limpa, sha, recusa, tenta, roda, HOME, semLinkDoSistema } from '../onda2/comum.mjs';
 import { TETO } from '../onda2/quadro.mjs';
 import { caminhosKoema } from '../caminhos_koema.mjs';
 import { eSegredo, guardaFisicaDocumentos } from '../onda1/arquivos.mjs';
@@ -111,7 +111,7 @@ export function conferirRaiz(raiz, { home = os.homedir(), sincronizadas = pastas
   let r;
   try { r = realAteOndeExiste(raiz); } catch (e) { return { ok: false, motivos: [...motivos, `não consegui conferir a pasta-raiz (${e.code || 'IO'})`], real: null }; }
   if (!st) motivos.push(`a pasta-raiz não existe (${raiz}); o harness não cria a raiz`);
-  else if (st.isSymbolicLink() || !st.isDirectory() || r !== path.resolve(raiz)) motivos.push('a pasta-raiz tem de ser uma pasta de verdade, sem link simbólico no caminho');
+  else if (st.isSymbolicLink() || !st.isDirectory() || r !== semLinkDoSistema(raiz)) motivos.push('a pasta-raiz tem de ser uma pasta de verdade, sem link simbólico no caminho');
   if (dentro(casa, r)) motivos.push('a pasta-raiz não pode ser a casa do usuário nem uma pasta acima dela');
   const p = proibido(r, home);
   if (p) motivos.push(`a pasta-raiz fica em ${p}`);

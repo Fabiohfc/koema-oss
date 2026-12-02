@@ -35,7 +35,7 @@ import { mapaConfiguracao } from '../servidor/conexoes/importar.mjs';
 import { criarAberturaNuvem } from '../servidor/conexoes/nuvem.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'o19d-'));
+const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'o19d-')));
 const SEGREDOS = []; // todo valor secreto usado nos testes passa por aqui
 const segredo = (p = 'seg') => { const s = `${p}${crypto.randomBytes(12).toString('hex')}`; SEGREDOS.push(s); return s; };
 const pega = async (fn) => { try { await fn(); } catch (e) { return e; } assert.fail('devia recusar'); };
@@ -363,7 +363,7 @@ test('servidor MCP do app por STDIO de verdade: outro processo roda stdio.mjs e 
   S.iniciar(); assert.equal(S.estado().escutando, false); assert.ok(!fs.existsSync(soquete));
   const fora = spawn(process.execPath, [PROGRAMA_STDIO, soquete], { stdio: ['pipe', 'pipe', 'pipe'] }); const cod = await new Promise((ok) => fora.on('exit', ok)); assert.equal(cod, 1, 'app sem capacidade ligada: o programa sai dizendo isso');
   await confirmaPelaTela((c) => S.alternar(c), { nome: 'listar_conversas', ligada: true });
-  assert.ok(await espera(() => fs.existsSync(soquete))); assert.equal(fs.statSync(soquete).mode & 0o077, 0, 'soquete só do dono'); assert.equal(S.estado().escutando, true);
+  assert.ok(await espera(() => fs.existsSync(soquete))); process.platform !== 'win32' && assert.equal(fs.statSync(soquete).mode & 0o077, 0, 'soquete só do dono'); assert.equal(S.estado().escutando, true);
   assert.deepEqual(S.estado().programa.args, [PROGRAMA_STDIO, soquete]);
   const p = spawn(process.execPath, [PROGRAMA_STDIO, soquete], { stdio: ['pipe', 'pipe', 'pipe'] }); t.after(() => p.kill());
   let saida = ''; p.stdout.on('data', (b) => { saida += b; });

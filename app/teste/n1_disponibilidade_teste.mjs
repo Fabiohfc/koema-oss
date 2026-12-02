@@ -49,7 +49,7 @@ test('N1 agenda: livres usa as reuniões dos calendários como ocupado; configur
   const l = A.livres({ dias: 1, duracao: 30 });
   assert.equal(l.fuso, 'America/Sao_Paulo');
   assert.deepEqual(l.slots.map((x) => iso(x.inicio)), ['2026-11-30T12:00:00.000Z', '2026-11-30T12:30:00.000Z', '2026-11-30T13:30:00.000Z']);
-  assert.equal(fs.statSync(path.join(dir, 'disponibilidade.json')).mode & 0o077, 0);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dir, 'disponibilidade.json')).mode & 0o077, 0);
   const B = criarAgenda({ dir, agora: () => Z('2026-11-30T11:00:00Z'), gravador: { ocupado: () => false }, buscar: async () => '' });
   assert.equal(B.livres({ dias: 1, duracao: 30 }).fuso, 'America/Sao_Paulo', 'reabre com a configuração gravada');
 });

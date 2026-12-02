@@ -22,7 +22,7 @@ import { criarRoteador, roda } from '../servidor/onda2/comum.mjs';
 import { clica } from './_confirmacao.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), SERVIDOR = path.join(AQUI, '..', 'servidor');
-const TMP = fs.mkdtempSync(path.join(process.env.PREDADOR_TESTE_TMP || os.tmpdir(), 'predador-teste-'));
+const TMP = fs.realpathSync(fs.mkdtempSync(path.join(process.env.PREDADOR_TESTE_TMP || os.tmpdir(), 'predador-teste-')));
 const AREA_REAL = path.join(os.homedir(), 'Koema-area'), AREA_ANTES = fs.existsSync(AREA_REAL);
 after(() => {
   assert.equal(fs.existsSync(AREA_REAL), AREA_ANTES, '~/Koema-area não pode ter sido criada nem removida pelo teste');

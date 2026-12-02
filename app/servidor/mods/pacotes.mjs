@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { lerZip } from '../personalizar/zip.mjs';
 import { analisar } from '../conexoes/verificacao.mjs';
 import { enderecoRemoto } from '../git/git.mjs';
-import { recusa, sha, exigeConfirmacao, tokenInterno } from '../onda2/comum.mjs';
+import { recusa, sha, exigeConfirmacao, tokenInterno, semLinkDoSistema } from '../onda2/comum.mjs';
 import { validarManifesto } from './mods.mjs';
 import { verificarMod } from './verificacao.mjs';
 import { exigeArvoreSemLinks } from './armazenamento.mjs';
@@ -27,8 +27,9 @@ const falha = (t) => recusa(422, t);
 function semLink(p) {
   const abs = path.resolve(p);
   if (abs !== p) falha('Use um caminho absoluto, sem atalhos ou partes vazias.');
-  let a = path.parse(abs).root;
-  for (const parte of abs.slice(a.length).split('/').filter(Boolean)) {
+  const canon = semLinkDoSistema(abs); // só o link do sistema no prefixo (/var no macOS) é resolvido; qualquer outro segue recusado
+  let a = path.parse(canon).root;
+  for (const parte of canon.slice(a.length).split(path.sep).filter(Boolean)) {
     a = path.join(a, parte);
     if (fs.lstatSync(a).isSymbolicLink()) falha('A origem contém um link simbólico. Links não entram.');
   }

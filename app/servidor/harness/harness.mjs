@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { limpa, sha, Recusa, recusa, tenta, exigeConfirmacao, pedirConfirmacao, pedidoValido } from '../onda2/comum.mjs';
+import { limpa, sha, Recusa, recusa, tenta, exigeConfirmacao, pedirConfirmacao, pedidoValido, semLinkDoSistema } from '../onda2/comum.mjs';
 import { abrirLog, projetar, ID_SESSAO, custoInformado } from './log.mjs';
 import { criarAprovacoes, ESCOLHAS } from './aprovacoes.mjs';
 import { criarRegras, lerPerguntarTudo, setPerguntarTudo } from './regras.mjs';
@@ -205,7 +205,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   function raizArea(sessao) {
     const copia = wtLeitura?.raizDe(sessao, { conferir: true });
     // Nunca abrir isolamento em leitura, nem substituir uma cópia ausente pela raiz viva.
-    if (copia && (!fs.existsSync(copia) || fs.realpathSync(copia) !== path.resolve(copia))) throw new Error(NEGATIVA_AREA);
+    if (copia && (!fs.existsSync(copia) || fs.realpathSync(copia) !== semLinkDoSistema(copia))) throw new Error(NEGATIVA_AREA);
     const log = sessoes.get(sessao)?.log;
     const escopos = new Map((log?.eventos() || []).filter(e => e.type === 'session.area_scope')
       .map(e => [e.payload.id || 'legado', e.payload.isolada === true]));

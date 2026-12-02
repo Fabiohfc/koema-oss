@@ -228,7 +228,7 @@ test('t12 revogar tira o poder na hora e a raiz trocada invalida o cartão', () 
   const o = cenario('t12b'); aprova((c) => o.a.conceder(c), { pasta: 'Vendas', modo: 'leitura' });
   const arq = path.join(o.base, 'dados', 'area-assinatura.json'), l = JSON.parse(fs.readFileSync(arq)); l[0].raiz = '/outra/raiz'; fs.writeFileSync(arq, JSON.stringify(l));
   assert.equal(o.a.decidir({ texto: 'leia frete.csv' }).via, 'cartao');
-  assert.equal((fs.statSync(arq).mode & 0o777), 0o600);
+  process.platform !== 'win32' && assert.equal((fs.statSync(arq).mode & 0o777), 0o600);
 });
 test('t13 a tela e o servidor expõem as rotas e o aviso (leitura de código)', () => {
   const ui = SRC('servidor/koema-ui.mjs');

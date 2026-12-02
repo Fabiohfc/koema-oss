@@ -12,7 +12,8 @@ import { criarTerminal } from '../servidor/onda2/terminal.mjs';
 import { confirmaPelaTela } from './_confirmacao.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'confiar-pasta-'));
+// realpath: no macOS o tmpdir é /var → /private/var, e o Claude Code grava a pasta pelo caminho real (getcwd).
+const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'confiar-pasta-')));
 // onda 18e (P1-5): `raizes` = as raízes liberadas do Terminal (lista do servidor); `ab` é essa lista no teste
 const mundo = (nome, { pref = true, abertas } = {}) => {
   const casa = path.join(TMP, nome), proj = path.join(casa, 'work', 'proj');
@@ -34,7 +35,7 @@ test('só projects[<pasta>].hasTrustDialogAccepted muda; backup com carimbo igua
   esperado.projects[m.proj].hasTrustDialogAccepted = true;
   assert.deepEqual(depois, esperado);
   assert.equal(fs.readFileSync(path.join(m.casa, r.backup), 'utf8'), antes);
-  assert.equal(fs.statSync(m.arq).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(m.arq).mode & 0o777, 0o600);
   assert.deepEqual(fs.readdirSync(m.casa).filter((n) => n.includes('.tmp')), []);
   assert.equal(m.confiar({ pasta: m.proj }).mudou, false); // segunda vez: nada a gravar
 });

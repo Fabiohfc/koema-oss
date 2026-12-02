@@ -229,8 +229,8 @@ test('A2: SQLite ocupado é 409 imediato, não consome cartão e não grava dado
  const banco=new (process.getBuiltinModule('node:sqlite').DatabaseSync)(arq);
  try{
   if(process.platform!=='win32'){
-   assert.equal(statSync(arq).mode & 0o777,0o600);
-   assert.equal(statSync(dirname(arq)).mode & 0o777,0o700);
+   process.platform !== 'win32' && assert.equal(statSync(arq).mode & 0o777,0o600);
+   process.platform !== 'win32' && assert.equal(statSync(dirname(arq)).mode & 0o777,0o700);
   }
   banco.exec('BEGIN IMMEDIATE');
   const r=await a.req(agendar,{...pedido,confirmacao:confirma});

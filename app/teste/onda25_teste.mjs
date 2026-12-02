@@ -16,7 +16,7 @@ import { baixarRepositorio, enderecoRemoto } from '../servidor/git/git.mjs';
 import { programaEmQuarentena, protecaoPrograma } from '../servidor/conexoes/quarentena.mjs';
 import { clica } from './_confirmacao.mjs';
 const { politica, politicaRede, recorta } = createRequire(import.meta.url)('../servidor/modulos/desktop.cjs');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'onda25-puro-'));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda25-puro-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 let seq = 0;
 const nova = () => { const p = path.join(tmp, `m${++seq}`); fs.mkdirSync(p); return p; };
@@ -80,7 +80,7 @@ test('clone: parser estrito, porta git única, sem checkout/hooks/LFS/submódulo
   assert.ok(chamadas.every((c) => c.cmd === 'git' && c.opts.timeout <= 60000));
   const cl = chamadas.find((c) => c.args.includes('clone')); for (const a of ['--no-checkout', '--depth=1', '--no-recurse-submodules', '--template=']) assert.ok(cl.args.includes(a));
   assert.ok(!chamadas.some((c) => c.args.includes('checkout') || c.args.includes('submodule')));
-  assert.equal(fs.statSync(path.join(r.pasta, 'README.md')).mode & 0o111, 0); assert.equal(fs.existsSync(path.join(base, 'repo')), false);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(r.pasta, 'README.md')).mode & 0o111, 0); assert.equal(fs.existsSync(path.join(base, 'repo')), false);
   for (const [nome, valor] of [['core.hooksPath', '/dev/null'], ['filter.lfs.smudge', ''], ['http.followRedirects', 'false']]) {
     const i = Object.keys(cl.opts.env).find((k) => k.startsWith('GIT_CONFIG_KEY_') && cl.opts.env[k] === nome)?.slice('GIT_CONFIG_KEY_'.length);
     assert.equal(cl.opts.env[`GIT_CONFIG_VALUE_${i}`], valor);

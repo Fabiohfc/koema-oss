@@ -106,7 +106,7 @@ test('id apagado também fica reservado para `criar` (por prompt) e a lixeira il
   const r = await a.criar({ prompt: 'relatorio', nome: 'relatorio' }); a.apagar({ id: r.id, confirmar: r.id });
   const r2 = await a.criar({ prompt: 'relatorio', nome: 'relatorio' }); assert.notEqual(r2.id, r.id, 'criar reaproveitou o id apagado');
   const lix = path.join(raiz, '_lixeira'); fs.chmodSync(lix, 0o000);
-  try { if (process.getuid?.() !== 0) assert.equal(await status(() => a.publicar({ nome: 'relatorio', html: HTML1 })), 503, 'lixeira ilegível: não pode liberar o id'); } finally { fs.chmodSync(lix, 0o700); }
+  try { if (process.getuid?.() > 0) assert.equal(await status(() => a.publicar({ nome: 'relatorio', html: HTML1 })), 503, 'lixeira ilegível: não pode liberar o id'); } finally { fs.chmodSync(lix, 0o700); }
 });
 
 test('URL estável só serve o que foi PUBLICADO: artefato criado por prompt (nunca publicado) dá 404 sem chave; ao publicar passa a servir', async (t) => {

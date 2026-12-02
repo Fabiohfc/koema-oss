@@ -32,7 +32,7 @@ test('W1 S1 · criar por texto e por reunião; original guardado; opId idempoten
   for (const ruim of [{ titulo: '' }, { titulo: 'x'.repeat(121) }, { original: '' }, { original: 'a', reuniao: REUNIAO.pasta }, { opId: 'x' }]) {
     assert.throws(() => notas.criar({ opId: randomUUID(), titulo: 'ok', original: 'texto', ...ruim }), status(400), JSON.stringify(ruim));
   }
-  assert.equal(fs.statSync(path.join(dados, 'notas_voz', 'notas.json')).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dados, 'notas_voz', 'notas.json')).mode & 0o777, 0o600);
 });
 
 test('W1 S1 · editar muda só resultado/título, com revisão; persiste ao reabrir', () => {

@@ -16,7 +16,7 @@ function bancada(){
  const b={dir,manifesto,fio:[],processos:[],chave:null,alias:null,auth:true,pseudo:false,modelo:null,fonte:'texto',agora:100};
  b.runtime=criarRuntimePrivado({dados:path.join(dir,'dados'),manifesto,shaManifesto:sha(manifesto),agora:()=>b.agora,fonte:()=>b.fonte,reservarPorta:async()=>b.porta||42187,
  iniciarProcesso:(exe,args,opts)=>{assert.equal(opts.shell,false);assert.ok(args.includes('--offline'));assert.ok(args.includes('--api-key-file'));assert.equal(args.includes('--api-key'),false);assert.equal(args.includes('--host'),true);
-  b.chave=fs.readFileSync(args[args.indexOf('--api-key-file')+1],'utf8');b.alias=args[args.indexOf('--alias')+1];assert.ok(!args.includes(b.chave));assert.equal(fs.statSync(args[args.indexOf('--api-key-file')+1]).mode&0o777,0o600);
+  b.chave=fs.readFileSync(args[args.indexOf('--api-key-file')+1],'utf8');b.alias=args[args.indexOf('--alias')+1];assert.ok(!args.includes(b.chave));process.platform !== 'win32' && assert.equal(fs.statSync(args[args.indexOf('--api-key-file')+1]).mode&0o777,0o600);
   const p=new EventEmitter();p.exitCode=null;p.signalCode=null;p.kill=()=>{p.exitCode=0;p.emit('exit');};b.processos.push(p);return p;},
  buscar:async(u,o)=>{assert.equal(new URL(u).hostname,'127.0.0.1');assert.equal(o.redirect,'error');b.fio.push({url:u,body:o.body?JSON.parse(o.body):null,autenticado:o.headers.authorization===`Bearer ${b.chave}`});
   if(!b.auth||o.headers.authorization!==`Bearer ${b.chave}`)return new Response('{}',{status:401});

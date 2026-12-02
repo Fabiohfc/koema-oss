@@ -345,7 +345,7 @@ test('links: <dir>, pasta do nome, versão, arquivos, manifesto e diário recusa
   assert.ok(!fs.existsSync(path.join(real, 'capacidades2')));
 });
 
-test('nome novo: a reserva fica durável antes da pasta do nome existir', { skip: process.getuid?.() === 0 && 'root ignora permissão' }, async () => {
+test('nome novo: a reserva fica durável antes da pasta do nome existir', { skip: process.getuid?.() === 0 ? 'root ignora permissão' : process.platform === 'win32' && 'chmod 0o500 não nega escrita no Windows' }, async () => {
   const c = await nova();
   const dir = casa(), p = await c.preparar(SOMA);
   fs.chmodSync(dir, 0o500); // pasta do nome não pode nascer; o diário (arquivo já existente) aceita acréscimo
@@ -635,7 +635,8 @@ emAmbos('causa tipada: fila, tempo, memória, saída, código e início', async 
 
 emAmbos('autoteste exige o corte INTERNO de tempo: interpretador sem interrupção falha mesmo com a ponte matando por fora', async () => {
   const real = path.dirname(path.dirname(createRequire(import.meta.url).resolve('@tootallnate/quickjs-emscripten')));
-  const falso = path.join(RAIZ, `qjs-sem-interrupcao-${T}`);
+  // realpath: o --allow-fs-read do filho vale para o caminho real (no macOS o tmpdir passa por /var → /private/var); em produção o pacote já vem do import.meta.url, real.
+  const falso = path.join(fs.realpathSync(RAIZ), `qjs-sem-interrupcao-${T}`);
   if (!fs.existsSync(falso)) {
     fs.cpSync(real, falso, { recursive: true });
     fs.renameSync(path.join(falso, 'dist', 'index.js'), path.join(falso, 'dist', 'original.js'));

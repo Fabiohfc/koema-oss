@@ -12,7 +12,7 @@ import { criarHarness } from '../servidor/harness/harness.mjs';
 import { abrirConfirmacao, liberarConfirmacao } from '../servidor/onda2/comum.mjs';
 
 function preparar(contexto) {
-  const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'koema-registros-'));
+  const casa = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'koema-registros-')));
   contexto.after(() => fs.rmSync(casa, { recursive: true, force: true }));
   const gravar = (relativo, linhas) => {
     const arquivo = path.join(casa, relativo); fs.mkdirSync(path.dirname(arquivo), { recursive: true });

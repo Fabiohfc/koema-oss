@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { exigeConfirmacao, recusa } from '../onda2/comum.mjs';
+import { exigeConfirmacao, recusa, semLinkDoSistema } from '../onda2/comum.mjs';
 import { CATALOGO, temLeitura } from './catalogo.mjs';
 import { confere, estatica, usa, Defeito, LIMITES, MIME, RE_NOME, RE_VERSAO, TIPOS_DE_MENSAGEM } from './manifesto.mjs';
 
@@ -154,10 +154,10 @@ export function criarModulos({ raiz, candidatas = [], fontes = {}, agora = Date.
   function proposta(candidata) {
     if (typeof candidata !== 'string' || !path.isAbsolute(candidata) || candidata.length > 400) recusa(400, 'candidata: caminho absoluto de uma pasta');
     let real; try { real = fs.realpathSync(candidata); } catch { recusa(404, 'pasta candidata não encontrada'); }
-    if (real !== path.normalize(candidata)) recusa(403, 'pasta candidata passa por link simbólico');
+    if (real !== semLinkDoSistema(candidata)) recusa(403, 'pasta candidata passa por link simbólico');
     const raizes = candidatas.map((c) => { try { return fs.realpathSync(c); } catch { return null; } }).filter(Boolean);
     if (!raizes.some((r) => real !== r && dentro(real, r))) recusa(403, 'pasta candidata fora da área de construção');
-    if (dentro(real, path.resolve(raiz)) || dentro(path.resolve(raiz), real)) recusa(403, 'pasta candidata não pode ser a pasta de módulos');
+    if (dentro(real, semLinkDoSistema(raiz)) || dentro(semLinkDoSistema(raiz), real)) recusa(403, 'pasta candidata não pode ser a pasta de módulos');
     let c; try { c = confere(real, limites); } catch (x) { if (x instanceof Defeito) recusa(422, `módulo reprovado: ${x.message}`); throw x; }
     const problemas = estatica(c.arquivos, { rede: c.manifesto.rede }), u = usa(c.arquivos), m = c.manifesto;
     problemas.push(...u.problemas);

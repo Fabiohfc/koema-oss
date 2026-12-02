@@ -9,7 +9,7 @@ import { FAMILIAS } from '../servidor/assinaturas/tabela.mjs';
 import { criarAssinaturas, gravadorLogin } from '../servidor/assinaturas/assinaturas.mjs';
 
 test('abertura portátil cria área sem consultar Claude, mas abertura só leitura não cria', t => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'r24-abertura-'));
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'r24-abertura-')));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const casa = path.join(base, 'perfil');
   fs.mkdirSync(casa);

@@ -24,7 +24,7 @@ test('N9 S1 · comentar, listar em ordem, persistir e repetir opId', () => {
   const b = c.comentar({ opId: id(), docId: DOC, linhaId: L2, texto: 'Feito.' });
   assert.deepEqual(montar(pasta).c.listar({ docId: DOC, linhaId: L2 }).itens.map((x) => x.id), [a.id, b.id]);
   assert.deepEqual(c.listar({ docId: DOC, linhaId: L1 }).itens, []);
-  assert.equal(fs.statSync(path.join(pasta, 'comentarios-linhas.json')).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(pasta, 'comentarios-linhas.json')).mode & 0o777, 0o600);
 });
 
 test('N9 S1 · recusas: linha ou página inexistente 404; texto inválido 400', () => {

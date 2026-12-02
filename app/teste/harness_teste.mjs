@@ -18,7 +18,7 @@ import { criarRoteador, Recusa, origemDoPedido, exigeConfirmacao } from '../serv
 import { clica } from './_confirmacao.mjs';
 import { diffLinhas } from '../servidor/harness/diff.mjs';
 
-const BASE = fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-teste-'));
+const BASE = fs.realpathSync(fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-teste-')));
 after(() => fs.rmSync(BASE, { recursive: true, force: true }));
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const chama = (nome, args) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) });
@@ -255,8 +255,8 @@ test('C3d · registro durável: pedido com o texto exato, quem respondeu, quando
   const ped = reg.find((r) => r.tipo === 'pedido'), resp = reg.find((r) => r.tipo === 'resposta'), uso = reg.find((r) => r.tipo === 'consumo');
   assert.ok(ped.texto.includes(path.join(m.raiz, 'duravel.md')) && ped.texto.endsWith('linha única'), 'o registro guarda o texto exato que foi mostrado');
   assert.deepEqual([ped.sessao, ped.ferramenta, ped.turno, resp.escolha, resp.por, typeof resp.em, uso.id], [s, 'gravar_arquivo', 1, 'uma_vez', 'fabio-tela', 'number', a.id]);
-  assert.equal(fs.statSync(path.join(m.dir, 'aprovacoes.jsonl')).mode & 0o777, 0o600);
-  assert.equal(fs.statSync(m.logDe(s)).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(m.dir, 'aprovacoes.jsonl')).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(m.logDe(s)).mode & 0o777, 0o600);
   const outra = criarAprovacoes({ arquivo: path.join(m.dir, 'aprovacoes.jsonl'), agora: () => m.relogio.t }); // "reinício"
   assert.throws(() => outra.consumir(a.id, ped.texto), recusaCom(409, /já usada/));
   assert.equal(outra.responder(a.id, { escolha: 'negar', texto: ped.texto, por: 'x' }).primeira, false);

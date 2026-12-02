@@ -11,7 +11,7 @@ import { criarHarness } from '../servidor/harness/harness.mjs';
 import { abrirConfirmacao, liberarConfirmacao } from '../servidor/onda2/comum.mjs';
 
 function mundo(contexto, passos = []) {
-    const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'koema-od-agente-'));
+    const casa = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'koema-od-agente-')));
     contexto.after(() => fs.rmSync(casa, { recursive: true, force: true }));
     const raiz = path.join(casa, 'area'), projetos = path.join(casa, 'projetos'), cwd = path.join(projetos, 'prova');
     fs.mkdirSync(raiz); fs.mkdirSync(cwd, { recursive: true });

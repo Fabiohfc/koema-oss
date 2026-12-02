@@ -261,7 +261,7 @@ if (process.argv[2] === '--caso') {
   await casos[process.argv[3]]();
 } else {
   for (const nome of Object.keys(casos)) test(nome, () => {
-    const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'onda1-r4-'));
+    const casa = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda1-r4-')));
     try {
       const em = nome => path.join(casa, nome);
       fs.mkdirSync(em('Koema-area'));

@@ -40,7 +40,7 @@ test('pipeline copia só os três bytes declarados e emite a âncora aprovada',a
  assert.deepEqual(fs.readdirSync(destino).sort(),['manifesto.json','peso.gguf','runtime']);
  assert.equal(digest(fs.readFileSync(path.join(destino,'manifesto.json'))),f.sha);
  assert.equal(digest(fs.readFileSync(path.join(destino,'runtime'))),f.dados.arquivos[0].sha256);
- assert.equal(fs.statSync(path.join(destino,'runtime')).mode&0o111,0o111);
+ process.platform !== 'win32' && assert.equal(fs.statSync(path.join(destino,'runtime')).mode&0o111,0o111);
 });
 test('build com manifesto trocado, bytes divergentes ou outra plataforma recusa sem criar pacote',async t=>{
  const f=disco(t);

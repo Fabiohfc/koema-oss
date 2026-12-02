@@ -24,7 +24,7 @@ import { criarAssinaturas } from '../servidor/assinaturas/assinaturas.mjs';
 import { criarCatalogo } from '../servidor/personalizar/catalogo.mjs';
 import { caminho as caminhoDePacote } from '../servidor/mods/pacotes.mjs';
 
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda28-seg-'));
+const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda28-seg-')));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 const pasta = (n) => { const d = path.join(TMP, n); fs.mkdirSync(d, { recursive: true }); return d; };
 const pega = async (fn) => { try { await fn(); } catch (e) { return e; } return assert.fail('devia ter recusado'); };
@@ -163,8 +163,8 @@ test('A1 · cofre de arquivo corrige a permissão mesmo com .tmp pré-existente 
   const cofre = cofreDeArquivo({ dir });
   const r = await cofre.guardar('a1-demo', 'segredo-de-prova-nao-real');
   assert.equal(r.ok, true);
-  assert.equal((fs.statSync(path.join(dir, 'chave')).mode & 0o777).toString(8), '600', 'a chave de cifra (protege TODOS os segredos) tinha de nascer 600');
-  assert.equal((fs.statSync(path.join(dir, 'a1-demo.cifrado')).mode & 0o777).toString(8), '600');
+  process.platform !== 'win32' && assert.equal((fs.statSync(path.join(dir, 'chave')).mode & 0o777).toString(8), '600', 'a chave de cifra (protege TODOS os segredos) tinha de nascer 600');
+  process.platform !== 'win32' && assert.equal((fs.statSync(path.join(dir, 'a1-demo.cifrado')).mode & 0o777).toString(8), '600');
 });
 
 // ───────────────────────────── A2 · servidor/onda2/arquivos.mjs (lixeira como link simbólico) ─────────────────────────────

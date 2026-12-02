@@ -57,7 +57,7 @@ test('CAL2 S2 · reservar dá UID persistente, repetição segura e tira o horá
   const a1 = m.reservas.reservar(comEspaco);
   assert.equal(a1.nome, 'Ana');
   assert.deepEqual(m.reservas.reservar(comEspaco), a1);
-  assert.equal(fs.statSync(path.join(m.dados, 'reservas', 'reservas.json')).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(m.dados, 'reservas', 'reservas.json')).mode & 0o777, 0o600);
 });
 
 test('CAL2 S2 · mesmo horário duas vezes: uma confirma, a outra 409; entradas inválidas 400', () => {

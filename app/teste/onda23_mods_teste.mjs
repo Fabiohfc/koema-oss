@@ -95,7 +95,7 @@ test('zip bomb: limites de tamanho comprimido, declarado, real, total e quantida
 test('pasta: links na raiz, em ancestrais e dentro da pasta não entram; não mantém bit executável', () => {
   const p = fonte(); fs.chmodSync(path.join(p, 'mod.json'), 0o755);
   const r = mundo(); habilita(r.M); const pre = r.P.previa({ pasta: p });
-  const q = path.join(r.dir, 'pacotes/quarentena', pre.id, 'mod.json'); assert.equal(fs.statSync(q).mode & 0o111, 0);
+  const q = path.join(r.dir, 'pacotes/quarentena', pre.id, 'mod.json'); process.platform !== 'win32' && assert.equal(fs.statSync(q).mode & 0o111, 0);
   const link = path.join(TMP, `link${++n}`); fs.symlinkSync(p, link);
   erro(() => abrirPacote({ pasta: link }), 422);
   erro(() => abrirPacote({ zip: path.join(link, 'mod.json') }), 422);
@@ -123,7 +123,7 @@ test('pasta e zip: quarentena, texto exato, token único, instalação desligada
     erro(() => P.instalar({ ...c, confirmacao: e.extra.resumo }), 428);
     aprova((x) => P.instalar(x), c);
     assert.equal(M.estado().mods.find((m) => m.id === BOM.id).ligado, false);
-    assert.equal(fs.statSync(path.join(dir, 'instalados', BOM.id, 'mod.json')).mode & 0o111, 0);
+    process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dir, 'instalados', BOM.id, 'mod.json')).mode & 0o111, 0);
     assert.equal(fs.existsSync(path.join(dir, 'pacotes/quarentena', pre.id)), false);
     aprova((x) => M.remover(x), { id: BOM.id });
     assert.equal(fs.existsSync(path.join(dir, 'instalados', BOM.id)), false);

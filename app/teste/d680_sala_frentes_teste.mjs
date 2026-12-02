@@ -14,7 +14,7 @@ function mundo({ frentesDir } = {}) {
   const enviados = [], despachados = [];
   const frentes = { socket: '/tmp/nao-usado.sock', tmux: async (args) => { if (args[0] === 'list-sessions') return 'app\t1795004660\t1\t/casa\nmodelos\t1795002698\t0\t/casa\n'; enviados.push(args); return ''; } };
   const T2 = criarTerminal({ token: 't', hosts: [], raizes: ['/tmp'], estrangeiras: async () => ['de-fora'], tmux: async (args) => (args[0] === 'list-sessions' ? 'de-fora\t1\t0\t\t\n' : ''), frentes,
-    frentesDir: frentesDir ?? T(), lancarFrente: (nome, caminhoOrdem) => despachados.push({ nome, caminhoOrdem }), agora: () => new Date('2026-11-19T22:10:00-03:00').getTime() });
+    frentesDir: frentesDir ?? T(), lancarFrente: (nome, caminhoOrdem) => despachados.push({ nome, caminhoOrdem }), agora: () => new Date(2026, 10, 19, 22, 10).getTime() }); // hora LOCAL: a pasta frentes_<data> usa o dia local, e o CI roda em UTC
   return { T: T2, enviados, despachados };
 }
 

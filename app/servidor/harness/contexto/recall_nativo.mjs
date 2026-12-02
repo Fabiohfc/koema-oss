@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { bm25 } from '../../identidade/memoria_local.mjs';
-import { recusa } from '../../onda2/comum.mjs';
+import { recusa, semLinkDoSistema } from '../../onda2/comum.mjs';
 const campos = ['dono', 'workspace', 'sessao', 'destino'];
 const igual = (a, b) => campos.every(k => a?.[k] === b?.[k]);
 const id = s => typeof s === 'string' && /^[a-zA-Z0-9_.:-]{1,128}$/.test(s);
@@ -14,7 +14,7 @@ const TETOS = Object.freeze({ aclBytes: 256 * 1024, aclLinhas: 4096, notas: 128,
   notaBytes: 64 * 1024, corpusBytes: 2 * 1024 * 1024, links: 64, relacoes: 4096 });
 const assinatura = st => [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].join(':');
 function referencia(dir, nome) {
-  if (fs.realpathSync(dir) !== path.resolve(dir)) throw Error('leitura recusada');
+  if (fs.realpathSync(dir) !== semLinkDoSistema(dir)) throw Error('leitura recusada');
   const st = fs.lstatSync(path.join(dir, nome), { bigint: true });
   if (!st.isFile()) throw Error('leitura recusada');
   return assinatura(st);

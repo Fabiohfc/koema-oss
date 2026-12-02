@@ -20,7 +20,7 @@ import { criarRoteador, Recusa } from '../servidor/onda2/comum.mjs';
 import { clica } from './_confirmacao.mjs';
 
 // A pasta temporária NÃO é apagada no fim (guarda de `rm -rf`): fica em os.tmpdir()/harness-ondas2e4-teste-*.
-const BASE = fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-ondas2e4-teste-'));
+const BASE = fs.realpathSync(fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-ondas2e4-teste-')));
 const chama = (nome, args) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) });
 const diz = (t) => ({ tipo: 'texto', delta: t });
 const adiado = () => { let solta; const promessa = new Promise((r) => { solta = r; }); return { promessa, solta }; };

@@ -17,8 +17,8 @@ test('CAL1 · teto de tipos e arquivo privado', () => {
   for (let i = 0; i < LIMITE_TIPOS; i++) t.criar(novo({ titulo: `Tipo ${i}` }));
   assert.throws(() => t.criar(novo()), status(409));
   assert.equal(t.listar().length, LIMITE_TIPOS);
-  assert.equal(fs.statSync(path.join(d, 'reservas', 'tipos.json')).mode & 0o777, 0o600);
-  assert.equal(fs.statSync(path.join(d, 'reservas')).mode & 0o777, 0o700);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(d, 'reservas', 'tipos.json')).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(d, 'reservas')).mode & 0o777, 0o700);
   assert.deepEqual(fs.readdirSync(path.join(d, 'reservas')), ['tipos.json']); // nenhum temporário sobra
 });
 

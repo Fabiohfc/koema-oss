@@ -64,8 +64,8 @@ test('publicação atômica por geração e ponto de código, fila em série e o
  const d=corpus.ingerir(p);
  assert.equal(d.sha,sha(puro));
  assert.equal(d.fase,'na_fila');
- assert.equal(fs.statSync(arq()).mode&0o777,0o600);
- assert.equal(fs.statSync(path.dirname(arq())).mode&0o777,0o700);
+ process.platform !== 'win32' && assert.equal(fs.statSync(arq()).mode&0o777,0o600);
+ process.platform !== 'win32' && assert.equal(fs.statSync(path.dirname(arq())).mode&0o777,0o700);
  assert.deepEqual(corpus.ingerir(codifica(p.nome,puro,p.opId)),d);
  assert.throws(()=>corpus.ingerir(codifica(p.nome,'outro',p.opId)),status(409));
  const e=corpus.ingerir(codifica('outro.txt','um'));

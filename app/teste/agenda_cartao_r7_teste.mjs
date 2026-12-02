@@ -25,8 +25,11 @@ const banco = dir => join(dir, '.koema-agenda-v1', 'coordenacao.db');
 const linha = e => JSON.stringify(e) + '\n';
 
 function criarPerfil(t) {
-  const dir = fs.mkdtempSync(join(tmpdir(), 'agenda-r7-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // realpath: o SQLite devolve location() já resolvido (no macOS /var → /private/var) e a barreira compara com banco(dir).
+  const dir = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'agenda-r7-')));
+  // Windows não apaga banco aberto (EBUSY): quem abrir o banco no caso registra o fechamento aqui, que roda antes do rm.
+  const fechar = [];
+  t.after(() => { for (const f of fechar.splice(0)) f(); fs.rmSync(dir, { recursive: true, force: true }); });
   for (const nome of ['sessoes', 'trabalho']) fs.mkdirSync(join(dir, nome), { mode: 0o700 });
   for (const id of [A, B]) {
     const eventos = ['session.meta', 'message.user', 'task.marked'].map((type, i) => ({
@@ -36,7 +39,7 @@ function criarPerfil(t) {
     }));
     fs.writeFileSync(logDe(dir, id), eventos.map(linha).join(''), { flag: 'wx', mode: 0o600 });
   }
-  return dir;
+  return { dir, fechar };
 }
 
 function ponte(dir) {
@@ -103,7 +106,7 @@ function observar(dir, h) {
 }
 
 async function caso(t, modo) {
-  const dir = criarPerfil(t);
+  const { dir, fechar } = criarPerfil(t);
   const naRetirada = modo === 'retirada vigente' || modo === 'vence na retirada';
   let mapaDoCartao, horaDaPrimeiraChecagem;
   let relogio = T;
@@ -133,7 +136,7 @@ async function caso(t, modo) {
   // O retentor já é dono da transação quando o pedido chega. A barreira
   // executa no BEGIN real do handler, após as guardas HTTP e a normalização.
   const retentor = new DatabaseSync(banco(dir));
-  t.after(() => retentor.close());
+  fechar.push(() => retentor.close());
   retentor.exec('BEGIN IMMEDIATE');
   const exec = DatabaseSync.prototype.exec, get = Map.prototype.get;
   const marcos = [];

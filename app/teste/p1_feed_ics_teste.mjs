@@ -36,7 +36,7 @@ test('P1 S1/S2 · token: gerar uma vez, só o hash no disco, trocar, revogar, ne
   assert.match(g.token, /^[0-9a-f]{64}$/);
   const arq = fs.readFileSync(path.join(dados, 'agenda-feed.json'), 'utf8');
   assert.ok(!arq.includes(g.token));
-  assert.equal(fs.statSync(path.join(dados, 'agenda-feed.json')).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dados, 'agenda-feed.json')).mode & 0o777, 0o600);
   assert.match(f.ics(g.token), /UID:tarefa-s_0000000000000001@koema\.local/);
   assert.throws(() => f.ics('0'.repeat(64)), status(404));
   assert.throws(() => f.ics('curto'), status(404));

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { conferirCaixa, planoDaCaixa, rodarNaCaixa, achados } from '../servidor/areia/areia.mjs';
 
-const BASE = fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'areia-teste-'));
+const BASE = fs.realpathSync(fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'areia-teste-')));
 after(() => fs.rmSync(BASE, { recursive: true, force: true }));
 const pronto = conferirCaixa(), pula = pronto.ok ? false : `caixa de areia indisponível: ${pronto.motivo}`;
 const casa = path.join(BASE, 'casa'), area = path.join(BASE, 'area'), fora = path.join(BASE, 'fora'), app = path.join(area, 'app'), repo = path.join(area, 'repo');

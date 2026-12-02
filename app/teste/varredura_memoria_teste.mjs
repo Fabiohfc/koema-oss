@@ -6,7 +6,7 @@ import path from 'node:path';
 import { criarVarredura, raizesDoComputador } from '../servidor/importacao/varredura.mjs';
 
 function mundo(contexto, opcoes = {}) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'koema-scan-'));
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'koema-scan-')));
   contexto.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const origem = path.join(base, 'disco'); fs.mkdirSync(origem);
   const arquivo = path.join(base, 'estado/scan.json');

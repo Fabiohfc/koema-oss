@@ -129,7 +129,7 @@ test('ALTO C4 · cartão obsoleto: permitir só vale para a declaração que o c
   a.capacidadeDecidir(r.id, { capacidade: 'dados', decisao: 'permitir', spec: a.capacidadesEstado(r.id).declaradas[0].spec }); assert.equal(a.capacidadesEstado(r.id).declaradas[0].estado, 'aprovada');
   a.capacidadeDecidir(r.id, { capacidade: 'dados', decisao: 'negar' }); assert.equal(a.capacidadesEstado(r.id).declaradas[0].estado, 'negada', 'negar/revogar não exige spec');
 });
-test('MÉDIO C4 · republicar: se a gravação da meta falhar, a versão nova NÃO fica no disco com permissões antigas (rollback)', async () => {
+test('MÉDIO C4 · republicar: se a gravação da meta falhar, a versão nova NÃO fica no disco com permissões antigas (rollback)', { skip: process.platform === 'win32' && 'chmod 0o500 não nega escrita no Windows' }, async () => {
   if (process.getuid?.() === 0) return; const raiz = tmp(), a = criarArtefatos({ raiz }), r = novo(a, { arquivos: {} }); permitir(a, r.id, 'arquivos'); const pasta = path.join(raiz, r.id);
   fs.chmodSync(pasta, 0o500); try { assert.notEqual(await status(() => a.publicar({ id: r.id, html: '<html><body>v2</body></html>', capacidades: { perguntar: {} } })), 200); } finally { fs.chmodSync(pasta, 0o700); }
   assert.deepEqual(fs.readdirSync(path.join(pasta, 'versoes')), ['0001.html'], 'a versão 2 ficou órfã'); assert.deepEqual(a.capacidadesEstado(r.id).declaradas.map((c) => [c.capacidade, c.estado]), [['arquivos', 'aprovada']]);

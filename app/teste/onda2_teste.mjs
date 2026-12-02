@@ -416,7 +416,7 @@ test('mcp: adiciona com confirmação exata e cópia antes; segredo não entra n
   const depois = JSON.parse(fs.readFileSync(arq, 'utf8'));
   assert.deepEqual(depois.mcpServers.nova, { type: 'stdio', command: '/usr/bin/node', args: ['servidor.mjs', '--porta=1'], env: { NOTAS_DIR: '${NOTAS_DIR}' } });
   assert.deepEqual([depois.outra, depois.mcpServers.velha.env.CHAVE], [1, SEGREDO], 'o resto do arquivo fica igual');
-  assert.equal(fs.statSync(arq).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(arq).mode & 0o777, 0o600);
   assert.ok(!JSON.stringify(r).includes(SEGREDO), 'a resposta não traz env de servidor que já existia');
   // desfazer com o arquivo intacto: a cópia volta byte a byte
   const d1 = recusa(() => m.desfazer(r.desfazer.corpo), 428);

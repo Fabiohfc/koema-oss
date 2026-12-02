@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { recusa } from '../onda2/comum.mjs';
+import { recusa, semLinkDoSistema } from '../onda2/comum.mjs';
 import { nomeProibido } from '../harness/ferramentas.mjs';
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -21,7 +21,7 @@ export function criarAgenteOpenDesign({ arquivo, raizProjetos, harness, modelos,
     const projeto = cwd => {
         if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) recusa(400, 'Informe a pasta do projeto OpenDesign.');
         const base = fs.realpathSync(raizProjetos), normal = path.resolve(cwd), real = fs.realpathSync(normal);
-        if (real !== normal || path.dirname(real) !== base || !fs.statSync(real).isDirectory()) recusa(403, 'A integração só atende pastas de projetos do OpenDesign, sem links simbólicos.');
+        if (real !== semLinkDoSistema(normal) || path.dirname(real) !== base || !fs.statSync(real).isDirectory()) recusa(403, 'A integração só atende pastas de projetos do OpenDesign, sem links simbólicos.');
         return real;
     };
     const daSessao = sessao => Object.values(ler().threads).find(thread => thread.sessao === sessao) || null;

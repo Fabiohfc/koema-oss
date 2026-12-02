@@ -23,7 +23,7 @@ test('incluir: grava uma linha no arquivo próprio com o formato fechado; ler de
   assert.deepEqual(r.melhoria.medida, { medido: false, motivo: BOA.nao_medido });
   const linhas = fs.readFileSync(arquivo, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(linhas.length, 1); assert.deepEqual(Object.keys(linhas[0]).sort(), ['antes', 'degrau', 'depois', 'desfazer', 'em', 'id', 'medida', 'o_que', 'origem', 'por_que', 'tipo']);
-  assert.equal(fs.statSync(arquivo).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(arquivo).mode & 0o777, 0o600);
   const medida = M.incluir({ ...BOA, nao_medido: undefined, como_medi: 'teste que falhava e passou a passar', antes: '0 de 3', depois: '3 de 3', origem: { tipo: 'manual' }, degrau: 3 }).melhoria;
   assert.deepEqual(medida.medida, { medido: true, como: 'teste que falhava e passou a passar' }); assert.deepEqual(medida.origem, { tipo: 'manual', ref: null });
   const l = M.listar();

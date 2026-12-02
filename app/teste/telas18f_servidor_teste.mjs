@@ -39,7 +39,7 @@ test('C7 webhook: sem segredo recusa; gerar pede confirmação; segredo certo di
     assert.equal(W.estado().ligado, false);
     assert.equal((await pega(() => W.gerar({}))).status, 428);
     const { segredo } = await confirmaPelaTela((c) => W.gerar(c), {});
-    assert.match(segredo, /^[0-9a-f]{48}$/); assert.equal(fs.statSync(path.join(dados, 'webhook.json')).mode & 0o777, 0o600);
+    assert.match(segredo, /^[0-9a-f]{48}$/); process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dados, 'webhook.json')).mode & 0o777, 0o600);
     assert.equal(W.estado().prefixo, `${segredo.slice(0, 4)}…`); assert.ok(!JSON.stringify(W.estado()).includes(segredo), 'o estado nunca mostra o segredo inteiro');
     assert.equal(await posta('f'.repeat(48), { tipo: 'x' }), 401);
     assert.equal(await posta(segredo, { tipo: 'backup_pronto', id: '7', dados: { senha: 'não guardar' } }), 200);

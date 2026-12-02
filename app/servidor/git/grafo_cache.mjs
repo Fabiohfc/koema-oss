@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { semLinkDoSistema } from '../onda2/comum.mjs';
 
 const MAX_CACHE_BYTES = 3 * 1024 * 1024;
 const NOME_CACHE = /^[a-f0-9]{64}\.json$/;
@@ -14,7 +15,7 @@ const arquivoPrivado = st => st.isFile() && st.nlink === 1 && dono(st) && (st.mo
 export function criarCacheGrafo({ diretorio, somenteLeitura, limite }) {
     function comDir(criar, usa) {
         if (!diretorio || process.platform !== 'linux') return undefined;
-        const dest = path.resolve(diretorio);
+        const dest = semLinkDoSistema(diretorio);
         let fd;
         try {
             if (criar && fs.realpathSync(path.dirname(dest)) === path.dirname(dest)) {

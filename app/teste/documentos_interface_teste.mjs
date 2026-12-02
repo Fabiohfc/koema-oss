@@ -168,8 +168,8 @@ test('I04: token de cabeçalho, origem, layout privado, perfis e modo só leitur
   assert.throws(()=>planoDaCaixa({pastas:[reservada],cwd:reservada,home:casa,segredo:nomeProibido}),/Documentos/);
   assert.doesNotThrow(()=>planoDaCaixa({pastas:[a.dados],cwd:a.dados,home:casa,segredo:nomeProibido,documentosPrivados:reservada}));
   if(process.platform!=='win32'){
-    assert.equal(statSync(reservada).mode & 0o777,0o700);
-    assert.equal(statSync(a.db).mode & 0o777,0o600);
+    process.platform !== 'win32' && assert.equal(statSync(reservada).mode & 0o777,0o700);
+    process.platform !== 'win32' && assert.equal(statSync(a.db).mode & 0o777,0o600);
     const duro=join(h.pasta,'copia-link-sintetica');
     linkSync(a.db,duro);
     assert.equal((await a.req('ler?id='+docId)).status,503);

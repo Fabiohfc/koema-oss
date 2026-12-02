@@ -98,7 +98,7 @@ test('estacionar: marca aquela mensagem; mensagem nova do mesmo contato volta pa
   I.estacionar(estado, { chat: CAIO, msg: ULTIMA[CAIO].id }, AGORA);
   I.salvar(arq, estado, AGORA);
   assert.equal(I.carregar(arq).estacionados[CAIO].msg, ULTIMA[CAIO].id); // sobrevive a reinício
-  assert.equal(fs.statSync(arq).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(arq).mode & 0o777, 0o600);
 });
 
 test('pedido de resposta: pergunta, sem rascunho por padrão, rascunho só se injetado, e a prévia leva o prefixo', async () => {

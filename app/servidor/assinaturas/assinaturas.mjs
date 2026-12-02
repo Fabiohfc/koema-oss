@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { spawn, execFile } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { LANCADORES } from '../onda2/terminal.mjs';
-import { recusa, limpa, tenta } from '../onda2/comum.mjs';
+import { recusa, limpa, tenta, semLinkDoSistema } from '../onda2/comum.mjs';
 import { detectar } from '../modelos/escolher.mjs';
 import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN } from './tabela.mjs';
 
@@ -81,7 +81,7 @@ export function criarAssinaturas({
     // A3: process.getuid não existe no Windows (chamar quebraria com TypeError toda vez). Lá a checagem de dono/permissão
     // POSIX não se aplica; confia-se na ACL padrão da pasta do usuário (a pasta nasce com mkdirSync acima, sem reaproveitar).
     const posix = typeof process.getuid === 'function';
-    if (real !== path.resolve(base) || !st.isDirectory() || (posix && (st.uid !== process.getuid() || (st.mode & 0o077)))) recusa(500, 'a pasta de trabalho das assinaturas não é só do usuário: nada foi rodado');
+    if (real !== semLinkDoSistema(base) || !st.isDirectory() || (posix && (st.uid !== process.getuid() || (st.mode & 0o077)))) recusa(500, 'a pasta de trabalho das assinaturas não é só do usuário: nada foi rodado');
     if (real === casa || real.startsWith(casa + path.sep) || casa.startsWith(real + path.sep)) recusa(500, 'a pasta de trabalho das assinaturas não pode ficar na home: nada foi rodado');
     return real;
   }

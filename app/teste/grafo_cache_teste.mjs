@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { criarCacheGrafo } from '../servidor/git/grafo_cache.mjs';
+const soLinux={skip:process.platform!=='linux'&&'o cache do grafo só liga no Linux (descritor por /proc/self/fd)'};
 function ensaio(t){
  const raiz=fs.mkdtempSync(path.join(os.tmpdir(),'g1-cache-reg-'));
  t.after(()=>fs.rmSync(raiz,{recursive:true,force:true}));
@@ -13,7 +14,7 @@ function ensaio(t){
  return {raiz,diretorio,cache};
 }
 const key=i=>i.toString(16).padStart(64,'0');
-test('até 4 capturas privadas, evicção mais antiga, sem remover arquivos externos à convenção',t=>{
+test('até 4 capturas privadas, evicção mais antiga, sem remover arquivos externos à convenção',soLinux,t=>{
  const {diretorio,cache}=ensaio(t);
  for(let i=1;i<=4;i++) {
   assert.equal(cache.gravar(key(i),[{i}]),true);
@@ -28,7 +29,7 @@ test('até 4 capturas privadas, evicção mais antiga, sem remover arquivos exte
  assert.equal(fs.readdirSync(diretorio).filter(n=>n.endsWith('.json')).length,4);
  assert.deepEqual(cache.carregar(key(5)),[{i:5}]);
 });
-test('não aceita arquivo não privado, link ou cache acima do teto',t=>{
+test('não aceita arquivo não privado, link ou cache acima do teto',soLinux,t=>{
  const {raiz,diretorio,cache}=ensaio(t);
  assert.equal(cache.gravar(key(1),[]),true);
  const p=path.join(diretorio,key(1)+'.json');fs.chmodSync(p,0o644);
@@ -41,7 +42,7 @@ test('não aceita arquivo não privado, link ou cache acima do teto',t=>{
  assert.equal(fs.readFileSync(externo,'utf8'),'sentinela');
 });
 
-test('outro escritor segura o fd; próximo escritor recupera apenas seu staging órfão',t=>{
+test('outro escritor segura o fd; próximo escritor recupera apenas seu staging órfão',soLinux,t=>{
  const {diretorio,cache}=ensaio(t);
  assert.equal(cache.gravar(key(1),[{i:1}]),true);
  const tmp=path.join(diretorio,'.'+key(2)+'.json.'+'a'.repeat(24)+'.tmp');
@@ -60,7 +61,7 @@ test('outro escritor segura o fd; próximo escritor recupera apenas seu staging 
  assert.equal(fs.readFileSync(fora,'utf8'),'fora');
  assert.deepEqual(cache.carregar(key(2)),[{i:2}]);
 });
-test('falha no rename mantém versão anterior e elimina seu arquivo de estágio',t=>{
+test('falha no rename mantém versão anterior e elimina seu arquivo de estágio',soLinux,t=>{
  const {diretorio,cache}=ensaio(t);
  assert.equal(cache.gravar(key(1),[{i:1}]),true);
  const rename=t.mock.method(fs,'renameSync',()=>{throw new Error('IO sintético');});

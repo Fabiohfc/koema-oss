@@ -11,7 +11,7 @@ import { orcamento } from '../servidor/harness/contexto/contexto.mjs';
 import { Recusa, exigeConfirmacao } from '../servidor/onda2/comum.mjs';
 import { clica } from './_confirmacao.mjs';
 
-const BASE = fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-rodada8-teste-'));
+const BASE = fs.realpathSync(fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-rodada8-teste-')));
 const chama = (nome, args) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) });
 const diz = (t) => ({ tipo: 'texto', delta: t });
 function mundo() {

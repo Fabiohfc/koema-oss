@@ -14,7 +14,7 @@ import { conferirCobertura, SIBLING_REESCRITA } from '../scripts/protecao/mapa_s
 import { calcularManifesto, conferirManifesto } from '../scripts/protecao/gerar_manifesto_hash.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda26-protecao-'));
+const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda26-protecao-')));
 const SAIDA = path.join(TMP, 'servidor');
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 

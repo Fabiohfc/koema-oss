@@ -30,7 +30,7 @@ test('migrarSkillParaKoema: copia a pasta sem .git e sem link; modo 0700; o anti
   assert.deepEqual(migrarSkillParaKoema({ nome: 'koema-predador', casa: c }), { skill: 'koema-predador', estado: 'copiada' });
   const novo = path.join(c, '.koema/skills/koema-predador');
   assert.equal(fs.readFileSync(path.join(novo, 'SKILL.md'), 'utf8'), 'regras'); assert.equal(fs.readFileSync(path.join(novo, 'sub/a.md'), 'utf8'), 'a');
-  assert.ok(!fs.existsSync(path.join(novo, '.git')), 'copiou .git'); assert.ok(!fs.existsSync(path.join(novo, 'link.md')), 'copiou o link simbólico'); assert.equal(fs.statSync(novo).mode & 0o777, 0o700);
+  assert.ok(!fs.existsSync(path.join(novo, '.git')), 'copiou .git'); assert.ok(!fs.existsSync(path.join(novo, 'link.md')), 'copiou o link simbólico'); process.platform !== 'win32' && assert.equal(fs.statSync(novo).mode & 0o777, 0o700);
   assert.equal(fs.readFileSync(path.join(d, 'SKILL.md'), 'utf8'), 'regras'); assert.ok(fs.existsSync(path.join(d, '.git/HEAD')), 'o antigo foi mexido');
   assert.equal(migrarSkillParaKoema({ nome: 'koema-predador', casa: c }).estado, 'ja_existia');
   assert.equal(migrarSkillParaKoema({ nome: 'nao-existe', casa: c }).estado, 'sem_origem');
@@ -78,7 +78,7 @@ test('R1·médio2: o portão de cópia resolve o caminho NA HORA do uso (skill m
 });
 
 test('R1·médio3: erro que não é "não existe" (EACCES) na origem é FALHA, não sem_origem', () => {
-  if (process.getuid?.() === 0) return;
+  if (!(process.getuid?.() > 0)) return; // root ignora permissão; no Windows chmod 0o000 não nega leitura
   const c = casa(); const d = skill(c, '.claude', 'f-skill'); fs.chmodSync(path.join(c, '.claude/skills'), 0o000);
   try { assert.throws(() => migrarSkillParaKoema({ nome: 'f-skill', casa: c }), /EACCES|permission/i); } finally { fs.chmodSync(path.join(c, '.claude/skills'), 0o700); }
   assert.equal(d.length > 0, true);

@@ -98,7 +98,7 @@ test('R1 fontes: arquivo, URL (webcal vira https, mascarada, 0600), local; entra
   assert.ok(!JSON.stringify(l).includes('SEGREDO123'), 'URL privada não pode voltar inteira');
   assert.ok(l.fontes.some((f) => f.tipo === 'url' && f.rotulo === 'https://cal.exemplo.invalid'));
   assert.equal(l.trabalho.estado, 'depende do TI');
-  for (const f of fs.readdirSync(dir, { recursive: true }).map((x) => path.join(dir, x)).filter((x) => fs.statSync(x).isFile())) assert.equal(fs.statSync(f).mode & 0o077, 0, f);
+  for (const f of fs.readdirSync(dir, { recursive: true }).map((x) => path.join(dir, x)).filter((x) => fs.statSync(x).isFile())) process.platform !== 'win32' && assert.equal(fs.statSync(f).mode & 0o077, 0, f);
   await A.sincronizar();
   const u = A.listar().fontes.find((f) => f.tipo === 'url');
   assert.match(u.erro, /rede caiu/); assert.ok(u.reunioes > 0, 'falha mantém o último resultado bom');

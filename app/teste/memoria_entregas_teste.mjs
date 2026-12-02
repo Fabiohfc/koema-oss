@@ -12,7 +12,7 @@ import { clica } from './_confirmacao.mjs';
 const pedido = 'arruma o app que você criou para acessar o SAP';
 const sentinela = 'CONTEUDO_INTERNO_NAO_ENTREGAR';
 function mundo(t, entreConversas = false, notas = []) {
-  const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'entregas-'));
+  const casa = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'entregas-')));
   t.after(() => fs.rmSync(casa, { recursive: true, force: true }));
   const em = p => path.join(casa, p);
   function arquivo(p, texto = sentinela, modo = 0o600) {

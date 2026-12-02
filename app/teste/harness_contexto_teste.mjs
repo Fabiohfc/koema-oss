@@ -18,7 +18,7 @@ import { motorLlama } from '../servidor/harness/motor.mjs';
 import { criarRoteador, Recusa } from '../servidor/onda2/comum.mjs';
 import { clica } from './_confirmacao.mjs';
 
-const BASE = fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-contexto-teste-'));
+const BASE = fs.realpathSync(fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'harness-contexto-teste-')));
 after(() => fs.rmSync(BASE, { recursive: true, force: true }));
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const diz = (t) => ({ tipo: 'texto', delta: t });

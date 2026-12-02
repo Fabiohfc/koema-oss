@@ -18,7 +18,7 @@ test('só falta a pasta (nem a de cima existe): cria as duas em 0700 e libera; s
   assert.match(P.estado().motivos.join(' '), /não existe/);
   assert.match(P.criarRaiz().feito, /criada e liberada/);
   assert.equal(P.estado().ok, true);
-  assert.equal(fs.statSync(raiz).mode & 0o777, 0o700);
+  process.platform !== 'win32' && assert.equal(fs.statSync(raiz).mode & 0o777, 0o700);
   assert.match(P.criarRaiz().feito, /já estava/);
 });
 

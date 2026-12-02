@@ -20,7 +20,7 @@ import { clica } from './_confirmacao.mjs';
 const tokenDo = (f) => { try { f(); } catch (e) { if (e?.status === 428 && e.extra?.pedido) return clica(e.extra); throw e; } throw new Error('devia pedir confirmação'); };
 const respondeAprov = (h, id, corpo = {}, ...resto) => { try { return h.responderAprovacao(id, { ...corpo, texto: undefined }, ...resto); } catch (e) { if (e?.status !== 428 || !e.extra?.pedido) throw e; return h.responderAprovacao(id, { ...corpo, texto: clica(e.extra) }, ...resto); } };
 
-const BASE = fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'caixa-ligada-'));
+const BASE = fs.realpathSync(fs.mkdtempSync(path.join(process.env.KOEMA_TESTE_TMP || os.tmpdir(), 'caixa-ligada-')));
 after(() => fs.rmSync(BASE, { recursive: true, force: true }));
 const pronto = conferirCaixa(), pula = pronto.ok ? false : `caixa de areia indisponível: ${pronto.motivo}`;
 const chama = (nome, args) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) }), diz = (t) => ({ tipo: 'texto', delta: t });

@@ -229,7 +229,7 @@ test('histórico: classe, regra, modelo, motivo e TIPO da marca, sem conteúdo; 
   assert.deepEqual([h.eventos[2].classe, h.eventos[2].regra, h.eventos[2].modelo_real], ['numero', 'R3', 'modelo-a']);
   assert.deepEqual(h.contadores, { turnos: 3, recusas: 1, divergentes: 0, marcados: 1, sairiam: 2, por_tipo_de_marca: { canal_reservado: 1, cpf: 1, marca_bp: 1, origem_whatsapp: 1 }, por_regra: { R3: 2, R1: 1 }, por_classe: { numero: 1, conversa: 1, visao: 1 } });
   assert.equal(L.m.historico({ classe: 'visao' }).eventos.length, 1);
-  assert.equal(fs.statSync(L.hist).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(L.hist).mode & 0o777, 0o600);
   // rotação
   const dir = path.join(L.dir, 'estado2'), pequeno = criarModelos({ dir, politica: L.arqPolitica, semente: path.join(L.dir, 'semente.json'), buscar: async () => { throw new Error('x'); }, filas: () => [], agora: () => AGORA, limiteHistorico: 300, geracoes: 2 });
   for (let i = 0; i < 6; i++) pequeno.fecharTurno(await pequeno.iniciarTurno({ pedido: { fala: 'oi' } }));

@@ -276,16 +276,16 @@ function casoRestauracao() {
     } finally { process.umask(mascara); }
     const copiado = fs.lstatSync(para);
     assert.ok(copiado.isDirectory());
-    assert.equal(copiado.mode & 0o777, 0o755);
+    process.platform !== 'win32' && assert.equal(copiado.mode & 0o777, 0o755);
     fs.chmodSync(para, 0o700);
     const privado = fs.lstatSync(para), banco = fs.lstatSync(join(para, 'documentos.db'));
     assert.equal(fs.realpathSync(para), para);
     assert.deepEqual([privado.dev, privado.ino], [copiado.dev, copiado.ino]);
-    assert.equal(privado.mode & 0o777, 0o700);
+    process.platform !== 'win32' && assert.equal(privado.mode & 0o777, 0o700);
     assert.equal(privado.uid, process.getuid());
     assert.ok(banco.isFile());
     assert.equal(banco.nlink, 1);
-    assert.equal(banco.mode & 0o777, 0o600);
+    process.platform !== 'win32' && assert.equal(banco.mode & 0o777, 0o600);
     assert.equal(banco.uid, process.getuid());
     const restaurado = retrato(para);
     const grantDestino = join(destino.dados, permissao);

@@ -247,7 +247,7 @@ function casos() {
     assert.equal(ocupado(f.antigo), false, 'criar materializou DADOS/documentos/.koema-documentos-v1');
     const pasta = perfil(f, f.dados);
     for (const [p, modo] of [[f.cofre, 0o700], [pasta, 0o700], [join(pasta, 'documentos.db'), 0o600]]) {
-      assert.equal(fs.statSync(p).mode & 0o777, modo);
+      process.platform !== 'win32' && assert.equal(fs.statSync(p).mode & 0o777, modo);
     }
     f.confereGrant();
   });

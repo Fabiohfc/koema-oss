@@ -48,7 +48,7 @@ test('CAL7 S1 · só destino local; segredo volta uma vez; arquivo 0600; só lei
   assert.equal(d.segredo, undefined);
   const g = m.webhook.estado();
   assert.deepEqual([g.url, g.ativo, g.segredo_definido, g.segredo], ['http://[::1]:9/gancho', true, true, undefined]);
-  assert.equal(fs.statSync(path.join(m.dados, 'reservas', 'webhook.json')).mode & 0o777, 0o600);
+  process.platform !== 'win32' && assert.equal(fs.statSync(path.join(m.dados, 'reservas', 'webhook.json')).mode & 0o777, 0o600);
   assert.throws(() => preparar({ somenteLeitura: true, dados: m.dados }).webhook.configurar({ url: 'http://127.0.0.1:9/', ativo: true }), status(403));
 });
 

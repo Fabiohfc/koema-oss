@@ -211,8 +211,8 @@ test('C7 / S12 · depois de execuções completas (agendada, manual e teste): qu
   assert.equal((await m.testar({ id: 'completo', versao: s.versao, sha: s.sha })).resultado, 'certo');
   assert.equal(arvore(w.casa, [w.dir]), antes, 'nada mudou fora de .koema/fluxos (quadro, quarentena, systemd de mentira)');
   assert.equal(m.avisos().length, 2, 'dois avisos (agendada e manual); o teste não grava aviso');
-  for (const p of arquivos(w.dir)) assert.equal(fs.statSync(p).mode & 0o777, 0o600, p);
-  assert.equal(fs.statSync(w.dir).mode & 0o777, 0o700);
+  for (const p of arquivos(w.dir)) process.platform !== 'win32' && assert.equal(fs.statSync(p).mode & 0o777, 0o600, p);
+  process.platform !== 'win32' && assert.equal(fs.statSync(w.dir).mode & 0o777, 0o700);
   assert.equal(fotoSystemd(), SYSTEMD_ANTES, 'o systemd DE VERDADE do usuário não foi tocado');
 });
 

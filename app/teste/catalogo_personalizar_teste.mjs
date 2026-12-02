@@ -118,8 +118,8 @@ test('plugins (D904): lista nada cria em disco; Claude Code só leitura; importa
   const { resumo, r } = await confirma((c) => cat.pluginInstalar(c), { id: 'revisor@loja' });
   assert.match(resumo, /só COPIA: não liga, não carrega e não executa/); assert.match(resumo, /LEIA\.md/);
   const raiz = path.join(casa, '.koema', 'plugins'), pk = path.join(raiz, 'pacotes', 'revisor');
-  assert.equal(fs.statSync(raiz).mode & 0o777, 0o700); assert.equal(fs.statSync(path.join(raiz, 'pacotes')).mode & 0o777, 0o700); assert.equal(fs.statSync(path.join(raiz, 'catalogo.json')).mode & 0o777, 0o600);
-  for (const f of ['LEIA.md', 'hook.sh', '.claude-plugin/plugin.json']) assert.equal(fs.statSync(path.join(pk, f)).mode & 0o777, 0o600, `${f} sem execução`);
+  process.platform !== 'win32' && assert.equal(fs.statSync(raiz).mode & 0o777, 0o700); process.platform !== 'win32' && assert.equal(fs.statSync(path.join(raiz, 'pacotes')).mode & 0o777, 0o700); process.platform !== 'win32' && assert.equal(fs.statSync(path.join(raiz, 'catalogo.json')).mode & 0o777, 0o600);
+  for (const f of ['LEIA.md', 'hook.sh', '.claude-plugin/plugin.json']) process.platform !== 'win32' && assert.equal(fs.statSync(path.join(pk, f)).mode & 0o777, 0o600, `${f} sem execução`);
   assert.equal(fs.readFileSync(path.join(pk, 'hook.sh'), 'utf8'), '#!/bin/sh\necho x\n', 'cópia byte a byte');
   assert.deepEqual([m.settingsAntes, fs.readFileSync(path.join(m.claudeDir, 'plugins', 'known_marketplaces.json'), 'utf8')], claudeAntes, 'o Claude Code não foi tocado'); assert.equal(fs.readFileSync(path.join(m.claudeDir, 'settings.json'), 'utf8'), m.settingsAntes);
   const l2 = cat.plugins(); assert.deepEqual(l2.itens.map((i) => [i.id, i.fonte, i.ligado]), [['revisor@koema', 'koema', false], ['remoto@loja', 'marketplace', false]]); assert.match(l2.itens[0].origem, /importado do Claude \(loja\)/);
@@ -167,7 +167,7 @@ test('plugins (D904): desfazer importação com a cópia alterada move a cópia 
   assert.match(resumo, /foi alterada depois da importação/); assert.match(resumo, /MOVIDA \(nunca apagada\)/); assert.equal(fs.existsSync(pk), false); assert.equal(fs.readFileSync(path.join(m.d, 'casa', '.koema', 'plugins', 'removidos', r.carga, 'revisor', 'LEIA.md'), 'utf8'), '# editado pela pessoa\n');
 });
 
-test('plugins (D904): limites da cópia (arquivos, tamanho, profundidade), .git fica de fora, destino ou nome já existente recusa', async () => {
+test('plugins (D904): limites da cópia (arquivos, tamanho, profundidade), .git fica de fora, destino ou nome já existente recusa', { skip: process.platform === 'win32' && 'FIFO e chmod 0o000 são POSIX' }, async () => {
   const m = mundo(), cat = m.cat(), pl = path.join(m.d, 'mk', 'plugins', 'revisor'), casa = path.join(m.d, 'casa'), pk = path.join(casa, '.koema', 'plugins', 'pacotes', 'revisor');
   fs.mkdirSync(path.join(pl, 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'), { recursive: true }); let e = await pega(() => cat.pluginInstalar({ id: 'revisor@loja' })); assert.match(e.message, /funda demais/); fs.rmSync(path.join(pl, 'a'), { recursive: true });
   fs.writeFileSync(path.join(pl, 'grande.bin'), Buffer.alloc(5 * 1024 * 1024 + 1)); e = await pega(() => cat.pluginInstalar({ id: 'revisor@loja' })); assert.match(e.message, /maior que 5 MB/); fs.unlinkSync(path.join(pl, 'grande.bin'));
@@ -250,7 +250,7 @@ test('R2·alto1: recibo adulterado (meta.carga com ..) não move a cópia para f
 test('R2·alto2: pasta do catálogo que é link: ligar e desfazer recusam ANTES de mudar permissão, gravar recibo ou renomear', async () => {
   const m = mundo(), casa = path.join(m.d, 'casa'), alvo = path.join(m.d, 'alvo'); fs.mkdirSync(alvo, { mode: 0o755 }); fs.chmodSync(alvo, 0o755); fs.mkdirSync(path.join(casa, '.koema'), { recursive: true }); fs.symlinkSync(alvo, path.join(casa, '.koema', 'plugins'));
   fs.writeFileSync(path.join(alvo, 'catalogo.json'), JSON.stringify({ plugins: [{ name: 'meu' }] }));
-  const cat = m.cat(), e = await pega(() => cat.pluginInstalar({ id: 'meu@koema' })); assert.equal(e.status, 409); assert.match(e.message, /link/); assert.equal(fs.statSync(alvo).mode & 0o777, 0o755, 'a permissão do alvo do link foi mudada');
+  const cat = m.cat(), e = await pega(() => cat.pluginInstalar({ id: 'meu@koema' })); assert.equal(e.status, 409); assert.match(e.message, /link/); process.platform !== 'win32' && assert.equal(fs.statSync(alvo).mode & 0o777, 0o755, 'a permissão do alvo do link foi mudada');
   assert.equal(fs.existsSync(path.join(m.dados, 'cargas')), false, 'gravou recibo antes de recusar');
 });
 

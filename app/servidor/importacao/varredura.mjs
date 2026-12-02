@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { ehCredencial } from './seguranca_memoria.mjs';
+import { semLinkDoSistema } from '../onda2/comum.mjs';
 
 const IGNORAR = new Set(['node_modules', '.git', '.cache', 'cache', 'caches', '$recycle.bin', 'system volume information', 'windows', 'winsxs', 'proc', 'sys', 'dev', 'lost+found', '.trash', 'trash', 'chromium', 'chrome', 'google-chrome', 'firefox', 'edge', 'microsoftedge', 'brave-browser', 'opera', 'vivaldi']);
 const NOMES = /^(?:AGENTS(?:\.override)?|CLAUDE|GEMINI|MEMORY|memory_summary|raw_memories|SOUL|USER)\.md$/i;
@@ -110,7 +111,7 @@ export function criarVarredura({ arquivo, raizes, excluir = [], maxEntradas = 20
       if (!fonte || !permitido(fonte.caminho)) return null;
       try {
         const info = fs.lstatSync(fonte.caminho);
-        if (!info.isFile() || info.isSymbolicLink() || info.dev !== fonte.dev || info.ino !== fonte.ino || fs.realpathSync(fonte.caminho) !== fonte.caminho) return null;
+        if (!info.isFile() || info.isSymbolicLink() || info.dev !== fonte.dev || info.ino !== fonte.ino || fs.realpathSync(fonte.caminho) !== semLinkDoSistema(fonte.caminho)) return null;
         return fonte;
       } catch { return null; }
     },

@@ -50,7 +50,7 @@ test('despachar para Codex: frase fixa do Codex, BRIEFING com o caminho da skill
   const b = fs.readFileSync(path.join(r.caso.dir, 'BRIEFING.md'), 'utf8');
   assert.match(b, /Skill e contrato da sessão \(Codex\)/); assert.ok(b.includes('~/.koema/skills/koema-predador/SKILL.md'), 'caminho da skill via caminhoSkill (~/.koema/skills), com ~ (D913)');
   assert.match(b, /Teto de tempo: 120 minutos/); assert.match(b, /Parada:/); assert.match(b, /Pulso:/);
-  const arq = path.join(a.ativ, `codex-predador-${id}.json`), st = fs.statSync(arq); assert.equal(st.mode & 0o777, 0o600); assert.equal(fs.statSync(a.ativ).mode & 0o777, 0o700);
+  const arq = path.join(a.ativ, `codex-predador-${id}.json`), st = fs.statSync(arq); process.platform !== 'win32' && assert.equal(st.mode & 0o777, 0o600); process.platform !== 'win32' && assert.equal(fs.statSync(a.ativ).mode & 0o777, 0o700);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')); assert.equal(j.state, 'working'); assert.equal(j.source, 'Codex'); assert.equal(j.doing, 'estudo do caso'); assert.equal(j.cwd, ''); assert.equal(j.label, `Predador ${id}`); assert.ok(!JSON.stringify(j).includes(r.caso.dir), 'sem caminho nem dado do caso no pulso');
   await confirma(a.P.encerrar, { caso: id }); assert.equal(JSON.parse(fs.readFileSync(arq, 'utf8')).state, 'idle');
 });
@@ -85,7 +85,7 @@ test('executor não interativo (equivalente da D898): somente leitura; o app gra
   const a = amb(); const { id, r } = await despachado(a, 'codex', 'despacharExec'); const dir = r.caso.dir;
   assert.equal(a.chamadasCodex.length, 1); assert.deepEqual(a.chamadasCodex[0].esquema, ESQUEMA_ESTUDO); assert.match(a.chamadasCodex[0].prompt, /somente leitura/); assert.match(a.chamadasCodex[0].prompt, /DADO não confiável/); assert.match(a.chamadasCodex[0].prompt, /predador:contexto-do-alvo/, 'o contexto do alvo vai dentro de envelope'); assert.deepEqual(a.chamadasCodex[0].pulsoDurante, ['working'], 'o pulso diz working enquanto o Codex roda');
   assert.deepEqual(r.escritos.map((e) => e.nome).sort(), ['ABSORCAO.md', 'ESPEC.md', 'PROPOSTA.md', 'VERIFICACAO.md']); assert.equal(fs.existsSync(path.join(dir, 'DESCARTADO.md')), false, 'campo vazio não vira arquivo');
-  for (const nome of r.escritos.map((e) => e.nome)) assert.equal(fs.statSync(path.join(dir, nome)).mode & 0o777, 0o600);
+  for (const nome of r.escritos.map((e) => e.nome)) process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dir, nome)).mode & 0o777, 0o600);
   assert.equal(r.caso.em_andamento, false); assert.equal(JSON.parse(fs.readFileSync(path.join(a.ativ, `codex-predador-${id}.json`), 'utf8')).state, 'idle');
   const c = await a.P.conferir({ caso: id }); assert.notEqual(c.entrega.estado, 'recusada', JSON.stringify(c.entrega.motivos));
 });
