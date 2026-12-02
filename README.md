@@ -174,6 +174,10 @@ A pasta [`identidade/`](identidade/) é o que faz a Koema ser a Koema em qualque
 
 Projeto pessoal em evolução rápida, com código e comentários em português. Comentários como `D###`, `onda##` e `rodada##` são o histórico de decisões de construção, não dependência externa. Veja [CONTRIBUTING.md](CONTRIBUTING.md) e [SECURITY.md](SECURITY.md).
 
+## Créditos
+
+Criada por **Fábio Chagas** com o apoio de ferramentas e modelos de inteligência artificial, incluindo **Claude, ChatGPT, Kimi e Qwen**, usados em diferentes etapas do desenvolvimento. Os créditos também se estendem a outros modelos e projetos de código aberto que contribuíram para a construção da Koema.
+
 ## Licença
 
 [MIT](LICENSE) © 2026 Fábio Chagas
