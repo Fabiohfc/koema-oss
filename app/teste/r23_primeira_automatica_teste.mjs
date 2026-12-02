@@ -283,7 +283,9 @@ test('r23 · rótulo antigo "Só leitura (padrão)" da conversa corrigido', () =
 });
 
 test('r23 · versão 1.1.8 e config do instalador (package.json › build; config_time.mjs a replica em build/electron-builder.time.json)', () => {
-  assert.equal(JSON.parse(lerFonte('package.json')).version, '1.1.8'); assert.equal(JSON.parse(lerFonte('package-lock.json')).version, '1.1.8');
+  // a versão anda a cada entrega: o que vale é package.json = package-lock.json e não voltar para trás da 1.1.8 (onde este instalador nasceu)
+  const v = JSON.parse(lerFonte('package.json')).version; assert.equal(JSON.parse(lerFonte('package-lock.json')).version, v);
+  assert.ok(v.split('.').map(Number).reduce((a, x) => a * 1000 + x, 0) >= 1001008, `versão ${v} anterior à 1.1.8`);
   const j = JSON.parse(lerFonte('package.json')).build, n = j.nsis;
   assert.equal(n.oneClick, true); assert.equal(n.perMachine, false); assert.equal(n.allowElevation, false); assert.equal(n.runAfterFinish, true);
   assert.equal(n.createDesktopShortcut, true); assert.equal(n.createStartMenuShortcut, true); assert.equal(String(n.language), '1046');

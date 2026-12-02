@@ -8,6 +8,13 @@
       ]
     },
     {
+      "from": "build/servidor_protegido/node_modules",
+      "to": "servidor/node_modules",
+      "filter": [
+        "**/*"
+      ]
+    },
+    {
       "from": "dist-renderer",
       "to": "dist-web"
     },

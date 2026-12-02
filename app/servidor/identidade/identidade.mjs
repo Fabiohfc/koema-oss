@@ -171,11 +171,12 @@ export function instalarIndice(destino, pacote = PACOTE, extras = []) {
 }
 
 /** As habilidades do pacote como leituras do harness: a conversa lista e lê cada uma (são do app: não passam por auditoria de fora). */
-export function leiturasDoPacote(pacote = PACOTE) {
-  const todas = () => habilidadesDoPacote(pacote);
+export function leiturasDoPacote(pacote = PACOTE, extras = []) {
+  // D944: as skills da máquina (as mesmas do índice) também se listam e se leem; o pacote vence em nome repetido, e a resposta diz a origem.
+  const todas = () => { const vistos = new Set(); return [...habilidadesDoPacote(pacote), ...habilidadesDaMaquina(extras).map((h) => ({ ...h, corpo: semCapa(ler(h.arquivo)).trim() }))].filter((h) => !vistos.has(h.nome) && vistos.add(h.nome)); };
   return {
-    habilidades_iniciais: { descricao: 'Lista as habilidades que vêm com o app (nome e para que serve). Use antes de uma tarefa para ver se alguma se aplica.', parametros: {},
-      roda: () => todas().map((h) => ({ nome: h.nome, para_que: h.descricao })), resumo: (r) => `${r.length} habilidades do app`, linhas: (r) => r.map((h) => `${h.nome}: ${h.para_que}`) },
+    habilidades_iniciais: { descricao: 'Lista as habilidades que vêm com o app e as que já estão instaladas neste computador (nome e para que serve). Use antes de uma tarefa para ver se alguma se aplica.', parametros: {},
+      roda: () => todas().map((h) => ({ nome: h.nome, para_que: h.descricao, origem: h.escopo === 'maquina' ? 'deste computador' : 'do app' })), resumo: (r) => `${r.length} habilidades do app`, linhas: (r) => r.map((h) => `${h.nome}: ${h.para_que}`) },
     habilidade_inicial_ler: { descricao: 'Lê o passo a passo de uma habilidade que vem com o app, pelo nome.', parametros: { nome: { type: 'string', description: 'nome da habilidade, como na lista' } }, obrigatorios: ['nome'],
       roda: ({ nome }) => { const h = todas().find((x) => x.nome === String(nome)); return h ? { nome: h.nome, passos: h.corpo } : { erro: 'habilidade não encontrada: veja a lista em habilidades_iniciais' }; },
       resumo: (r) => (r.erro ? r.erro : `habilidade ${r.nome}`), linhas: (r) => (r.erro ? [] : [r.passos]) },

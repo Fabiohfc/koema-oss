@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { criarImportacaoMemoria } from '../servidor/importacao/rotas_memoria.mjs';
 import { criarMemoriaLocal } from '../servidor/identidade/memoria_local.mjs';
-import { instalarIndice } from '../servidor/identidade/identidade.mjs';
+import { instalarIndice, leiturasDoPacote } from '../servidor/identidade/identidade.mjs';
 
 const casaFicticia = () => {
   const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'd944-'));
@@ -48,4 +48,12 @@ test('índice soma o pacote com as skills da máquina, sem repetir nome', () => 
   assert.ok(!nomes.includes('sem-capa'));
   assert.equal(new Set(nomes).size, nomes.length);
   assert.equal(linhas.find((l) => l[1] === 'minha-skill')[2], 'maquina');
+});
+
+test('a conversa lista e lê as skills da máquina, dizendo a origem', () => {
+  const casa = casaFicticia(), l = leiturasDoPacote(undefined, [path.join(casa, '.claude', 'skills')]);
+  const lista = l.habilidades_iniciais.roda();
+  assert.equal(lista.find((h) => h.nome === 'minha-skill').origem, 'deste computador');
+  assert.equal(lista.filter((h) => h.origem === 'do app').length, 13);
+  assert.equal(l.habilidade_inicial_ler.roda({ nome: 'minha-skill' }).passos, 'corpo');
 });

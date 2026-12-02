@@ -18,6 +18,13 @@
    ]
   },
   {
+   "from": "build/servidor_protegido/node_modules",
+   "to": "servidor/node_modules",
+   "filter": [
+    "**/*"
+   ]
+  },
+  {
    "from": "dist-renderer",
    "to": "dist-web"
   },
@@ -100,5 +107,13 @@
     "StartupWMClass": "koema-canvas"
    }
   }
+ },
+ "mac": {
+  "target": [
+   "dmg",
+   "zip"
+  ],
+  "category": "public.app-category.productivity",
+  "icon": "build/icon.png"
  }
 }
