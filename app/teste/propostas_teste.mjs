@@ -22,8 +22,8 @@ function mundo(opc = {}) {
     'teste/soma_teste.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { soma } from '../servidor/soma.mjs';\ntest('soma', () => assert.equal(soma(2, 2), 4));\n",
     'src/tela.txt': 'linha 1\nlinha 2\nlinha 3\n', 'src/velha.txt': 'sai\n', 'src/distancia.txt': 'fica (o nome começa com dist, mas não é build)\n', 'package.json': '{ "dependencies": { "a": "1" } }\n',
     'node_modules/a/index.js': 'x', 'dist-web/index.html': 'build', 'antes_rodada1/servidor/koema-ui.mjs': 'velho', 'servidor.log': 'registro', 'servidor/x.bak-1': 'cópia', '.env': 'CHAVE=nao-copie' })) escreve(path.join(fonte, c), t);
-  const alvoFora = process.platform === 'win32' ? path.join(raiz, 'fora.txt') : '/etc/hostname'; // Windows não tem /etc/hostname: link para um arquivo fora da fonte
-  if (process.platform === 'win32') fs.writeFileSync(alvoFora, 'fora\n');
+  const alvoFora = fs.existsSync('/etc/hostname') ? '/etc/hostname' : path.join(raiz, 'fora.txt'); // Windows e macOS não têm /etc/hostname: link para um arquivo fora da fonte
+  if (alvoFora !== '/etc/hostname') fs.writeFileSync(alvoFora, 'fora\n');
   fs.symlinkSync(alvoFora, path.join(fonte, 'src/atalho'));
   const P = criarPropostas({ fonte, pasta, estado, agora: () => (rel.t += 1000), ...opc });
   return { raiz, fonte, pasta, estado, P };
@@ -68,7 +68,8 @@ test('registrar: o pacote traz o quê, por quê, a diferença, os testes que o S
   assert.deepEqual(m.P.listar().propostas[0].pacote.testes, [{ comando: 'node --test teste/soma_teste.mjs', passou: 1, total: 1, ok: true }]);
 });
 
-test('aprovar não publica: entrega o TEXTO do comando; rodado pelo dono, aplica só os arquivos do pacote e o comando de voltar devolve a fonte', async () => {
+test('aprovar não publica: entrega o TEXTO do comando; rodado pelo dono, aplica só os arquivos do pacote e o comando de voltar devolve a fonte',
+  { skip: spawnSync('rsync', ['--version']).status !== 0 && 'o comando entregue ao dono usa rsync, ausente nesta máquina (Windows)' }, async () => {
   const m = mundo(), antes = conteudo(m.fonte), { id, copia } = await abre(m); muda(copia);
   await confirma((c) => m.P.registrar(c), { id, ...REG });
   assert.equal((await pega(() => m.P.decidir({ id, decisao: 'publicar' }))).status, 400);

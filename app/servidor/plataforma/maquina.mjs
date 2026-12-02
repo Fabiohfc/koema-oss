@@ -68,5 +68,7 @@ export async function lerMaquina({ plataforma = process.platform, ler = lerArqui
 export function maquinaRapida({ plataforma = process.platform, ler = lerArquivo, listar, sistema = os } = {}) {
   const m = plataforma === 'linux' ? memDoMeminfo(tenta(() => ler('/proc/meminfo'), '')) : { total_gib: tenta(() => sistema.totalmem() / GIB), livre_gib: tenta(() => sistema.freemem() / GIB) };
   const gpu = plataforma === 'linux' ? gpusDoSys({ ...(listar ? { listar } : {}), ler }).find((g) => g.uso_pct != null)?.uso_pct ?? null : null;
-  return { gpu_pct: gpu, ram_livre_gib: m.livre_gib, ram_total_gib: m.total_gib, carga: tenta(() => sistema.loadavg()[0], 0), nucleos: tenta(() => sistema.cpus().length, null) };
+  // 2 casas: float longo (15.912345678901 GiB) casa com o padrão de documento do redator e o resultado gravado diverge do enviado.
+  const r2 = (v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
+  return { gpu_pct: gpu, ram_livre_gib: r2(m.livre_gib), ram_total_gib: r2(m.total_gib), carga: tenta(() => sistema.loadavg()[0], 0), nucleos: tenta(() => sistema.cpus().length, null) };
 }

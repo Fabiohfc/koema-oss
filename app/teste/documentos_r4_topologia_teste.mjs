@@ -11,7 +11,8 @@ import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 import { clicaHttp } from './_confirmacao.mjs';
-const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
+const SEM_COFRE = (process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL')
+  || (process.platform === 'darwin' && 'o cofre de Documentos confere as montagens por /proc/self/mountinfo, que o macOS não tem; lá ele recusa fechado (503)');
 
 const docs = '/api/k/docs/', h = '/api/k/h/', host = '127.0.0.1:0';
 const segmento = '.koema-documentos-v1', permissao = 'controle_total.json';

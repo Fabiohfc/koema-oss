@@ -545,7 +545,9 @@ test('ponte Node sem Electron: recusa chave e não a expõe; MCP, conectores e r
   assert.deepEqual((await le('fontes/cofre/lista')).dado.entradas.map((e) => [e.escopo, e.dono]), [['mcp', 'fora']]);
   // servidor MCP do app, registro de chamadas, conectores e canais, desconectar
   const srv = (await le('mcpc/servidor/estado')).dado; assert.deepEqual(srv.capacidades.map((c) => [c.nome, c.ligada]), [['buscar_memoria', false], ['listar_conversas', false], ['listar_automacoes', false]]); assert.equal(srv.escutando, false);
-  assert.equal((await comSim('mcpc/servidor/alternar', { nome: 'listar_automacoes', ligada: true })).status, 200); assert.equal((await le('mcpc/servidor/estado')).dado.escutando, true);
+  assert.equal((await comSim('mcpc/servidor/alternar', { nome: 'listar_automacoes', ligada: true })).status, 200);
+  // Windows: o soquete Unix não abre (pipe nomeado é limite declarado em mcp/servidor.mjs); lá o servidor MCP fica sem escutar.
+  assert.equal((await le('mcpc/servidor/estado')).dado.escutando, process.platform !== 'win32');
   assert.equal((await posta('mcpc/servidor/alternar', { nome: 'listar_automacoes', ligada: false })).status, 200);
   assert.equal((await le('mcpc/chamadas')).dado.total, 0);
   const can = (await le('conectores/canais')).dado; assert.deepEqual(can.canais.map((c) => c.ligado), [false, false]); assert.equal(can.depende_do_ti[0].id, 'm365');

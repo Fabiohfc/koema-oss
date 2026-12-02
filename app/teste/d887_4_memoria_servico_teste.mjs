@@ -51,7 +51,7 @@ test('fiarHub: link simbólico, pasta .md, nota gigante e não-.md ficam de fora
   fs.chmodSync(path.join(h, 'feedback_x.md'), 0o640);
   const f = fiarHub({ hub: h, aplicar: true }); assert.equal(f.ignoradas.simbolico, 1); assert.equal(f.ignoradas.grande, 1);
   assert.equal(fs.readFileSync(fora, 'utf8'), 'alheio\n', 'escreveu através do link'); assert.equal(fs.readFileSync(path.join(h, 'nota.txt'), 'utf8'), 'sem');
-  assert.equal(fs.statSync(path.join(h, 'feedback_x.md')).mode & 0o777, 0o640);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(h, 'feedback_x.md')).mode & 0o777, 0o640); // Windows: sem bits de modo POSIX
   assert.equal(fiarHub({ hub: path.join(T, 'nao-existe') }).existe, false);
 });
 
@@ -70,8 +70,8 @@ test('planejarNota: data pelo nome > modified: > mtime; etiqueta type: > prefixo
 });
 
 test('acharGrafo: ambiente absoluto > ~/.koema/bin > ~/.claude/koema-index > nada; ambiente inexistente não cai para outro', () => {
-  const casa = '/c', ex = (...ok) => (p) => ok.includes(p), novo = '/c/.koema/bin/skills_graph_refresh.py', velho = '/c/.claude/koema-index/skills_graph_refresh.py';
-  assert.deepEqual(acharGrafo({ casa, env: { KOEMA_GRAFO_SCRIPT: '/x/g.py' }, existe: ex('/x/g.py', novo) }), { script: '/x/g.py', origem: 'ambiente' });
+  const casa = '/c', ex = (...ok) => (p) => ok.includes(p), novo = path.join('/c', '.koema/bin/skills_graph_refresh.py'), velho = path.join('/c', '.claude/koema-index/skills_graph_refresh.py');
+  assert.deepEqual(acharGrafo({ casa, env: { KOEMA_GRAFO_SCRIPT: '/x/g.py' }, existe: ex('/x/g.py', novo) }), { script: path.normalize('/x/g.py'), origem: 'ambiente' });
   assert.equal(acharGrafo({ casa, env: { KOEMA_GRAFO_SCRIPT: '/x/g.py' }, existe: ex(novo) }), null);
   assert.equal(acharGrafo({ casa, env: { KOEMA_GRAFO_SCRIPT: 'relativo.py' }, existe: ex(novo) }).origem, 'koema');
   assert.equal(acharGrafo({ casa, env: {}, existe: ex(novo, velho) }).origem, 'koema'); assert.equal(acharGrafo({ casa, env: {}, existe: ex(velho) }).origem, 'legado'); assert.equal(acharGrafo({ casa, env: {}, existe: ex() }), null);
@@ -80,8 +80,8 @@ test('acharGrafo: ambiente absoluto > ~/.koema/bin > ~/.claude/koema-index > nad
 test('refrescarGrafo: roda o script sem shell, devolve saída cortada e sem segredo; sem script não roda; falha é falha', async () => {
   const chamadas = [], roda = async (c, a, o) => { chamadas.push([c, a, o]); return { ok: true, saida: `ok sk-${'a'.repeat(30)} ${'z'.repeat(5000)}`, erro: '' }; };
   const limpa = (s) => s.replace(/sk-\w+/g, 'sk-•••');
-  const r = await refrescarGrafo({ casa: '/c', env: {}, existe: (p) => p.endsWith('/.koema/bin/skills_graph_refresh.py'), roda, limpa });
-  assert.equal(r.feito, true); assert.equal(chamadas.length, 1); assert.deepEqual(chamadas[0].slice(0, 2), ['python3', ['/c/.koema/bin/skills_graph_refresh.py']]); assert.ok(r.saida.length <= 2000 && !/sk-a/.test(r.saida));
+  const r = await refrescarGrafo({ casa: '/c', env: {}, existe: (p) => p.endsWith(path.join('/.koema/bin/skills_graph_refresh.py')), roda, limpa });
+  assert.equal(r.feito, true); assert.equal(chamadas.length, 1); assert.deepEqual(chamadas[0].slice(0, 2), ['python3', [path.join('/c', '.koema/bin/skills_graph_refresh.py')]]); assert.ok(r.saida.length <= 2000 && !/sk-a/.test(r.saida));
   const s = await refrescarGrafo({ casa: '/c', env: {}, existe: () => false, roda }); assert.equal(s.motivo, 'sem_script'); assert.equal(chamadas.length, 1);
   const f = await refrescarGrafo({ casa: '/c', env: { KOEMA_PYTHON: '/u/py' }, existe: () => true, roda: async () => ({ ok: false, saida: '', erro: 'quebrou' }) }); assert.equal(f.feito, false); assert.equal(f.erro, 'quebrou');
 });
@@ -135,10 +135,10 @@ test('R1·baixo5: o gerador roda com teto de 120 s', async () => {
 // ── R2 do Codex (3 altos, 2 médios), cada um reproduzido antes de corrigir ─────────────────────────────────────
 test('R2·alto1: o gerador confirmado é o MESMO que roda (não busca de novo entre a confirmação e a execução)', async () => {
   const rodou = []; let consultas = 0; const exige = () => {};
-  const existe = (p) => { if (p.endsWith('/.koema/bin/skills_graph_refresh.py')) return ++consultas === 1; return p.endsWith('/.claude/koema-index/skills_graph_refresh.py'); }; // o da Koema some depois da 1ª busca
+  const existe = (p) => { if (p.endsWith(path.join('/.koema/bin/skills_graph_refresh.py'))) return ++consultas === 1; return p.endsWith(path.join('/.claude/koema-index/skills_graph_refresh.py')); }; // o da Koema some depois da 1ª busca
   const sv = criarServicoMemoria({ hub: hubDe('r2a'), casa: '/c', env: {}, existe, roda: async (c, a) => { rodou.push(a[0]); return { ok: true, saida: '' }; }, exige });
-  await sv.grafo({}); assert.deepEqual(rodou, ['/c/.koema/bin/skills_graph_refresh.py'], 'rodou outro gerador que não o confirmado');
-  const rodou2 = []; let n2 = 0; const sv2 = criarServicoMemoria({ hub: hubDe('r2a2'), casa: '/c', env: {}, existe: (p) => p.endsWith('/.koema/bin/skills_graph_refresh.py') && ++n2 > 1, roda: async (c, a) => { rodou2.push(a[0]); return { ok: true }; }, exige: () => { throw Object.assign(new Error('428'), { status: 428 }); } });
+  await sv.grafo({}); assert.deepEqual(rodou, [path.join('/c', '.koema/bin/skills_graph_refresh.py')], 'rodou outro gerador que não o confirmado');
+  const rodou2 = []; let n2 = 0; const sv2 = criarServicoMemoria({ hub: hubDe('r2a2'), casa: '/c', env: {}, existe: (p) => p.endsWith(path.join('/.koema/bin/skills_graph_refresh.py')) && ++n2 > 1, roda: async (c, a) => { rodou2.push(a[0]); return { ok: true }; }, exige: () => { throw Object.assign(new Error('428'), { status: 428 }); } });
   assert.equal((await sv2.grafo({})).motivo, 'sem_script'); assert.equal(rodou2.length, 0, 'gerador que apareceu depois rodou sem confirmação');
 });
 

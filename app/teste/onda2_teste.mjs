@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { criarRoteador, sha } from '../servidor/onda2/comum.mjs';
 import { registrar } from '../servidor/onda2/rotas.mjs';
 import { criarArquivos, LIXEIRA } from '../servidor/onda2/arquivos.mjs';
@@ -130,7 +130,8 @@ test('escrita recusada sem token, com token errado, sem Origin, com Origin ou Ho
 
 test('escrita recusada sem confirmação (428 com o resumo), com o eco do resumo e com confirmação qualquer (428: não é token do clique)', async () => {
   const antes = nada();
-  for (const [rota, corpo] of Object.entries(VALIDOS).filter(([r]) => !PREVIA_DEPOIS.has(r))) {
+  // Windows: sem /bin/bash nem tmux o terminal recusa antes (409 não instalado), sem chegar à prévia.
+  for (const [rota, corpo] of Object.entries(VALIDOS).filter(([r]) => !PREVIA_DEPOIS.has(r) && !(process.platform === 'win32' && r === '/api/k/o2/terminal/abrir'))) {
     const previa = await pede(rota, { corpo });
     assert.equal(previa.status, 428, `${rota} sem confirmação: ${previa.status} ${previa.erro}`);
     assert.ok(previa.resumo.length > 10, `${rota} devolve o resumo a mostrar`);
@@ -306,7 +307,7 @@ const ws = (protocolos, { origem = `http://127.0.0.1:${A.porta}`, porta = A.port
   s.on('error', () => {});
 });
 
-test('terminal: catálogo fixo diz o que está instalado; dsh aparece como não instalado', async () => {
+test('terminal: catálogo fixo diz o que está instalado; dsh aparece como não instalado', { skip: process.platform === 'win32' && 'terminal do app é tmux + /bin/bash: não existe no Windows' }, async () => {
   const c = await pede('/api/k/o2/terminal/catalogo');
   assert.deepEqual(c.lancadores.map((l) => [l.id, l.instalado]), [['shell', true], ['dsh', false]]);
   const real = Object.fromEntries(LANCADORES.map((l) => [l.id, l]));
@@ -315,7 +316,7 @@ test('terminal: catálogo fixo diz o que está instalado; dsh aparece como não 
   assert.equal(criarTerminal({ token: TOKEN, hosts }).catalogo().lancadores.find((l) => l.id === 'dsh').instalado, false);
 });
 
-test('terminal: recusa lançador fora do catálogo, comando livre, pasta fora das raízes e nome de sessão com injeção', async () => {
+test('terminal: recusa lançador fora do catálogo, comando livre, pasta fora das raízes e nome de sessão com injeção', { skip: process.platform === 'win32' && 'terminal do app é tmux + /bin/bash: não existe no Windows' }, async () => {
   const antes = tmuxVivas().length;
   for (const lancador of ['bash -c id', '/bin/sh', 'shell; id', '../shell', ['shell'], undefined])
     assert.equal((await pede('/api/k/o2/terminal/abrir', { corpo: { lancador, pasta: RAIZ } })).status, 400, `lançador ${JSON.stringify(lancador)}`);
@@ -336,7 +337,8 @@ test('terminal: recusa lançador fora do catálogo, comando livre, pasta fora da
 });
 function HOMEDIR() { return os.homedir(); }
 
-test('terminal: cria uma sessão própria de verdade, leva e traz uma linha pelo canal, respeita o limite e encerra', async () => {
+test('terminal: cria uma sessão própria de verdade, leva e traz uma linha pelo canal, respeita o limite e encerra',
+  { skip: spawnSync('tmux', ['-V']).status !== 0 && 'sem tmux nesta máquina (Windows não tem; o runner do macOS não traz)' }, async () => {
   const ab = await confirma('/api/k/o2/terminal/abrir', { lancador: 'shell', pasta: RAIZ });
   assert.equal(ab.r.status, 200); assert.match(ab.previa.resumo, /Shell \(\/bin\/bash\) na pasta/);
   const nome = ab.r.sessao; assert.match(nome, /^kapp-teste-[0-9a-f]{8}$/); assert.ok(tmuxVivas().includes(nome));

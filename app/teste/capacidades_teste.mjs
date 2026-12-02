@@ -189,7 +189,8 @@ emAmbos('memória descontrolada é contida e a ponte segue viva', async () => {
   await criar(c, { nome: 'come', descricao: 'aloca', teste: { entrada: 0, esperado: 0 },
     codigo: 'function rodar(e) { if (e === 1) { const a = []; while (true) a.push(new Array(1e5).fill(1.5)); } if (e === 2) return new Array(2e7).fill(1.5).length; return 0; }' });
   const r1 = await c.rodar({ id: 'come', entrada: 1 });   // crescimento contínuo: cortado pelo teto de memória
-  assert.equal(r1.ok, false); assert.match(r1.motivo, /^memória acima do teto/);
+  // Fora do Linux não há VmRSS para o vigia ler: quem corta é o limite de memória do próprio QuickJS (out of memory). Contido do mesmo jeito.
+  assert.equal(r1.ok, false); assert.match(r1.motivo, process.platform === 'linux' ? /^memória acima do teto/ : /^memória acima do teto|out of memory/);
   const r2 = await c.rodar({ id: 'come', entrada: 2 });   // alocação única: teto da ponte ou OOM do interpretador
   assert.equal(r2.ok, false); assert.match(r2.motivo, /^memória acima do teto|out of memory/);
   assert.ok(process.memoryUsage.rss() < 600 * 1024 ** 2);
@@ -559,7 +560,8 @@ const trocaDepoisDaConferencia = (dn, fora) => { let feito = false; return (part
   feito = true; fs.renameSync(dn, `${dn}-orig`); fs.symlinkSync(fora, dn);
 }; };
 
-test('confinamento por descritor: pasta trocada por link depois da conferência não redireciona nada e o resultado não é confirmado', async () => {
+test('confinamento por descritor: pasta trocada por link depois da conferência não redireciona nada e o resultado não é confirmado',
+  { skip: process.platform !== 'linux' && 'modo por descritor usa /proc/self/fd, só no Linux; o modo por nome (Windows/macOS) é coberto pelo teste seguinte' }, async () => {
   for (const op of ['publicar', 'rodar', 'remover']) {
     let gancho = () => {};
     const c = await nova({ aposConferir: (p) => gancho(p) });

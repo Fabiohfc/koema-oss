@@ -26,7 +26,7 @@ test('listagem de MCP: a configuração da Koema é a 1ª fonte (nome, tipo, pro
   assert.deepEqual(config.mcp({ koemaJson: path.join(T, 'nao.json') }).servidores, []); assert.deepEqual(config.mcp({}).servidores, []);
   const claude = path.join(T, 'claude.json'); fs.writeFileSync(claude, JSON.stringify({ mcpServers: { so_no_claude: { command: 'c' } } }));
   assert.deepEqual(config.mcp({ koemaJson: koema, claudeJson: claude }).servidores.map((s) => s.origem), ['koema', 'koema', 'claude']);
-  assert.equal(padroes('/casa').mcp.koemaJson, '/casa/.koema/mcp.json');
+  assert.equal(padroes('/casa').mcp.koemaJson, path.join('/casa', '.koema', 'mcp.json'));
 });
 
 test('Personalizar (carga em massa): confere contra a configuração da Koema e fala "da Koema"; nada é escrito na configuração; o padrão antigo (Claude Code) não muda', () => {

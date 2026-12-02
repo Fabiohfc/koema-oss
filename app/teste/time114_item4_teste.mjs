@@ -40,7 +40,7 @@ test('TIME114 item 4 · casa com Claude Code e Codex: descobre, mostra, importa 
   assert.equal(imp.status, 200, imp.texto);
   assert.ok(imp.dado.importadas >= 4, `importou (veio ${imp.dado.importadas})`);
 
-  const gravado = varrerTexto(path.join(home, '.local')) + varrerTexto(path.join(home, '.config')) + varrerTexto(path.join(home, 'AppData'));
+  const gravado = varrerTexto(path.join(home, '.local')) + varrerTexto(path.join(home, '.config')) + varrerTexto(path.join(home, 'AppData')) + varrerTexto(path.join(home, 'Library')); // Library: pasta de dados do macOS
   for (const m of ['FICT-900', 'MARCADOR-CLAUDEMD-114', 'MARCADOR-CODEX-114', 'MARCADOR-CODEXMEM-114']) assert.ok(gravado.includes(m), `nota gravada na memória local: ${m}`);
   for (const s of SEGREDOS) assert.ok(!gravado.includes(s), 'credencial nunca copiada para os dados do app');
   assert.equal(fs.readFileSync(path.join(home, '.claude/.credentials.json'), 'utf8'), JSON.stringify({ token: SEGREDOS[0] }), 'origem intacta');

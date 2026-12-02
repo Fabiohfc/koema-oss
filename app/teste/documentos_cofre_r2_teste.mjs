@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { conferirCaixa, planoDaCaixa } from '../servidor/areia/areia.mjs';
 import { criarRepositorioDocumentos } from '../servidor/documentos/repositorio.mjs';
 import { clicaHttp } from './_confirmacao.mjs';
-const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
+const SEM_COFRE = (process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL')
+  || (process.platform === 'darwin' && 'o cofre de Documentos confere as montagens por /proc/self/mountinfo, que o macOS não tem; lá ele recusa fechado (503)');
 
 const arquivo = fileURLToPath(import.meta.url);
 const segmento = '.koema-documentos-v1';

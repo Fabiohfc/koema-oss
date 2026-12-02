@@ -29,7 +29,7 @@ function repo(dentro = TMP) {
 const LOCAIS = new Set(['127.0.0.1', '[::1]']);
 
 // ── (1) git push ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-test('classe push: o que o diálogo mostra é o que o git disca; disfarce recusado antes do diálogo, 0 conexão', { timeout: 120e3 }, async () => {
+test('classe push: o que o diálogo mostra é o que o git disca; disfarce recusado antes do diálogo, 0 conexão', { timeout: process.platform === 'win32' ? 600e3 : 120e3 } /* ~110 repositórios git: no Windows cada git custa 10x */, async () => {
   const conexoes = []; const srv = net.createServer((s) => { conexoes.push(1); s.destroy(); }); await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
   const P = srv.address().port, L = `127.0.0.1:${P}`, F = 'github.com';
   const DISFARCES = ['#@', '?@', '\\@', '%40', '@', ' @', '\t@', '#', '?', ':x#@', '\n@', '%2540', '@@', '/@'];

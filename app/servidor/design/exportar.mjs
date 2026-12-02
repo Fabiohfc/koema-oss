@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { mataGrupo } from '../plataforma/processo.mjs';
 
 const noPath = (nomes, env) => { for (const d of String(env.PATH || '').split(path.delimiter)) for (const n of nomes) { const p = path.join(d, n); if (d && fs.existsSync(p)) return p; } return null; };
 const rodaPadrao = (cmd, args, { timeout }) => new Promise((ok) => execFile(cmd, args, { timeout, killSignal: 'SIGKILL', maxBuffer: 1 << 20 }, (e, out, err) => ok({ ok: !e, saida: `${out || ''}${err || ''}` })));
@@ -106,7 +108,7 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
       if (habilitarMedicao) {
         // Mede enquanto o Chrome está vivo; a versão anterior esperava o processo
         // vencer o timeout antes de consultar o CDP, e a medição ficava sem navegador.
-        const filho = spawn(chrome, [...argsBase, '--remote-debugging-port=0', `file://${arq}`], { stdio: 'ignore', detached: true });
+        const filho = spawn(chrome, [...argsBase, '--remote-debugging-port=0', pathToFileURL(arq).href], { stdio: 'ignore', detached: true });
         const fechado = new Promise((r) => filho.once('close', r));
         let falha = null; filho.on('error', (e) => { falha = e; });
         try {
@@ -114,15 +116,15 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
           while (!fs.existsSync(arquivoPorta) && !falha && filho.exitCode === null && filho.signalCode === null && Date.now() < ate) await new Promise((r) => setTimeout(r, 50));
           if (fs.existsSync(arquivoPorta)) {
             const portaDebug = Number(fs.readFileSync(arquivoPorta, 'utf8').split('\n')[0]);
-            const errosMedicao = await medir(`file://${arq}`, portaDebug); medido = true;
+            const errosMedicao = await medir(pathToFileURL(arq).href, portaDebug); medido = true;
             if (errosMedicao.length) return { arquivo: null, erros: errosMedicao };
           }
         } finally {
-          try { process.kill(-filho.pid, 'SIGKILL'); } catch {}
+          mataGrupo(filho.pid, 'SIGKILL'); // Windows: sem grupo de processo, o kill(-pid) falhava calado e o await do fechamento travava
           await fechado;
         }
       }
-      const r = await roda(chrome, [...argsBase, '--no-pdf-header-footer', `--print-to-pdf=${saida}`, `file://${arq}`], { timeout });
+      const r = await roda(chrome, [...argsBase, '--no-pdf-header-footer', `--print-to-pdf=${saida}`, pathToFileURL(arq).href], { timeout });
       if (!r.ok) throw new Error('o Chrome falhou ou excedeu o tempo de exportação');
       if (!fs.existsSync(saida) || fs.statSync(saida).size < 200) throw new Error(`o Chrome não gerou o PDF${r.ok ? '' : ' (saiu com erro ou passou do tempo)'}`);
       fs.mkdirSync(path.dirname(destino), { recursive: true });

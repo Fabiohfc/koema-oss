@@ -4,7 +4,7 @@ const exige = (c, m) => { if (!c) { console.log(`FALHOU · ${m}`); process.exitC
 exige(!fs.existsSync(`${APP}/servidor/runtime-aprovado`), 'runtime-aprovado existe no pacote');
 const porta = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }), O = `http://127.0.0.1:${porta}`;
 const CHAVE = crypto.randomBytes(32).toString('hex'); // a chave do app: no app real nasce no processo principal e vai por pipe herdado
-const srv = spawn(process.execPath, [`${APP}/servidor/koema-ui.mjs`], { env: { PATH: process.env.PATH, HOME, KOEMA_UI_PORTATIL: '1', KOEMA_UI_PORT: String(porta), KOEMA_UI_DIST: `${APP}/dist-web`, KOEMA_UI_CHAVE_FD: '3' }, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+const srv = spawn(process.execPath, [`${APP}/servidor/koema-ui.mjs`], { env: { PATH: process.env.PATH, HOME, USERPROFILE: HOME, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), KOEMA_UI_PORTATIL: '1', KOEMA_UI_PORT: String(porta), KOEMA_UI_DIST: `${APP}/dist-web`, KOEMA_UI_CHAVE_FD: '3' }, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
 srv.stdio[3].end(CHAVE);
 let log = ''; srv.stdout.on('data', (d) => { log += d; }); srv.stderr.on('data', (d) => { log += d; }); process.on('exit', () => srv.kill('SIGKILL'));
 let token = null; for (let i = 0; i < 300 && !token; i++) { try { token = /koema-token" content="([^"]+)/.exec(await (await fetch(O)).text())?.[1] ?? null; } catch { await new Promise((r) => setTimeout(r, 200)); } }

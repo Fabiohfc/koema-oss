@@ -31,6 +31,20 @@ export function semLinkDoSistema(p) {
   return atual;
 }
 
+// Windows: troca componente em nome curto 8.3 (RUNNER~1) pelo nome longo, para o caminho bater com o realpath nativo.
+// Link/junção não é seguido (segue recusado por quem compara com o real). Fora do Windows: o próprio caminho.
+export function semNomeCurto(p, plataforma = process.platform) {
+  if (plataforma !== 'win32' || !p.includes('~')) return p;
+  let atual = path.parse(path.resolve(p)).root;
+  const partes = path.resolve(p).slice(atual.length).split(path.sep).filter(Boolean);
+  while (partes.length) {
+    const nome = partes.shift(), prox = path.join(atual, nome), st = tenta(() => fs.lstatSync(prox), null);
+    if (!st) return path.join(prox, ...partes);
+    atual = nome.includes('~') && !st.isSymbolicLink() ? path.join(atual, path.basename(tenta(() => fs.realpathSync.native(prox), prox))) : prox;
+  }
+  return atual;
+}
+
 export class Recusa extends Error {
   constructor(status, erro, extra = {}) { super(erro); this.status = status; this.extra = extra; }
 }

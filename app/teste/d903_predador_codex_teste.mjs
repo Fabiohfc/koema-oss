@@ -198,7 +198,7 @@ test('D913: nada enviado ao Codex leva /home/<usuário>, o HOME ou o caminho do 
     assert.ok(!txt.includes(os.homedir()), `${nome} leva o HOME real`); assert.ok(!txt.includes(a.casa), `${nome} leva o HOME do app`); assert.ok(!txt.includes(dir), `${nome} leva o caminho do caso`); assert.ok(!/\/home\/[^\s`'"]+/.test(txt), `${nome} leva /home/<usuário>: ${(/\/home\/[^\s`'"]+/.exec(txt) ?? [])[0]}`);
     assert.match(txt, /<pasta do caso>/); }
   assert.match(prompt, /~[\\/]\.koema[\\/]skills[\\/]koema-predador[\\/]SKILL\.md/); assert.ok(fs.existsSync(path.join(dir, 'ABSORCAO.md')), 'o app gravou no caminho REAL'); void id;
-  const b = amb(); const d2 = await despachado(b, 'codex'); const brief = fs.readFileSync(path.join(d2.r.caso.dir, 'BRIEFING.md'), 'utf8'); assert.ok(!brief.includes(d2.r.caso.dir) && !/\/home\//.test(brief), 'BRIEFING da sessão interativa do Codex também sai limpo'); assert.match(d2.r.abrir.corpo.pasta, /^\//, 'o terminal continua recebendo a pasta REAL');
+  const b = amb(); const d2 = await despachado(b, 'codex'); const brief = fs.readFileSync(path.join(d2.r.caso.dir, 'BRIEFING.md'), 'utf8'); assert.ok(!brief.includes(d2.r.caso.dir) && !/\/home\//.test(brief), 'BRIEFING da sessão interativa do Codex também sai limpo'); assert.ok(path.isAbsolute(d2.r.abrir.corpo.pasta), 'o terminal continua recebendo a pasta REAL');
   const c = amb(); const d3 = await despachado(c, 'claude'); assert.ok(fs.readFileSync(path.join(d3.r.caso.dir, 'BRIEFING.md'), 'utf8').includes(d3.r.caso.dir), 'Claude Code (local) não muda');
 });
 

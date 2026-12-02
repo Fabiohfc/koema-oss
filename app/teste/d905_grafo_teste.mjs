@@ -68,7 +68,9 @@ function rodaPython(casa, seed = '1') {
   const dir = path.join(casa, '.claude', 'koema-index'); fs.writeFileSync(path.join(dir, 'skills_codep_graph.py'), refPy());
   const r = spawnSync('python3', [path.join(dir, 'skills_codep_graph.py'), '--apply'], { env: { ...process.env, HOME: casa, USERPROFILE: casa, PYTHONHASHSEED: seed, PYTHONIOENCODING: 'utf-8' }, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout;
 }
-const arvore = (raiz) => { const m = new Map(); const anda = (d, r0 = '') => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) anda(path.join(d, e.name), `${r0}${e.name}/`); else m.set(r0 + e.name, fs.readFileSync(path.join(d, e.name), 'utf8')); } }; anda(raiz); return m; };
+// Windows: o Python em modo texto grava CRLF; a comparação é do conteúdo, com fim de linha normalizado dos dois lados.
+const semCR = (t) => (process.platform === 'win32' && typeof t === 'string' ? t.replace(/\r\n/g, '\n') : t);
+const arvore = (raiz) => { const m = new Map(); const anda = (d, r0 = '') => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) anda(path.join(d, e.name), `${r0}${e.name}/`); else m.set(r0 + e.name, semCR(fs.readFileSync(path.join(d, e.name), 'utf8'))); } }; anda(raiz); return m; };
 
 test('primitivas do Python: strip/isspace, splitlines, pontos de código, ordem por ponto de código, JSON com ", " e ": "', () => {
   assert.equal(pyStrip('\x1c\u00a0 x\u3000'), 'x', 'strip do Python tira \\x1c, NBSP e U+3000'); assert.equal(pyStrip('\ufeffx\ufeff'), '\ufeffx\ufeff', 'mas não o BOM (o trim do JS tiraria)'); assert.deepEqual(pySplitlines('a\r\nb\rc\x0bd e\n'), ['a', 'b', 'c', 'd', 'e']); assert.deepEqual(pySplitlines('a\n\nb'), ['a', '', 'b']);
@@ -95,8 +97,8 @@ test('PARIDADE byte a byte com o Python (fixture com casos de borda), com duas s
   const { casa, hub } = casaDeMentira(); rodaPython(casa, '1'); const py1 = arvore(hub);
   const js = gerarGrafo({ casa }); assert.ok(js.resumo.skills >= 14, JSON.stringify(js.resumo)); assert.ok(js.avisos.some((a) => /existe/.test(a)), 'a raiz que não existe vira aviso');
   const jsMap = new Map([...js.arquivos]); assert.deepEqual([...jsMap.keys()].sort(), [...py1.keys()].sort(), 'mesmo conjunto de arquivos');
-  for (const [rel, txt] of jsMap) assert.equal(txt, py1.get(rel), `diferença em ${rel}`);
-  const outro = casaDeMentira(); rodaPython(outro.casa, '77'); for (const [rel, txt] of arvore(outro.hub)) assert.equal(jsMap.get(rel), txt, `semente 77: ${rel}`);
+  for (const [rel, txt] of jsMap) assert.equal(semCR(txt), py1.get(rel), `diferença em ${rel}`);
+  const outro = casaDeMentira(); rodaPython(outro.casa, '77'); for (const [rel, txt] of arvore(outro.hub)) assert.equal(semCR(jsMap.get(rel)), txt, `semente 77: ${rel}`);
   assert.ok([...jsMap.keys()].some((k) => k.includes('emoji')), 'a skill com emoji no nome da pasta existe (o safe() troca por ponto de código)');
 });
 
@@ -108,7 +110,7 @@ test('PARIDADE em casos específicos: duplicata por caixa mantém a de corpo mai
 
 test('tabelas curadas = as do .py de referência (regeneradas agora): nada digitado à mão e nada fora de sincronia', { skip: PY ? false : 'sem python3' }, () => {
   const saida = path.join(TMP, 'tabelas.mjs'), { casa, idx } = casaDeMentira(); fs.copyFileSync(path.join(FIX, 'skills_codep_graph.py'), path.join(idx, 'skills_codep_graph.py')); const r = spawnSync('python3', [path.join(FIX, 'gera_tabelas.py'), path.join(idx, 'skills_codep_graph.py'), saida], { env: { ...process.env, HOME: casa }, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr + r.stdout); assert.equal(fs.readFileSync(saida, 'utf8'), fs.readFileSync(path.join(AQUI, '..', 'servidor', 'memoria', 'grafo_skills_tabelas.mjs'), 'utf8'), 'rode gera_tabelas.py de novo: o .py mudou');
+  assert.equal(r.status, 0, r.stderr + r.stdout); assert.equal(semCR(fs.readFileSync(saida, 'utf8')), fs.readFileSync(path.join(AQUI, '..', 'servidor', 'memoria', 'grafo_skills_tabelas.mjs'), 'utf8'), 'rode gera_tabelas.py de novo: o .py mudou');
   assert.ok(FAMILIAS.length > 70 && RAMOS.length === 5);
 });
 
@@ -118,7 +120,7 @@ test('trava de escritor (só o maquina-a) e assinatura igual à do Python (inclu
   const { casa } = casaDeMentira(); const A = path.join(casa, 'Documents', 'Antigravity', 'KOEMA', '.agent', 'skills');
   for (const [i, f] of [...globSkillMd(A)].entries()) { const t = 1_700_000_000 + i + (i % 2 ? 0.5 : 0.25); fs.utimesSync(f, t, t); }
   fs.copyFileSync(path.join(FIX, 'skills_graph_refresh.py'), path.join(casa, '.claude', 'koema-index', 'skills_graph_refresh.py'));
-  const r2 = spawnSync('python3', ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import skills_graph_refresh as r; print(r.signature())', path.join(casa, '.claude', 'koema-index')], { env: { ...process.env, HOME: casa }, encoding: 'utf8' });
+  const r2 = spawnSync('python3', ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import skills_graph_refresh as r; print(r.signature())', path.join(casa, '.claude', 'koema-index')], { env: { ...process.env, HOME: casa, USERPROFILE: casa }, encoding: 'utf8' }); // Windows: Path.home() lê USERPROFILE
   assert.equal(r2.status, 0, r2.stderr); assert.equal(assinatura({ casa }), r2.stdout.trim(), 'a assinatura tem de bater com a do Python');
 });
 

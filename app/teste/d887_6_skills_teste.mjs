@@ -65,7 +65,9 @@ test('copiaPorCleanroom: sem script explícito usa o caminho resolvido (Koema pr
 // ── R1 do Codex, cada um reproduzido antes de corrigir ───────────────────────────────────────────────────────
 test('R1·alto1: instalação concorrente entre a reserva e o rename NÃO é apagada pela limpeza', () => {
   const c = casa(); skill(c, '.claude', 'e-skill', 'SKILL.md', 'antiga');
-  assert.throws(() => migrarSkillParaKoema({ nome: 'e-skill', casa: c, _depoisDeReservar: (_n, novo) => fs.writeFileSync(path.join(novo, 'SKILL.md'), 'do outro processo') }));
+  // Windows não reserva o nome (publica direto do temporário): o outro processo cria a pasta e a publicação desiste (ja_existia).
+  const migra = () => migrarSkillParaKoema({ nome: 'e-skill', casa: c, _depoisDeReservar: (_n, novo) => { fs.mkdirSync(novo, { recursive: true }); fs.writeFileSync(path.join(novo, 'SKILL.md'), 'do outro processo'); } });
+  if (process.platform === 'win32') assert.equal(migra().estado, 'ja_existia'); else assert.throws(migra);
   assert.equal(fs.readFileSync(path.join(c, '.koema/skills/e-skill/SKILL.md'), 'utf8'), 'do outro processo', 'apagou a instalação concorrente');
   assert.deepEqual(fs.readdirSync(path.join(c, '.koema/skills')).filter((x) => x.includes('migrando')), []);
 });
@@ -96,7 +98,7 @@ test('R1·médio4: a Forja e o Predador usam o MESMO resolvedor (cleanroomCheck)
 // ── R2 do Codex (2 altos, 2 médios, 1 baixo) ──────────────────────────────────────────────────────────────────
 test('R2·alto2: reserva trocada por OUTRO diretório (vazio) entre a reserva e o rename não é sobrescrita nem apagada', () => {
   const c = casa(); skill(c, '.claude', 'g-skill', 'SKILL.md', 'antiga'); const sobra = path.join(T, 'reserva_de_outro');
-  const r = migrarSkillParaKoema({ nome: 'g-skill', casa: c, _depoisDeReservar: (_n, novo) => { fs.rmdirSync(novo); fs.mkdirSync(sobra); fs.mkdirSync(novo); } });
+  const r = migrarSkillParaKoema({ nome: 'g-skill', casa: c, _depoisDeReservar: (_n, novo) => { fs.rmSync(novo, { recursive: true, force: true }); fs.mkdirSync(sobra); fs.mkdirSync(novo); } }); // Windows: sem reserva, não há o que remover
   assert.equal(r.estado, 'ja_existia'); assert.ok(fs.existsSync(path.join(c, '.koema/skills/g-skill')), 'apagou/substituiu o diretório do outro');
   assert.deepEqual(fs.readdirSync(path.join(c, '.koema/skills/g-skill')), [], 'escreveu por cima do diretório do outro');
 });

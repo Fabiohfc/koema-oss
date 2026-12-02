@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -54,6 +54,17 @@ function livreLinux(raizCgroup, raizProc) {
   return menor;
 }
 
+// macOS: os.freemem() conta só páginas livres (o kernel guarda o resto em cache); a folga real soma inativas, especulativas e
+// purgáveis do vm_stat. Saída ilegível lança → não inicia (mesma régua do Linux).
+function livreDarwin() {
+  const t = execFileSync('/usr/bin/vm_stat', { encoding: 'utf8', timeout: 5000 });
+  const pagina = Number(/page size of (\d+) bytes/.exec(t)?.[1]);
+  const pg = (n) => Number(new RegExp(`^Pages ${n}:\\s+(\\d+)\\.?$`, 'm').exec(t)?.[1] ?? NaN);
+  const soma = pg('free') + pg('inactive') + pg('speculative') + (Number.isNaN(pg('purgeable')) ? 0 : pg('purgeable'));
+  if (!pagina || Number.isNaN(soma)) throw new Error('vm_stat ilegível');
+  return soma * pagina;
+}
+
 // R13 · transporte: `filho` (processo com --permission) onde há Node executável; `thread` no app empacotado (ponte em utilityProcess,
 // fuse runAsNode desligado). A fronteira é a mesma nos dois: QuickJS-WASM sem API de host; tempo e memória cortados por fora.
 // Em produção o transporte segue só process.type (R13); `transporte` e `quickjs` explícitos servem aos testes.
@@ -61,7 +72,7 @@ export function criarExecutor({ execPath, env: envPai, plataforma, limiarLivre, 
   transporte = process.type === 'utility' ? 'thread' : 'filho', quickjs = QUICKJS }) {
   const pacoteQuickjs = path.dirname(path.dirname(quickjs)); // .../quickjs-emscripten (dist/index.js → raiz do pacote)
   const { paredeMs = 10000, mataMs = 15000, esperaMs = 20000, rssMb = 320 } = prazos;
-  const livre = memoriaLivre || (() => plataforma === 'linux' ? livreLinux(raizCgroup, raizProc) : os.freemem());
+  const livre = memoriaLivre || (() => plataforma === 'linux' ? livreLinux(raizCgroup, raizProc) : plataforma === 'darwin' ? livreDarwin() : os.freemem());
   const env = { ELECTRON_RUN_AS_NODE: '1' };
   if (plataforma === 'win32') Object.assign(env, { SystemRoot: envPai.SystemRoot, PATH: `${envPai.SystemRoot}\\System32` });
 

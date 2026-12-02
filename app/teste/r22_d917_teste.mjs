@@ -178,7 +178,7 @@ test('t15 corrida na LEITURA: pasta trocada por link para fora no instante da ab
   const { a, area, fora } = cenario('t15'); fs.writeFileSync(path.join(fora, 'frete.csv'), 'CONTEUDO-DE-FORA-' + 'x'.repeat(40)); // maior que o de dentro
   aprova((c) => a.conceder(c), { pasta: 'Vendas', modo: 'leitura' });
   const troca = () => { fs.renameSync(path.join(area, 'Vendas'), path.join(area, 'Vendas.orig')); fs.symlinkSync(fora, path.join(area, 'Vendas')); };
-  let c; try { c = comTroca(fs, (p) => p.endsWith('/Vendas/frete.csv'), troca, () => a.contexto('leia frete.csv', 'Vendas')); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); }
+  let c; try { c = comTroca(fs, (p) => /[\\/]Vendas[\\/]frete\.csv$/.test(p), troca, () => a.contexto('leia frete.csv', 'Vendas')); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); }
   if (c) { assert.equal(c.bloco.includes('CONTEUDO-DE-FORA'), false); assert.deepEqual(c.lidos, []); }
 });
 test('t16 corrida na GRAVAÇÃO: pasta trocada por link para fora no instante da criação não deixa conteúdo fora', () => {
@@ -187,7 +187,7 @@ test('t16 corrida na GRAVAÇÃO: pasta trocada por link para fora no instante da
   const troca = () => { fs.renameSync(path.join(area, 'Vendas'), path.join(area, 'Vendas.orig')); fs.symlinkSync(fora, path.join(area, 'Vendas')); };
   const escrita = fs.writeSync, foraDaPasta = []; // nenhum byte pode ser ESCRITO fora da pasta liberada, nem por um instante
   fs.writeSync = function (fd, ...r) { let onde = ''; try { onde = fs.readlinkSync('/proc/self/fd/' + fd); } catch { /* fd sem caminho */ } if (onde.startsWith(fora)) foraDaPasta.push(onde); return escrita.call(this, fd, ...r); };
-  try { comTroca(fs, (p, f) => p.endsWith('/Vendas/novo.txt') && f === 'wx', troca, () => a.gravar({ pasta: 'Vendas', arquivo: 'novo.txt', conteudo: 'SEGREDO-GRAVADO', confirmacao: token })); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); } finally { fs.writeSync = escrita; }
+  try { comTroca(fs, (p, f) => /[\\/]Vendas[\\/]novo\.txt$/.test(p) && f === 'wx', troca, () => a.gravar({ pasta: 'Vendas', arquivo: 'novo.txt', conteudo: 'SEGREDO-GRAVADO', confirmacao: token })); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); } finally { fs.writeSync = escrita; }
   assert.deepEqual(foraDaPasta, [], 'conteúdo escrito FORA da pasta liberada');
   assert.equal(fs.existsSync(path.join(fora, 'novo.txt')), false, 'arquivo (ou resíduo) criado FORA da pasta liberada');
 });
@@ -199,7 +199,7 @@ function trocaPorDiretorioDeFora(area, fora, nome = 'frete.csv', conteudo = 'CON
 test('t17 leitura: diretório de fora MOVIDO para o lugar da pasta aprovada (identidade diferente) não é lido', () => {
   const { a, area, fora } = cenario('t17'); aprova((c) => a.conceder(c), { pasta: 'Vendas', modo: 'leitura' });
   const troca = trocaPorDiretorioDeFora(area, fora);
-  let c; try { c = comTroca(fs, (p) => p.endsWith('/Vendas/frete.csv'), troca, () => a.contexto('leia frete.csv', 'Vendas')); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); }
+  let c; try { c = comTroca(fs, (p) => /[\\/]Vendas[\\/]frete\.csv$/.test(p), troca, () => a.contexto('leia frete.csv', 'Vendas')); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); }
   if (c) { assert.equal(c.bloco.includes('CONTEUDO-DE-FORA'), false); assert.deepEqual(c.lidos, []); }
 });
 test('t17b leitura: a pasta já trocada ANTES do pedido (mesmo caminho, outro diretório) invalida o cartão', () => {
@@ -214,7 +214,7 @@ test('t18 gravação: diretório de fora movido para o lugar da pasta aprovada n
   const escrita = fs.writeSync, writeFile = fs.writeFileSync, escritos = [];
   const olha = (fd) => { let onde = ''; try { onde = fs.readlinkSync('/proc/self/fd/' + fd); } catch { /* fd sem caminho */ } if (onde.includes('/alheio') || onde.includes('/Vendas/novo.txt')) escritos.push(onde); };
   fs.writeSync = function (fd, ...r) { olha(fd); return escrita.call(this, fd, ...r); }; fs.writeFileSync = function (fd, ...r) { if (typeof fd === 'number') olha(fd); return writeFile.call(this, fd, ...r); };
-  try { comTroca(fs, (p, f) => p.endsWith('/Vendas/novo.txt') && f === 'wx', troca, () => a.gravar({ pasta: 'Vendas', arquivo: 'novo.txt', conteudo: 'SEGREDO-GRAVADO', confirmacao: token })); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); } finally { fs.writeSync = escrita; fs.writeFileSync = writeFile; }
+  try { comTroca(fs, (p, f) => /[\\/]Vendas[\\/]novo\.txt$/.test(p) && f === 'wx', troca, () => a.gravar({ pasta: 'Vendas', arquivo: 'novo.txt', conteudo: 'SEGREDO-GRAVADO', confirmacao: token })); } catch (e) { assert.ok(e instanceof Recusa, 'só recusa é aceitável'); } finally { fs.writeSync = escrita; fs.writeFileSync = writeFile; }
   assert.deepEqual(escritos, [], 'byte escrito no diretório trocado');
 });
 test('t11 com motor no pacote o módulo fica inativo (a pasta segue pelo motor local, como na r21)', () => {

@@ -319,7 +319,7 @@ test('19e · EMPTY HOME, primeira conversa, resposta, nota aprovada e recall em 
   const nova = await p.post('/api/k/h/sessao/nova'); assert.notEqual(nova.sessao, fim.sessao);
   await p.post('/api/k/h/enviar', { sessao: nova.sessao, texto: 'LEMBRAR_MARFIM: qual é o código?' });
   await p.aguardar(nova.sessao, (e) => e.eventos.some((x) => x.type === 'message.end' && /7419/.test(x.payload.text)));
-  const prefs = JSON.parse(fs.readFileSync(path.join(home, '.local/share/koema-canvas/prefs_servidor.json'), 'utf8'));
+  const prefs = JSON.parse(fs.readFileSync(path.join(pastasDoApp({ casa: home, env: {} }).dados, 'prefs_servidor.json'), 'utf8'));
   assert.equal(prefs.confiarPastasAutomaticamente, false); assert.deepEqual(prefs.raizesProjeto, []);
   await p.fechar(); assert.equal(fs.existsSync(path.join(home, '.koema')), false);
 });

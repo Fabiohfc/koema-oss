@@ -3,6 +3,7 @@
 // chamado, nada vai para a nuvem, nenhuma credencial é lida. A pasta temporária FICA em disco (o caminho sai no fim).
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,7 +60,7 @@ function falso(modo = {}) {
 }
 const visto = (bin) => JSON.parse(fs.readFileSync(`${bin}.visto.json`, 'utf8'));
 const rodou = (bin) => fs.existsSync(`${bin}.visto.json`);
-const vivo = (pid) => { try { process.kill(pid, 0); } catch { return false; } if (process.platform === 'win32') return true; /* Windows: sem zumbi nem /proc */ try { return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
+const vivo = (pid) => { try { process.kill(pid, 0); } catch { return false; } if (process.platform === 'win32') return true; /* Windows: sem zumbi nem /proc */ if (!fs.existsSync('/proc')) { /* macOS: estado pelo ps */ const r = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }); return r.status === 0 && !!r.stdout.trim() && !r.stdout.trim().startsWith('Z'); } try { return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
 const ate = async (fn, ms = 4000) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 20)); } return false; };
 const recusada = async (fn, status, re) => { await assert.rejects(async () => fn(), (e) => { assert.equal(e.status, status, e.message); if (re) assert.match(e.message, re); return true; }); };
 const linhaJson = (...ev) => ev.map((e) => JSON.stringify(e) + '\n').join('');
@@ -249,7 +250,9 @@ test('segredo: não vai para o filho, nem para o registro, nem para a tela', asy
   const { a, bins, registro } = mundo({ codex: { saida: ['resposta parcial'], stderr: `falha: token=${segredo} em uso`, codigo: 2 } }, { ambiente });
   const texto = 'texto-da-conversa-que-nao-vai-para-registro';
   const p = await (await a.conversar({ assinatura: 'codex', mensagens: fala(texto) })).terminou, v = visto(bins.codex);
-  assert.deepEqual(Object.keys(v.env).filter((k) => !['HOME', 'PATH', 'LANG', 'TERM', 'NO_COLOR'].includes(k)), [], 'o filho só recebe a lista de permitidos');
+  // O sistema injeta no filho variáveis que o pai não passou (libuv no Windows; __CF_USER_TEXT_ENCODING no macOS): fora da conta.
+  const DO_SISTEMA = new Set(['HOMEDRIVE', 'HOMEPATH', 'LOGONSERVER', 'SYSTEMDRIVE', 'SYSTEMROOT', 'TEMP', 'USERDOMAIN', 'USERNAME', 'USERPROFILE', 'WINDIR', '__CF_USER_TEXT_ENCODING']);
+  assert.deepEqual(Object.keys(v.env).filter((k) => !['HOME', 'PATH', 'LANG', 'TERM', 'NO_COLOR'].includes(k) && !DO_SISTEMA.has(k.toUpperCase())), [], 'o filho só recebe a lista de permitidos');
   assert.ok(!JSON.stringify(v.env).includes(segredo));
   assert.equal(p.estado, 'erro');
   const tela = JSON.stringify(a.saida(p.id)), reg = JSON.stringify(registro);
@@ -278,6 +281,8 @@ test('pasta de trabalho: própria, vazia, só do usuário, fora da home; base de
     await recusada(() => m.a.conversar({ assinatura: 'codex', mensagens: fala('oi') }), 500, /não pode ficar na home/);
     assert.equal(rodou(m.bins.codex), false);
   }
+  // Windows: sem bits de modo POSIX (chmod 0o755 não abre nada); a recusa por modo só existe no POSIX.
+  if (process.platform === 'win32') return;
   const aberta = fs.mkdtempSync(path.join(TMP, 'aberta-')); fs.chmodSync(aberta, 0o755);
   await recusada(() => mundo({}, { base: aberta }).a.conversar({ assinatura: 'codex', mensagens: fala('oi') }), 500, /só do usuário/);
 });

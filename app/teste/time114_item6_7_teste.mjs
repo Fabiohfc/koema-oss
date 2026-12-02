@@ -6,6 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { SISTEMA, REGRA_SEM_COPIA } from '../servidor/harness/harness.mjs';
 import { casaNova, motorFalso, subir, embarcar, pausa, varrerTexto } from './time114_comum.mjs';
+import { pastasDoApp } from '../servidor/plataforma/pastas.mjs';
 
 const textoDoUsuario = (c) => c.messages.filter((m) => m.role === 'user').map((m) => String(m.content)).join('\n');
 const ferramenta = (nome, args, id = `call-${nome}`) => ({ tool_calls: [{ index: 0, id, type: 'function', function: { name: nome, arguments: JSON.stringify(args) } }] });
@@ -91,7 +92,7 @@ test('7.1 · motor sem resposta: turno não termina em erro, explica o motivo, o
   const fala = x.eventos.filter((e) => e.type === 'message.end' && e.turn === turno).at(-1)?.payload?.text || '';
   assert.match(fala, /motor/i); assert.match(fala, /quando .*voltar/i); assert.match(fala, /Tentar de novo/);
   assert.ok(x.eventos.some((e) => e.type === 'ui.aviso_capacidade' && e.turn === turno && e.payload.tipo === 'R2'), 'aviso R2 para os botões da tela');
-  assert.ok(!fs.existsSync(path.join(home, '.local/share/koema-canvas/entrega_depois.json')), 'nada do pedido guardado fora do log (R3-C)');
+  assert.ok(!fs.existsSync(path.join(pastasDoApp({ casa: home, env: {} }).dados, 'entrega_depois.json')), 'nada do pedido guardado fora do log (R3-C)');
   m.estado.fora = false;
   await p.post('/api/k/h/enviar', { sessao: s, texto: 'RESUMO_FILA: escreva um parágrafo sobre metas' }); // "Tentar de novo" = gesto do usuário
   await p.aguardar(s, (y) => y.eventos.some((e) => e.type === 'message.end' && /ENTREGUE depois/.test(e.payload?.text || '')), 600);
@@ -184,7 +185,7 @@ test('6.1 · lembrarDoHub false explícito vence o padrão do portátil', { time
   await aprovarUltimo(p, s);
   await p.aguardar(s, (x) => x.eventos.some((e) => e.type === 'side.effect'));
   await p.fechar();
-  fs.writeFileSync(path.join(home, '.local/share/koema-canvas/memoria_continua.json'), JSON.stringify({ lembrarDoHub: false }));
+  fs.writeFileSync(path.join(pastasDoApp({ casa: home, env: {} }).dados, 'memoria_continua.json'), JSON.stringify({ lembrarDoHub: false }));
   p = await subir(home, m.base, t);
   const nova = await p.post('/api/k/h/sessao/nova'), antes = m.recebidos.length;
   await p.post('/api/k/h/enviar', { sessao: nova.sessao, texto: 'Qual é o código do projeto Ipê?' });
@@ -246,7 +247,7 @@ test('6.1 · nota negada não volta no contexto; memoria_continua.json corrompid
   await aprovarUltimo(p, s);
   await p.aguardar(s, (x) => x.eventos.some((e) => e.type === 'side.effect'));
   await p.fechar();
-  fs.writeFileSync(path.join(home, '.local/share/koema-canvas/memoria_continua.json'), '{ isto não é json');
+  fs.writeFileSync(path.join(pastasDoApp({ casa: home, env: {} }).dados, 'memoria_continua.json'), '{ isto não é json');
   p = await subir(home, m.base, t);
   const perguntar = async (texto) => { const n = await p.post('/api/k/h/sessao/nova'), antes = m.recebidos.length;
     await p.post('/api/k/h/enviar', { sessao: n.sessao, texto });
@@ -254,7 +255,7 @@ test('6.1 · nota negada não volta no contexto; memoria_continua.json corrompid
     return JSON.stringify(m.recebidos.slice(antes)[0].messages); };
   assert.match(await perguntar('Qual é o código do projeto Ipê?'), /5813/, 'aprovada volta (arquivo corrompido = padrão do portátil)');
   assert.doesNotMatch(await perguntar('Qual é o código do projeto Cedro?'), /4471/, 'negada nunca volta');
-  assert.ok(!varrerTexto(path.join(home, '.local/share/koema-canvas/memoria')).includes('4471'), 'negada não entrou na memória (o log da conversa registra o pedido, não é memória)');
+  assert.ok(!varrerTexto(path.join(pastasDoApp({ casa: home, env: {} }).dados, 'memoria')).includes('4471'), 'negada não entrou na memória (o log da conversa registra o pedido, não é memória)');
 });
 
 test('7.3 · Alexa sem rota local atestada: sem recusa nem erro, frente recusada com motivo, texto offline por cartão e levar para a pasta; sem pedir credencial', { timeout: 150000 }, async (t) => {

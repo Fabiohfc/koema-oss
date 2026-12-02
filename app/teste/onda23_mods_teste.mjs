@@ -187,7 +187,7 @@ test('Testar conexão de programa consulta o login novamente, explica falha e nu
   const teste = await a.testar({ id: 'codex' }); assert.equal(teste.teste.ok, false); assert.match(teste.teste.explicacao, /Terminal.*login/);
   fs.writeFileSync(estado, 'true'); assert.equal((await a.testar({ id: 'codex' })).teste.ok, true);
   fs.writeFileSync(estado, 'incompreensivel'); assert.match((await a.testar({ id: 'codex' })).teste.explicacao, /não respondeu o estado de login/);
-  assert.deepEqual(fs.readFileSync(chamadas, 'utf8').trim().split('\n'), ['status', 'status', 'status', 'status']);
+  assert.deepEqual(fs.readFileSync(chamadas, 'utf8').trim().split(/\r?\n/), ['status', 'status', 'status', 'status']);
   await assert.rejects(() => a.testar({ id: 'nao-existe' }), { status: 404 });
   a.encerrarTudo();
 });

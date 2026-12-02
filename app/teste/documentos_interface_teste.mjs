@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { eSegredo, resolver } from '../servidor/onda1/arquivos.mjs';
 import { conferirRaiz, nomeProibido, prepararGravacao } from '../servidor/harness/ferramentas.mjs';
 import { planoDaCaixa } from '../servidor/areia/areia.mjs';
-const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
+const SEM_COFRE = (process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL')
+  || (process.platform === 'darwin' && 'o cofre de Documentos confere as montagens por /proc/self/mountinfo, que o macOS não tem; lá ele recusa fechado (503)');
 
 const ponte = fileURLToPath(new URL('../servidor/koema-ui.mjs', import.meta.url));
 const prefixo = '/api/k/docs/';

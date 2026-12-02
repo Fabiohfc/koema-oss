@@ -34,7 +34,7 @@ test('vista: prefixo exato, nenhum acesso à API, credencial ou outro módulo; r
   assert.deepEqual(recorta({ x: 10, y: 20, width: 9999, height: 9999 }, { width: 300, height: 200 }), { x: 10, y: 20, width: 290, height: 180 });
 });
 test('programa: caixa obrigatória, pasta só leitura, variáveis declaradas sobrevivem clearenv; sem rede padrão', () => {
-  if (process.platform !== 'win32') { // a caixa é bwrap (Linux): no Windows o programa roda SEM PROTEÇÃO DO SISTEMA, conferido abaixo
+  if (process.platform === 'linux') { // a caixa é bwrap (só Linux; no macOS o planoDaCaixa recusa fechado): no Windows o programa roda SEM PROTEÇÃO DO SISTEMA, conferido abaixo
   const pasta = nova(), script = path.join(pasta, 'servidor.mjs'); fs.writeFileSync(script, '');
   const q = programaEmQuarentena({ comando: '/usr/bin/node', args: [script], variaveis: ['MCP_SIM_VAR', 'DBUS_SESSION_BUS_ADDRESS', 'NODE_OPTIONS'] }, { tmp, ambiente: { MCP_SIM_VAR: 'declarada', DBUS_SESSION_BUS_ADDRESS: 'segredo', NODE_OPTIONS: '--inspect' }, protecao: { isolado: true, nota: 'caixa' } });
   try {

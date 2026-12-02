@@ -1669,7 +1669,7 @@ const marcaDaConversa = (conversa) => { const m = marcasAssin(), a = typeof conv
   return [...new Set([...tenta(() => MODELOS_LOJA.modo(conversa).marca, []), ...a])].sort(); };
 // Onda servidor (item D): fora do ensaio, o programa de conta que não está no lugar de sempre é procurado no PATH (a lista de nomes continua
 // fechada). No ensaio valem só os programas falsos. shortcut: a procura roda uma vez, ao subir a ponte; programa instalado depois pede reinício.
-const LANCADORES_CONTA = BIN_FALSO ? LANCADORES.map((l) => (l.id === 'shell' ? l : { ...l, bin: path.join(BIN_FALSO, l.id) })) : descobrir(LANCADORES);
+const LANCADORES_CONTA = BIN_FALSO ? LANCADORES.map((l) => (l.id === 'shell' ? l : { ...l, bin: path.join(BIN_FALSO, l.id + (process.platform === 'win32' ? '.exe' : '')) })) : descobrir(LANCADORES);
 // r23: o primeiro uso refaz a procura a cada checagem (o Claude Code que o TI instala com o app aberto é achado sem reiniciar; mesma lista, mesmo objeto). No ensaio os programas falsos já são conferidos a cada uso.
 const REDESCOBRIR_CONTAS = () => { if (!BIN_FALSO) atualizarLista(LANCADORES_CONTA, LANCADORES); };
 // Onda 18f (C7) · fila de contas por família: <dados>/assinaturas_contas.json = [{ id, provedor: 'claude'|'codex'|'gemini', home, rotulo }].

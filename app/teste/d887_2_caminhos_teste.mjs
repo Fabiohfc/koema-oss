@@ -49,7 +49,7 @@ test('LIGAÇÃO · padroes() (onda 1) e decidir() (partida) usam o hub e o índi
   assert.equal(padroes(c).hub, path.join(c, '.claude/koema-memory')); assert.equal(padroes(c).indice, path.join(c, ...LEG.indice)); assert.equal(padroes(c).codep, path.join(c, '.claude/koema-memory/skills_codep.json'));
   fs.mkdirSync(path.join(c, '.koema/memoria'), { recursive: true }); grava(c, '.koema', 'indice', 'KOEMA_INDEX.tsv');
   assert.equal(padroes(c).hub, path.join(c, '.koema/memoria')); assert.equal(padroes(c).indice, path.join(c, '.koema/indice/KOEMA_INDEX.tsv')); assert.equal(padroes(c).codep, path.join(c, '.koema/memoria/skills_codep.json'));
-  const d = decidir({ env: { KOEMA_UI_CASA_REAL: '1' }, casa: c, plataforma: 'linux', existe: fs.existsSync }); assert.equal(d.hub, path.join(c, '.koema/memoria'));
+  const d = decidir({ env: { KOEMA_UI_CASA_REAL: '1' }, casa: c, plataforma: process.platform, existe: fs.existsSync }); assert.equal(d.hub, path.join(c, '.koema/memoria'));
 });
 test('LIGAÇÃO · quadro, política e lerQuadroReal leem do lugar resolvido (processo com HOME fictício)', () => {
   const c = casa(); grava(c, '.koema', 'estado', 'quadro.json'); fs.writeFileSync(path.join(c, '.koema/estado/quadro.json'), '{"origem":"koema"}');

@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { limpa, sha, tenta, recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao } from '../onda2/comum.mjs';
+import { limpa, sha, tenta, recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, semLinkDoSistema } from '../onda2/comum.mjs';
 import { eSegredo } from '../onda1/arquivos.mjs';
 import { diffLinhas } from './diff.mjs';
 
@@ -77,7 +77,7 @@ export function criarWorktree({ fonte, pasta, agora = Date.now, recusa = recusaP
   // arquivo antes e depois de abrir (dev:ino), teto 64 MB. Pai sem link no caminho.
   function leSeguro(raiz, rel, motivo) {
     const p = path.join(raiz, rel), dir = path.dirname(p);
-    if (tenta(() => fs.realpathSync(dir), null) !== dir) recusa(409, motivo);
+    if (tenta(() => fs.realpathSync(dir), null) !== semLinkDoSistema(dir)) recusa(409, motivo); // /var → /private/var do macOS não é link do usuário
     const st = tenta(() => fs.lstatSync(p), null);
     if (!st || st.isSymbolicLink() || !st.isFile()) recusa(409, motivo);
     const fd = tenta(() => fs.openSync(p, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0)), null);

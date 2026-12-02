@@ -33,7 +33,7 @@ export function criarVoz({ executar = executarPadrao, relogio = Date.now, dados,
   // O filho recebe só o necessário: nem token da ponte nem chave de API do ambiente passam. Sem rede para o cache de modelos.
   const envFilho = (dir) => ({
     ...Object.fromEntries(['HOME', 'PATH', 'LANG', 'LC_ALL', 'USER', 'XDG_CACHE_HOME', 'HF_HOME', 'HF_HUB_CACHE'].filter((k) => ambiente[k]).map((k) => [k, ambiente[k]])),
-    KOEMA_VOZ_MODULO: modulo, HF_HUB_OFFLINE: '1', ...(dir ? { TMPDIR: dir } : {}),
+    KOEMA_VOZ_MODULO: modulo, HF_HUB_OFFLINE: '1', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', ...(dir ? { TMPDIR: dir } : {}), // UTF-8: no Windows o Python lia/escrevia em cp1252
   });
   const faltam = () => [[python, 'o Python do ambiente de voz', 'KOEMA_VOZ_PYTHON'], [modulo, 'o módulo de voz', 'KOEMA_VOZ_MODULO'], [servico, 'o serviço de voz', null]]
     .filter(([c]) => !fs.existsSync(c)).map(([c, nome, v]) => `${nome} não existe em ${c}${v ? ` (ajuste ${v})` : ''}`);

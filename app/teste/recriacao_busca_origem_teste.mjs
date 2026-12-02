@@ -6,7 +6,8 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import {criarRotasDocumentos} from '../servidor/documentos/rotas.mjs';
-const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
+const SEM_COFRE = (process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL')
+  || (process.platform === 'darwin' && 'o cofre de Documentos confere as montagens por /proc/self/mountinfo, que o macOS não tem; lá ele recusa fechado (503)');
 
 async function base(t, carregarPagina) {
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'origem-')); const home=path.join(d,'casa'), dados=path.join(d,'dados');

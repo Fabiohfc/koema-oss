@@ -6,7 +6,8 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { criarCofreDocumentos } from '../servidor/documentos/cofre.mjs';
 import { criarCorpusTxt } from '../servidor/documentos/corpus_txt.mjs';
-const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
+const SEM_COFRE = (process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL')
+  || (process.platform === 'darwin' && 'o cofre de Documentos confere as montagens por /proc/self/mountinfo, que o macOS não tem; lá ele recusa fechado (503)');
 
 const codifica = (nome, texto, opId=randomUUID()) => ({ nome, opId, base64:Buffer.from(texto).toString('base64') });
 const status = n => e => e.status === n;

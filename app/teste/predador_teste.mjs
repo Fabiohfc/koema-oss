@@ -175,7 +175,7 @@ test('critério 3 · arquivo solto com bit de execução fica em 0600; pasta com
   SEM_MODO || assert.equal(modo(I.elf), 0o755, 'a isca tem bit de execução');
   const c = a.P.abrir({ itens: [{ caminho: I.elf }, { caminho: REPO }, { caminho: LINK }] }).caso, guardado = path.join(c.dir, 'alvo', 'item-1');
   SEM_MODO || assert.equal(modo(guardado), 0o600); assert.ok(fs.readFileSync(guardado).equals(ELF), 'guardado inteiro, sem executar');
-  assert.ok(c.itens[0].risco.includes('bit_de_execucao') && c.itens[0].risco.includes('executavel'));
+  assert.ok((SEM_MODO || c.itens[0].risco.includes('bit_de_execucao')) && c.itens[0].risco.includes('executavel')); // Windows: sem bit de execução para detectar; o conteúdo executável segue detectado
   for (const f of fs.readdirSync(path.join(c.dir, 'alvo'))) SEM_MODO || assert.equal(modo(path.join(c.dir, 'alvo', f)) & 0o111, 0, `${f} sem bit de execução`);
   // pasta: não é copiada; os dois links aparecem na conta e nada dentro de FORA foi pedido ao sistema de arquivos
   assert.equal(c.itens[1].guardado, null); assert.equal(c.itens[1].listagem.links_simbolicos, 2); assert.ok(c.itens[1].risco.includes('link_simbolico'));

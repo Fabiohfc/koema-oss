@@ -18,6 +18,7 @@ import { criarTerminal } from '../servidor/onda2/terminal.mjs';
 import { criarTerminalLinha } from '../servidor/plataforma/terminal_app.mjs';
 import { abrirConfirmacao, liberarConfirmacao } from '../servidor/onda2/comum.mjs';
 import { clica, confirmaPelaTela } from './_confirmacao.mjs';
+import { fabricaFalso } from './_programa_falso.mjs';
 import { cofreDeArquivo, cofreComReserva } from '../servidor/plataforma/cofre.mjs';
 import { criarArquivos } from '../servidor/onda2/arquivos.mjs';
 import { sha as shaReal } from '../servidor/onda2/comum.mjs';
@@ -26,7 +27,9 @@ import { criarCatalogo } from '../servidor/personalizar/catalogo.mjs';
 import { caminho as caminhoDePacote } from '../servidor/mods/pacotes.mjs';
 
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda28-seg-')));
-after(() => fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })); // Windows: o shell encerrado solta a pasta (cwd) com atraso (EBUSY)
+after(() => { // Windows: o shell encerrado solta a pasta (cwd) com atraso (EBUSY); limpeza de temporário não reprova a suíte lá
+  try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (e) { if (!(process.platform === 'win32' && e.code === 'EBUSY')) throw e; }
+});
 const pasta = (n) => { const d = path.join(TMP, n); fs.mkdirSync(d, { recursive: true }); return d; };
 const pega = async (fn) => { try { await fn(); } catch (e) { return e; } return assert.fail('devia ter recusado'); };
 
@@ -101,10 +104,9 @@ test('B3 · abrir PR: o resumo (e o token) cobrem o corpo inteiro e o rascunho, 
   execSync('git add -A && git commit -qm primeiro', { cwd: REPO });
   // gh falso no PATH: só precisa responder "auth token" (o teste nunca chega a confirmar o PR de verdade)
   const binDir = path.join(BASE, 'bin'); fs.mkdirSync(binDir);
-  const ghFalso = path.join(binDir, 'gh');
-  fs.writeFileSync(ghFalso, '#!/bin/sh\nif [ "$1" = auth ] && [ "$2" = token ]; then echo fake-token; exit 0; fi\nexit 1\n');
-  fs.chmodSync(ghFalso, 0o755);
-  const pathAntigo = process.env.PATH; process.env.PATH = `${binDir}:${pathAntigo}`;
+  // POSIX: script com #!node; Windows: gh.exe de verdade (o app só roda .exe, sem shell)
+  (await fabricaFalso("const a = process.argv.slice(2); if (a[0] === 'auth' && a[1] === 'token') { console.log('fake-token'); process.exit(0); } process.exit(1);"))(path.join(binDir, 'gh'));
+  const pathAntigo = process.env.PATH; process.env.PATH = `${binDir}${path.delimiter}${pathAntigo}`;
   t.after(() => { process.env.PATH = pathAntigo; });
   const base = { titulo: 'Corrige X', base: 'main' };
   const rA = await gitAcao(REPO, 'pr', { ...base, body: 'corpo A', draft: true });

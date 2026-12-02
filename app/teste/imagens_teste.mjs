@@ -5,6 +5,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
@@ -47,7 +48,7 @@ test('estado: motor ausente = "não disponível" com o motivo e o que instalar; 
   const m = monta({ semMotor: true });
   const e = await m.im.estado();
   assert.equal(e.gerar.disponivel, false); assert.equal(e.motor.presente, false); assert.equal(e.motor.versao, null);
-  assert.match(e.gerar.motivo, /^não disponível: falta motor \(.*sd-cli\).*O que instalar: .*stable-diffusion\.cpp.*KOEMA_IMAGEM_RAIZ.*não baixa nada/);
+  assert.match(e.gerar.motivo, /^não disponível: falta motor \(.*sd-cli(\.exe)?\).*O que instalar: .*stable-diffusion\.cpp.*KOEMA_IMAGEM_RAIZ.*não baixa nada/);
   assert.deepEqual(e.modelo.arquivos.map((a) => a.presente), [true, true, true]);
   await recusada(() => m.im.gerar({ pedido: 'um gato' }), 503, /não disponível: falta motor/);
   assert.deepEqual(e.proporcoes.map((p) => p.nome), Object.keys(PROPORCOES)); assert.equal(e.onde.local, true); assert.match(e.onde.nuvem, /não disponível/);
@@ -154,7 +155,7 @@ test('cancelar com o executor de verdade: mata o grupo do processo (motor e neto
   const r = await m.im.gerar({ pedido: 'demorado' });
   assert.ok(await ate(() => fs.existsSync(`${bin}.pids`)));
   const pids = JSON.parse(fs.readFileSync(`${bin}.pids`, 'utf8'));
-  const vivo = (pid) => { try { process.kill(pid, 0); if (process.platform === 'win32') return true; return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
+  const vivo = (pid) => { try { process.kill(pid, 0); if (process.platform === 'win32') return true; if (!fs.existsSync('/proc')) { /* macOS: estado pelo ps */ const r = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }); return r.status === 0 && !!r.stdout.trim() && !r.stdout.trim().startsWith('Z'); } return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
   assert.ok(pids.every(vivo));
   await m.im.cancelar({ id: r.trabalho }); await m.im.ocioso();
   assert.ok(await ate(() => !pids.some(vivo)), 'motor e neto morreram');

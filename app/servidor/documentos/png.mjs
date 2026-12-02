@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { setTimeout as pausa } from 'node:timers/promises';
 import { htmlDaRevisao } from './pdf.mjs';
+import { mataGrupo } from '../plataforma/processo.mjs';
 
 const PNG = Buffer.from([137,80,78,71,13,10,26,10]);
 const FIM = Buffer.from('0000000049454e44ae426082','hex');
@@ -36,7 +37,7 @@ async function capturar(chrome, tmp, url, env, signal, ate) {
   let pendente, id = 0, falhou = false, pedaços = [], tamanho = 0;
   const parar = () => {
     if (filho.pid && filho.exitCode === null && filho.signalCode === null) {
-      try { process.kill(-filho.pid,'SIGKILL'); } catch {}
+      mataGrupo(filho.pid,'SIGKILL'); // Windows não tem grupo: process.kill(-pid) falhava calado e o Chrome ficava vivo
     }
   };
   const falha = () => {

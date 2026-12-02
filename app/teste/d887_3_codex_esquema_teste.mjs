@@ -8,11 +8,11 @@ import path from 'node:path';
 import { criarAssinaturas } from '../servidor/assinaturas/assinaturas.mjs';
 import { FAMILIAS, EXECUTA_AGENTE } from '../servidor/assinaturas/tabela.mjs';
 import { motorAssinatura } from '../servidor/assinaturas/motor.mjs';
+import { fabricaFalso } from './_programa_falso.mjs';
 
 const TMP = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd887-3-')), BASE = fs.mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'd887-3-base-')); // a pasta de trabalho das assinaturas não pode ficar na home
 after(() => { fs.rmSync(BASE, { recursive: true, force: true }); fs.rmSync(TMP, { recursive: true, force: true }); });
-const FALSO = `#!${process.execPath}
-const fs = require('fs'), eu = __filename, modo = JSON.parse(fs.readFileSync(eu + '.modo', 'utf8')), args = process.argv.slice(2);
+const FALSO = `const fs = require('fs'), eu = __filename, modo = JSON.parse(fs.readFileSync(eu + '.modo', 'utf8')), args = process.argv.slice(2);
 if (['auth status', 'login status'].includes(args.join(' '))) { process.stdout.write(args[0] === 'auth' ? JSON.stringify({ loggedIn: true }) : 'Logged in using ChatGPT\\n'); process.exit(0); }
 let entrada = ''; process.stdin.on('data', (d) => { entrada += d; });
 process.stdin.on('end', () => {
@@ -21,9 +21,10 @@ process.stdin.on('end', () => {
   fs.writeFileSync(eu + '.visto.json', JSON.stringify(visto)); process.stdout.write(modo.saida ?? '');
 });
 `;
+const gravaFalso = await fabricaFalso(FALSO); // POSIX: script com #!node; Windows: .exe de verdade (o app só roda .exe)
 let n = 0;
 function mundo(saida, id = 'codex') {
-  const bin = path.join(TMP, `falso-${++n}`); fs.writeFileSync(bin, FALSO, { mode: 0o755 }); fs.writeFileSync(`${bin}.modo`, JSON.stringify({ saida }));
+  const bin = gravaFalso(path.join(TMP, `falso-${++n}`)); fs.writeFileSync(`${bin}.modo`, JSON.stringify({ saida }));
   const lancadores = [{ id: 'claude', nome: 'F claude', bin }, { id, nome: `F ${id}`, bin }, { id: 'gemini', nome: 'F gemini', bin }];
   const a = criarAssinaturas({ lancadores, base: fs.mkdtempSync(path.join(BASE, 'b-')), registro: () => {}, graca: 200 });
   return { a, bin, visto: () => JSON.parse(fs.readFileSync(`${bin}.visto.json`, 'utf8')) };
@@ -36,7 +37,7 @@ test('Codex + esquema: `--output-schema <arquivo>` na pasta do pedido (0600), es
   const s = await coleta(a.fluxo({ assinatura: 'codex', conversa: 'c1', sistema: 'INSTRUCAO-DE-PASSO', esquema, mensagens: [{ role: 'user', content: 'qual o estado?' }] }));
   assert.equal(s, passo); const v = visto(), i = v.args.indexOf('--output-schema');
   assert.ok(i > 0 && v.args[i + 1] === v.arq && path.basename(v.arq) === 'esquema.json' && path.dirname(v.arq) === v.cwd, JSON.stringify(v.args));
-  assert.deepEqual(JSON.parse(v.esquema), esquema); assert.equal(v.modo_arq, 0o600); assert.ok(!fs.existsSync(v.arq) && !fs.existsSync(v.cwd), 'o esquema/pasta do pedido sobreviveu ao fim do pedido');
+  assert.deepEqual(JSON.parse(v.esquema), esquema); if (process.platform !== 'win32') assert.equal(v.modo_arq, 0o600); /* Windows: sem bits de modo POSIX */ assert.ok(!fs.existsSync(v.arq) && !fs.existsSync(v.cwd), 'o esquema/pasta do pedido sobreviveu ao fim do pedido');
   assert.ok(!v.args.some((x) => x.includes('"properties"')), 'esquema inline nos argumentos'); assert.ok(!v.entrada.includes('"additionalProperties"'), 'esquema no stdin');
   assert.ok(v.entrada.includes('INSTRUCAO-DE-PASSO') && v.entrada.includes('qual o estado?') && v.entrada.indexOf('INSTRUCAO-DE-PASSO') < v.entrada.indexOf('qual o estado?'), 'a instrução de sistema não chegou ao Codex');
   assert.ok(v.args.includes('read-only') && !v.args.includes('workspace-write'), 'saída estruturada não pode abrir escrita');

@@ -143,7 +143,8 @@ test('importar: prévia traz a diferença; mod entra DESLIGADO (e desfazer devol
 });
 
 test('repositórios: adicionar pasta com .git (confirmação), recusar casa/sensível/sem .git, clonar (ensaio, file://), remover só da lista', async () => {
-  const casa = fs.realpathSync(fs.mkdtempSync(path.join(TMP, 'casa-'))), proj = path.join(casa, 'work', 'proj');
+  // .native: no Windows tira o nome curto 8.3 (RUNNER~1), cujo ~ vira %7E na URL file:// e o endereço é recusado
+  const casa = fs.realpathSync.native(fs.mkdtempSync(path.join(TMP, 'casa-'))), proj = path.join(casa, 'work', 'proj');
   fs.mkdirSync(proj, { recursive: true }); execFileSync('git', ['init', '-q', proj]);
   fs.mkdirSync(path.join(casa, '.ssh', 'x', '.git'), { recursive: true }); fs.mkdirSync(path.join(casa, 'semgit'), { recursive: true });
   const L = criarListaRepos({ arquivo: path.join(casa, 'dados', 'repos.json'), casa, raizClones: path.join(casa, 'clones'), ensaio: true });

@@ -16,7 +16,7 @@ fs.writeFileSync(path.join(base,'casa/area/Financas/Fechamento/valores.csv'), 'd
 // a bancada bwrap externa usa as guardas reais em /fixture (não sob /app).
 const dependencias = {
  conferir:r=>({ok:typeof r==='string'&&fs.existsSync(r)&&fs.realpathSync(r)===r,real:r}),
- proteger:p=>/(^|\/)(settings\.json|hooks|\.env|trust\.json)(\/|$)/.test(p),
+ proteger:p=>/(^|[\\/])(settings\.json|hooks|\.env|trust\.json)([\\/]|$)/.test(p), // os dois separadores: no Windows o caminho chega com \ 
 };
 const rota = () => ({id:'bancada', perfil:'sintetico', modelo:'fixture-sse', revisao:'fixture-v1', localSemEncaminhamento:true, toolCallsObservados:true});
 test('F3 mesma raiz e motor: registro, oferta, invocação e recibo real', async () => {
