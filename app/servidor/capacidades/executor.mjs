@@ -1,10 +1,10 @@
 // Item 7.2 · executor de capacidades (ESPEC r3-D, r4-5, r5-1, r7-3, r7-5): um filho por chamada, um por vez, tetos por fora.
 // Filho = execPath com ELECTRON_RUN_AS_NODE e --permission (lê só o pacote QuickJS e o próprio script; sem escrita,
-// processo filho ou worker). A ponte mata em 15 s do spawn até converter a saída e, no Linux, acima de 320 MB de VmRSS.
+// processo filho ou worker). A ponte mata em 15 s do spawn até converter a saída e, no Linux (VmRSS) e no macOS (ps), acima de 320 MB de RSS.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -89,13 +89,18 @@ export function criarExecutor({ execPath, env: envPai, plataforma, limiarLivre, 
     iniciados++;
     const ps = spawn(execPath, ['--permission', `--allow-fs-read=${pacoteQuickjs}`, `--allow-fs-read=${FILHO}`, FILHO],
       { env, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
-    const partes = []; let bytes = 0, motivo = null, feito = false;
+    const partes = []; let bytes = 0, motivo = null, feito = false, lendo = false;
     const mata = (m) => { motivo ||= m; ps.kill('SIGKILL'); };
     const relogio = setTimeout(() => mata(`tempo esgotado (${mataMs / 1000} s)`), mataMs);
     const vigia = plataforma === 'linux' && setInterval(() => {
       const kb = Number(/VmRSS:\s+(\d+)/.exec(tenta(() => fs.readFileSync(`/proc/${ps.pid}/status`, 'utf8'), ''))?.[1] || 0);
       if (kb > rssMb * 1024) mata(`memória acima do teto (${rssMb} MB)`);
-    }, 100);
+    }, 100) || plataforma === 'darwin' && setInterval(() => { // macOS: sem /proc; o RSS do filho vem do ps (uma consulta por vez)
+      if (lendo || feito) return; lendo = true;
+      execFile('/bin/ps', ['-o', 'rss=', '-p', String(ps.pid)], { timeout: 2000 }, (e, out) => {
+        lendo = false; if (!feito && !e && Number(String(out).trim()) > rssMb * 1024) mata(`memória acima do teto (${rssMb} MB)`);
+      });
+    }, 150);
     const termina = (r) => { if (feito) return; feito = true; clearTimeout(relogio); clearInterval(vigia); fim(r); };
     // Teto em BYTES: passou do teto, para de acumular e mata; nunca se converte mais que o teto.
     ps.stdout.on('data', (d) => { if (motivo) return; bytes += d.length; if (bytes > TETO_QUADRO) return mata('resposta acima do quadro de 96 KB'); partes.push(d); });

@@ -36,7 +36,7 @@ const linhas = (dir) => fs.readFileSync(path.join(dir, 'reservas.log'), 'utf8');
 const casa = () => path.join(RAIZ, `casa${k}`, 'capacidades');
 // Fotografia de uma árvore (sem seguir links) para provar "nada mudou".
 const foto = (d) => fs.readdirSync(d, { recursive: true }).sort().map((r) => { const p = path.join(d, r), st = fs.lstatSync(p);
-  return [r, st.isSymbolicLink() ? `->${fs.readlinkSync(p)}` : st.isFile() ? fs.readFileSync(p, 'utf8') : 'dir']; });
+  return [r.split(path.sep).join('/'), st.isSymbolicLink() ? `->${fs.readlinkSync(p)}` : st.isFile() ? fs.readFileSync(p, 'utf8') : 'dir']; });
 
 test('mesmoCaminho: Windows ignora caixa, forma da unidade e prefixo \\\\?\\; POSIX segue exato', () => {
   assert.equal(mesmoCaminho('C:\\Users\\X\\dados', 'c:\\users\\x\\Dados', 'win32'), true);
@@ -189,8 +189,8 @@ emAmbos('memória descontrolada é contida e a ponte segue viva', async () => {
   await criar(c, { nome: 'come', descricao: 'aloca', teste: { entrada: 0, esperado: 0 },
     codigo: 'function rodar(e) { if (e === 1) { const a = []; while (true) a.push(new Array(1e5).fill(1.5)); } if (e === 2) return new Array(2e7).fill(1.5).length; return 0; }' });
   const r1 = await c.rodar({ id: 'come', entrada: 1 });   // crescimento contínuo: cortado pelo teto de memória
-  // Fora do Linux não há VmRSS para o vigia ler: quem corta é o limite de memória do próprio QuickJS (out of memory). Contido do mesmo jeito.
-  assert.equal(r1.ok, false); assert.match(r1.motivo, process.platform === 'linux' ? /^memória acima do teto/ : /^memória acima do teto|out of memory/);
+  // Windows não tem vigia de RSS (Linux lê VmRSS, macOS pergunta ao ps): lá quem corta é o limite de memória do próprio QuickJS.
+  assert.equal(r1.ok, false); assert.match(r1.motivo, process.platform === 'win32' ? /^memória acima do teto|out of memory/ : /^memória acima do teto/);
   const r2 = await c.rodar({ id: 'come', entrada: 2 });   // alocação única: teto da ponte ou OOM do interpretador
   assert.equal(r2.ok, false); assert.match(r2.motivo, /^memória acima do teto|out of memory/);
   assert.ok(process.memoryUsage.rss() < 600 * 1024 ** 2);
@@ -449,7 +449,8 @@ test('autoteste falho: todas as entradas falham fechado e nada muda', async () =
 
 // R13 · transporte por thread (app empacotado: ponte em utilityProcess, sem ELECTRON_RUN_AS_NODE). Mesma fronteira (QuickJS sem host).
 test('thread: autoteste, soma, laço cortado por fora, memória cortada e a ponte segue viva', async () => {
-  const c = await nova({ transporte: 'thread', prazos: { paredeMs: 60000, mataMs: 1500, rssMb: 150 } });
+  // mataMs 3000: o runner do macOS leva mais de 1,5 s para a memória passar do teto; o laço segue cortado bem antes dos 5 s conferidos abaixo.
+  const c = await nova({ transporte: 'thread', prazos: { paredeMs: 60000, mataMs: 3000, rssMb: 150 } });
   await criar(c);
   assert.deepEqual((await c.rodar({ id: 'soma', entrada: { a: 4, b: 5 } })).saida, { s: 9 });
   await criar(c, { nome: 'laco2', descricao: 'laço', codigo: 'function rodar(e) { if (e) while (true) {} return 1; }', teste: { entrada: false, esperado: 1 } });
