@@ -7,6 +7,8 @@ export { usoPorFonte, usoGeral };
 export const P = '/api/k/h';
 export function registrar(roteador, harness, { herdaMarca = null } = {}) {
   roteador.leitura(`${P}/estado`, () => harness.estado());
+ // TIME-PORTATIL F1: criar a raiz de trabalho sob demanda (primeiro uso). POST com confirmação; as mesmas travas de Host/Origin/token do roteador valem.
+ roteador.escrita(`${P}/criar-raiz`, (c) => ({ feito: 'harness: raiz criada', ...harness.criarRaiz(c.confirmacao) }));
   roteador.leitura(`${P}/sessoes`, () => ({ sessoes: harness.sessoes() }));
   roteador.leitura(`${P}/sessao`, (q) => harness.desde(q.get('id') ?? recusa(400, 'falta a sessão'), Number(q.get('desde')) || 0));
   roteador.escrita(`${P}/sessao/nova`, () => ({ feito: 'harness: sessão criada', ...harness.novaSessao({ modo: 'escrita_aprovada' }) })); // FIX-ELEGIVEL: conversa do dono

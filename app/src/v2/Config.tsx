@@ -142,17 +142,30 @@ function testaAviso() {
 
 // onda 18d (P2-16): destino de "Ver como liberar" (Falta isto): diz se a Koema grava arquivos e, se não, o que fazer
 function Escrita() {
-    const h = useRota<{ escrita: boolean; motivos: string[]; raiz: string | null }>('h/estado'), aqui = useRef<HTMLDivElement>(null);
+    const h = useRota<{ escrita: boolean; motivos: string[]; raiz: string | null; preguicosa?: boolean }>('h/estado'), aqui = useRef<HTMLDivElement>(null);
+    const [criando, setCriando] = useState(false);
     useEffect(() => { if (h.dado && /[?&]ver=escrita/.test(window.location.hash)) aqui.current?.scrollIntoView({ block: 'center' }); }, [h.dado]);
     if (!h.dado) return null;
     const pasta = h.dado.raiz ? h.dado.raiz.split('/').filter(Boolean).at(-1) : 'Koema-area';
-    return <div ref={aqui} data-secao-escrita={h.dado.escrita ? 'liberada' : 'presa'}>
-        <Linha titulo="Gravar arquivos" sub={h.dado.escrita ? 'Liberado: a Koema grava só dentro da pasta de trabalho dela, e cada escrita pede o seu cartão.'
+    // TIME-PORTATIL F1: primeiro uso — a raiz ainda não existe mas é preparável. Botão cria a pasta via POST /h/criar-raiz com confirmação.
+    const criarAgora = async () => {
+        if (criando) return;
+        setCriando(true);
+        try {
+            const ok = await doisTempos('h/criar-raiz', {}, (resumo) => confirma({ titulo: 'Criar a pasta de trabalho?', linhas: resumo.split('\n'), rotulo: 'Criar pasta agora' }));
+            if (ok) { avisa('Pasta de trabalho criada.'); h.denovo(); }
+        } catch (e) { avisa(`Não deu: ${erroLegivel(e)}.`, true); }
+        setCriando(false);
+    };
+    return <div ref={aqui} data-secao-escrita={h.dado.escrita && !h.dado.preguicosa ? 'liberada' : 'presa'}>
+        <Linha titulo=”Gravar arquivos” sub={h.dado.escrita && !h.dado.preguicosa ? 'Liberado: a Koema grava só dentro da pasta de trabalho dela, e cada escrita pede o seu cartão.'
+            : h.dado.preguicosa ? `Primeiro uso: a pasta de trabalho (${pasta}) ainda não existe. Clique em “Criar pasta agora” para preparar.`
             : `Ainda não: a Koema só grava dentro da pasta de trabalho dela (${pasta}, na sua pasta pessoal), e essa pasta não está pronta. Crie a pasta “${pasta}” na sua pasta pessoal (uma pasta comum, sem atalho). O motivo exato está em “Ver detalhe”, logo abaixo.`}>
-            <span className={`text-k-sm ${h.dado.escrita ? 'text-koema-ok' : 'text-koema-warn'}`}>{h.dado.escrita ? 'liberado' : 'preso'}</span>
+            <span className={`text-k-sm ${h.dado.escrita && !h.dado.preguicosa ? 'text-koema-ok' : 'text-koema-warn'}`}>{h.dado.escrita && !h.dado.preguicosa ? 'liberado' : h.dado.preguicosa ? 'primeiro uso' : 'preso'}</span>
         </Linha>
-        {h.dado.escrita && h.dado.raiz && <Detalhe><p className="k-meta break-all">Pasta de trabalho: {h.dado.raiz.replace(/^\/home\/[^/]+/, '~')}</p></Detalhe>}{/* onda 18g (P3-10): o nome da pasta (no ensaio, com carimbo) só no detalhe */}
-        {!h.dado.escrita && h.dado.motivos.length > 0 && <Detalhe><p className="k-meta break-words">{h.dado.motivos.map((m) => m.replace(/\/home\/[^/\s)]+/g, '~')).join(' · ')}</p></Detalhe>}
+        {h.dado.preguicosa && <div className=”mt-2”><button type=”button” className=”k-btn k-btn-primary” disabled={criando} onClick={() => void criarAgora()}>{criando ? 'Criando…' : 'Criar pasta agora'}</button></div>}
+        {h.dado.escrita && h.dado.raiz && !h.dado.preguicosa && <Detalhe><p className=”k-meta break-all”>Pasta de trabalho: {h.dado.raiz.replace(/^\/home\/[^/]+/, '~')}</p></Detalhe>}{/* onda 18g (P3-10): o nome da pasta (no ensaio, com carimbo) só no detalhe */}
+        {!h.dado.escrita && h.dado.motivos.length > 0 && <Detalhe><p className=”k-meta break-words”>{h.dado.motivos.map((m) => m.replace(/\/home\/[^/\s)]+/g, '~')).join(' · ')}</p></Detalhe>}
     </div>;
 }
 
