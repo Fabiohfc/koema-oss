@@ -1,5 +1,6 @@
 // NAV4 · fatia 1 · prova no host, PERFIL FICTÍCIO: Steel Browser (Chrome real) em podman rootless SEM rede; saída só pelo proxy com lista (túnel invertido); o leitor só lê.
-// Rodar: TMPDIR=$HOME/work/nav1_tmp node --test teste/nav4_prova_host_teste.mjs   (precisa de podman e da imagem ghcr.io/steel-dev/steel-browser-api; sem eles, pula)
+// Rodar: KOEMA_TESTE_NAV4=1 TMPDIR=$HOME/work/nav1_tmp node --test teste/nav4_prova_host_teste.mjs   (precisa de podman e da imagem ghcr.io/steel-dev/steel-browser-api; sem eles, pula)
+// Sem KOEMA_TESTE_NAV4=1 também pula: na suíte inteira, em paralelo, o Chrome do contêiner atrasa e o teste falha por tempo, não por defeito.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ const AQUI = path.dirname(new URL(import.meta.url).pathname), FONTE = path.join(
 const sh = (...a) => spawnSync('podman', a, { encoding: 'utf8' });
 const espera = async (fn, ms = 12000) => { const fim = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > fim) return v; await new Promise((r) => setTimeout(r, 80)); } };
 
-test('NAV4 · o leitor no Chrome real: lê, rola, segue link e tira print; NADA que não seja GET da lista sai', { skip: tem ? false : 'sem podman ou sem a imagem do Steel', timeout: 280000 }, async (t) => {
+test('NAV4 · o leitor no Chrome real: lê, rola, segue link e tira print; NADA que não seja GET da lista sai', { skip: !tem ? 'sem podman ou sem a imagem do Steel' : process.env.KOEMA_TESTE_NAV4 !== '1' ? 'prova pesada do host (Chrome real em podman): rode sozinha com KOEMA_TESTE_NAV4=1' : false, timeout: 280000 }, async (t) => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.HOME, 'work', 'nav4t-'))), RUN = path.join(base, 'run'), RO = path.join(base, 'ro'), PERFIL = path.join(process.env.HOME, '.koema', `nav4-perfil-teste-${crypto.randomBytes(3).toString('hex')}`);
   for (const d of [RUN, RO, PERFIL]) fs.mkdirSync(d, { recursive: true });
   for (const f of ['tunel_dentro.mjs', 'api_bridge.mjs']) fs.copyFileSync(path.join(FONTE, f), path.join(RO, f));

@@ -93,6 +93,7 @@ test('despachante nativo instrumentado mantém o mesmo payload nas três saídas
    PRIMEIRA:{motorDaConta:()=>modo==='conta'?ver('conta',vistos):null,motor:()=>({nome:'fixture'})},
    VISAO:{doTurno:()=>null}, MODELOS:null, escolhas:new Map(), HARNESS0:{logDe:()=>({eventos:()=>f.eventos}),desde:()=>({projecoes:{}})},
    falaDoUsuario:()=>'', tenta:f=>f(), motorBase:ver(modo,vistos),
+   guardaRetomada:()=>{}, // a guarda da retomada automática tem teste próprio; aqui o turno não é retomada
   };
   const motor=vm.runInNewContext(fonte+'\nmotorVisto',sandbox);
   for await(const saida of motor(f.pedido))assert.equal(saida.delta,'fixture');

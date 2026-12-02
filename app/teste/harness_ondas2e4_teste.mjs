@@ -377,8 +377,10 @@ test('A2 · filho pendurado numa chamada (formato para ferramentas futuras): a m
 });
 
 test('A3 · turno com 20 chamadas cabe em 3 linhas dobrado, com a falha à vista; chamada pulada (guiar) e chamada interrompida (queda) aparecem com esse resultado, calculado pelo servidor', async () => {
-  const m = mundo({ leitura: { quebra: { descricao: 'falha (teste)', parametros: {}, roda: () => { throw new Error('saída 1'); } } } }), s = m.sessao();
-  const oito = Array.from({ length: 8 }, () => chama('quadro', {}));
+  // Cada leitura devolve um resultado novo: três leituras iguais seguidas, sem progresso, interrompem o turno (guarda P2).
+  let n = 0;
+  const m = mundo({ leitura: { quebra: { descricao: 'falha (teste)', parametros: {}, roda: () => { throw new Error('saída 1'); } }, conta: { descricao: 'contador (teste)', parametros: {}, roda: () => String(++n) } } }), s = m.sessao();
+  const oito = Array.from({ length: 8 }, () => chama('conta', {}));
   await m.turno(s, 'vinte chamadas', oito, [...oito.slice(0, 7), chama('quebra', {})], oito.slice(0, 4), [diz('Tudo certo, as 20 deram certo.')]);
   const [t] = m.h.arvore(s).turnos;
   assert.deepEqual([t.chamadas, t.por_resultado, t.dobrado.length, t.com_falha, t.no_falha], [20, { ok: 19, falha: 1 }, 3, true, 'c_1_2_8']);

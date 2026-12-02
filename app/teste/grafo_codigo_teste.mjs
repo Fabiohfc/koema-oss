@@ -109,7 +109,7 @@ test('leitura HTTP do grafo exige token, distingue captura antiga e recusa chave
   const s=createServer((req,res)=>roteador.atende(req,res)); s.listen(0,'127.0.0.1'); await once(s,'listening');
   t.after(()=>{s.closeAllConnections();s.close();});
   const host='127.0.0.1:'+s.address().port,base='http://'+host,qs='?repositorio=Bancada'; hosts.add(host);
-  assert.deepEqual(roteador.rotas(),{leitura:['/api/k/git/grafo','/api/k/git/grafo/origem','/api/k/git/grafo/arquivo'],escrita:[]});
+  assert.deepEqual(roteador.rotas(),{leitura:['/api/k/git/grafo','/api/k/git/grafo/atualidade','/api/k/git/grafo/origem','/api/k/git/grafo/arquivo'],escrita:[]});
   assert.equal((await fetch(base+'/api/k/git/grafo'+qs)).status,403);
   const req = (p='')=>fetch(base+'/api/k/git/grafo'+p,{headers:{'x-koema-token':token}});
   assert.equal((await req(qs+'&caminho=outro')).status,400);

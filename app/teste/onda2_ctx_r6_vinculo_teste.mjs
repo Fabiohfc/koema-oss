@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { criarHarness } from '../antes_onda_acao/servidor/harness/harness.mjs';
-import { ler as lerAntigo } from '../antes_onda_acao/servidor/harness/contexto/contexto.mjs';
+// A base antiga (antes_onda_acao/) é um retrato local do harness anterior, fora do repositório público: sem ela, os replays ficam pulados.
+const ANTIGA = new URL('../antes_onda_acao/servidor/harness/', import.meta.url);
+const SEM_BASE_ANTIGA = !fs.existsSync(new URL('harness.mjs', ANTIGA)) && 'falta antes_onda_acao/ (retrato local do harness anterior, não publicado)';
+const { criarHarness } = SEM_BASE_ANTIGA ? {} : await import(new URL('harness.mjs', ANTIGA).href);
+const { ler: lerAntigo } = SEM_BASE_ANTIGA ? {} : await import(new URL('contexto/contexto.mjs', ANTIGA).href);
 import { criarHarnessContinuo, registrarContexto, resumidorDoMotor } from '../servidor/harness/contexto/contexto.mjs';
 import { criarRoteador } from '../servidor/onda2/comum.mjs';
 import { P } from '../servidor/harness/rotas.mjs';
@@ -118,7 +121,7 @@ function semFragmentos(pedido) {
 const quadro = roda => ({ descricao: 'Quadro sintético', roda, resumo: () => 'ficha sintética' });
 const cab = seq => `[seq ${seq}] quadro ok: `;
 
-test('CTX R6-C · segunda página só com o restante do DOC mantém seu ID com zero bytes', async t => {
+test('CTX R6-C · segunda página só com o restante do DOC mantém seu ID com zero bytes', { skip: SEM_BASE_ANTIGA }, async t => {
   const largura = 80, cursor1 = '\n[continua: pagina 2 de 2]';
   const antesDoDoc = seq => 'x'.repeat(largura - cab(seq).length - 1 - esquerda.length) + ' ';
   const m = bancada(t, { quadro: quadro((_, { eventos }) => {
@@ -170,7 +173,7 @@ test('CTX R6-C · segunda página só com o restante do DOC mantém seu ID com z
 });
 
 for (const origem of ['largura conhecida', 'somente segunda página']) {
-  test(`CTX R6 · ${origem} · cauda literal no ID certo`, async t => {
+  test(`CTX R6 · ${origem} · cauda literal no ID certo`, { skip: SEM_BASE_ANTIGA }, async t => {
     const largura = 80, cauda = ' FINAL';
     const margem = seq => 'x'.repeat(largura - cab(seq).length - 1 - doc.length) + ' ';
     const m = bancada(t, { quadro: quadro((_, { eventos }) => margem(eventos.at(-1).seq + 1) + doc + cauda) });
@@ -191,7 +194,7 @@ for (const origem of ['largura conhecida', 'somente segunda página']) {
   });
 }
 
-test('CTX R6 · releitura de página já projetada conserva os dois cortes literais', async t => {
+test('CTX R6 · releitura de página já projetada conserva os dois cortes literais', { skip: SEM_BASE_ANTIGA }, async t => {
   const largura = 80, cauda = ' FINAL';
   const margem = seq => 'x'.repeat(largura - cab(seq).length - 1 - esquerda.length) + ' ';
   const m = bancada(t, { quadro: quadro((_, { eventos }) => margem(eventos.at(-1).seq + 1) + doc + cauda) });

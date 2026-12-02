@@ -155,6 +155,9 @@ test('parte 3 · proposta pela ponte: cópia isolada com confirmação, a conver
   assert.match(g.chamadas.at(-1).recusada, GUARDA); assert.equal(g.aprovacoes.length, 0);
   const w = await ferramenta(s, 'gravar_arquivo', { caminho: `${rel}/notas/a.md`, conteudo: 'nota melhor\n' }, 'waiting_approval');
   await responde(w, 'uma_vez'); await parada(s);
+  // A escrita da conversa vai para o isolamento dela (worktree); chega à cópia da proposta quando o dono aplica, com cartão.
+  const iso = (await ok('/api/k/h/worktree/listar')).worktrees.find((x) => x.sessao === s && x.estado === 'aberta');
+  assert.ok(iso, 'a conversa escreveu no isolamento dela'); await confirma('/api/k/h/worktree/aplicar', { id: iso.id });
   assert.equal(fs.readFileSync(path.join(a.copia, 'notas/a.md'), 'utf8'), 'nota melhor\n');
   const r = await confirma('/api/k/melhorias/proposta/registrar', { id: a.id, o_que_muda: ['a nota diz "melhor"'], sem_teste: 'mudança só de texto, sem código' });
   assert.deepEqual(r.pacote.arquivos.map((x) => [x.caminho, x.tipo, x.linhas]), [['notas/a.md', 'alterado', [1, 1]]]);

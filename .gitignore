@@ -12,7 +12,8 @@ app/build/proteger_stats.json
 # saídas de teste e evidência
 .tmp_testes/
 prints_*/
-teste/p0*/
+# ancorado na raiz do repositório (sem o app/ não pegava nada)
+app/teste/p0*/
 __pycache__/
 *.pyc
 *.log

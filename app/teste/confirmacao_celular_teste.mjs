@@ -6,9 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { criarRoteador, registrarConfirmacao, exigeConfirmacao } from '../servidor/onda2/comum.mjs';
-import { criarEntrada, criarEstado } from '../../../Documents/Codex/2026-11-21-koema-deixei-algumas-coisas-rodando-mo/celular/entrada.mjs';
+// O módulo do celular mora numa pasta de trabalho local (fora do repositório público): sem ele, o teste fica pulado.
+const ENTRADA = new URL('../../../Documents/Codex/2026-11-21-koema-deixei-algumas-coisas-rodando-mo/celular/entrada.mjs', import.meta.url);
+const SEM_CELULAR = !fs.existsSync(ENTRADA) && 'falta o módulo local do celular (entrada.mjs), fora do repositório público';
+const { criarEntrada, criarEstado } = SEM_CELULAR ? {} : await import(ENTRADA.href);
 
-test('celular pareado confirma somente seu diálogo; navegador comum, revogação e repetição recusados', async (context) => {
+test('celular pareado confirma somente seu diálogo; navegador comum, revogação e repetição recusados', { skip: SEM_CELULAR }, async (context) => {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'koema-confirmacao-mobile-'));
   const arquivo = path.join(pasta, 'estado.json'), estado = criarEstado(arquivo);
   const token = crypto.randomBytes(32).toString('hex'), hosts = new Set();

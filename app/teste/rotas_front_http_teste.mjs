@@ -27,6 +27,8 @@ export const DINAMICAS = {
   '/api/k/inbox/amostra': ['acessos/decidir', 'politica/canal', 'politica/nivel'],
   '/api/k/o2/terminal/amostra': ['abrir', 'encerrar'],
   '/api/k/o2/confirmar/amostra': ['abrir', 'liberar'], // onda 18i: a concatenação '/api/k/o2/confirmar/' + passo agora é lida
+  '/api/k/corpus/amostra': ['ingerir', 'reindexar', 'retirar', 'restaurar'], // CorpusTxt: as escritas (POST); 'trechos' é GET e 'listar' entra pelo useRota
+  '/api/k/d/projetos/': ['versao', 'versoes'], // HistoricoHtmlProjeto: '/api/k/d/projetos/' + (v ? 'versao?' : 'versoes?')
   '/api/k/h/amostra': ['aprovacao/responder', 'atencao/lida', 'desfazer', 'enviar', 'memoria/candidato/enviar', 'modo', 'sessao/apagar', 'sessao/nova', 'sessao/ocultar'],
 };
 const RX = /\b(pega|posta|manda|mandaApi|doisTempos|useRota|useLeituraViva|comToken|fetch|ler|enviar|transporte|EventSource|WebSocket|naUrl)(?:<[^()]*?>)?\(\s*(['`"])(.*?)\2/gs;
@@ -35,6 +37,7 @@ const RX = /\b(pega|posta|manda|mandaApi|doisTempos|useRota|useLeituraViva|comTo
 // método da tabela LITERAIS (sem linha = GET). Exceção só com motivo, na tabela EXCECOES (o teste falha se uma exceção não for usada).
 export const LITERAIS = { '/api/k/o2/terminal/abrir': 'POST' };
 export const EXCECOES = {
+  'GET /api/k/d/projetos/': 'prefixo (BASE) do invólucro de criar/ProjetoCriacao.tsx, que recebe a rota numa variável; as rotas de projeto têm teste próprio (projetos_criacao)',
   'WS /api/k/o2/terminal/ws': 'WebSocket: só existe no upgrade (servidor.on("upgrade")); coberto pelos testes do terminal, não por GET',
   // servidor/onda2/quadro.mjs não está ligado na ponte (koema-ui.mjs não importa onda2/rotas.mjs): nenhuma resposta leva estes `desfazer`
   'POST /api/k/o2/pendencia/reabrir': 'devolvida só por onda2/quadro.mjs, que a ponte não liga',
@@ -141,21 +144,30 @@ test('18g P1-3: toda chamada do front tem rota na ponte, com o método certo (HT
   assert.ok(chamadas.some((c) => c.rota.startsWith('/api/k/imagens/arquivo/')), '<img src> (montagem) entra');
   assert.ok(chamadas.some((c) => c.rota === '/api/k/o2/arquivo/restaurar'), 'rota devolvida pelo servidor (desfazer.rota) entra');
   assert.ok(chamadas.length > 150, `achou só ${chamadas.length} chamadas: o extrator quebrou`);
-  const p = await sobe({ ensaio: true });
   const semRota = chamadas.filter((c) => c.semTabela).map((c) => `${c.metodo} ${c.rota}: parte dinâmica sem valores em DINAMICAS (${c.onde[0]})`);
+  // Bate cada chamada numa ponte; devolve as que deram 404 "não encontrado" ou 405.
+  const confere = async (p, lista) => {
+    const faltam = [];
+    try {
+      for (let i = 0; i < lista.length; i += 12) {
+        await Promise.all(lista.slice(i, i + 12).map(async (c) => {
+          const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+          try {
+            const r = await fetch(p.B + c.rota, { method: c.metodo, signal: ctl.signal, headers: { 'x-koema-token': p.token, ...(c.metodo === 'POST' ? { 'content-type': 'application/json', origin: p.B } : {}) }, ...(c.metodo === 'POST' ? { body: '{}' } : {}) });
+            const d = await r.json().catch(() => null); c.status = r.status;
+            if (r.status === 405 || (r.status === 404 && d?.erro === 'não encontrado')) faltam.push(c);
+          } catch { c.status = 'sem resposta em 6 s (chegou a um handler)'; } finally { clearTimeout(t); }
+        }));
+      }
+    } finally { await p.fecha(); }
+    return faltam;
+  };
   const vivas = chamadas.filter((c) => !c.semTabela && !c.excecao);
-  try {
-    for (let i = 0; i < vivas.length; i += 12) {
-      await Promise.all(vivas.slice(i, i + 12).map(async (c) => {
-        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
-        try {
-          const r = await fetch(p.B + c.rota, { method: c.metodo, signal: ctl.signal, headers: { 'x-koema-token': p.token, ...(c.metodo === 'POST' ? { 'content-type': 'application/json', origin: p.B } : {}) }, ...(c.metodo === 'POST' ? { body: '{}' } : {}) });
-          const d = await r.json().catch(() => null); c.status = r.status;
-          if (r.status === 405 || (r.status === 404 && d?.erro === 'não encontrado')) semRota.push(`${c.metodo} ${c.rota} → ${r.status} (${c.onde.slice(0, 2).join(', ')})`);
-        } catch { c.status = 'sem resposta em 6 s (chegou a um handler)'; } finally { clearTimeout(t); }
-      }));
-    }
-  } finally { await p.fecha(); }
+  let faltam = await confere(await sobe({ ensaio: true }), vivas);
+  // Telas do modo portátil (TIME-PORTATIL: abertura, "Criadas por mim", área de trabalho) chamam rotas que a ponte só registra nesse
+  // modo (`if (PARTIDA.portatil)`): o que faltou no ensaio é conferido numa ponte portátil, com a casa trocada.
+  if (faltam.length) faltam = await confere(await sobe({ amb: { KOEMA_UI_CASA_REAL: '', KOEMA_UI_PORTATIL: '1' } }), faltam);
+  for (const c of faltam) semRota.push(`${c.metodo} ${c.rota} → ${c.status} (${c.onde.slice(0, 2).join(', ')})`);
   fs.writeFileSync(path.join(process.env.TMPDIR || '/tmp', 'rotas_front_18g.txt'), chamadas.map((c) => `${c.status}\t${c.metodo} ${c.rota}\t${c.onde.slice(0, 2).join(' ')}`).join('\n') + '\n');
   assert.deepEqual(semRota, [], `${semRota.length} de ${chamadas.length} chamadas do front sem rota:\n${semRota.join('\n')}`);
 });

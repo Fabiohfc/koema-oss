@@ -21,7 +21,7 @@ function modulo(arquivo) {
  let codigo = ts.transpileModule(fonte, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX } }).outputText;
  codigo = codigo.replace(/import ['"][^'"]+\.css['"];?/g, '');
  codigo = codigo.replace(/from ['"]([^'"]+)['"]/g, (_, nome) => {
-  const locais = { './ModeloCriar': '../src/v2/criar/ModeloCriar.tsx', './modelo': '../src/v2/criar/modelo.ts', './cliente': '../src/v2/criar/cliente.ts', './CanvasLamina': '../src/v2/criar/CanvasLamina.tsx' };
+  const locais = { './ModeloCriar': '../src/v2/criar/ModeloCriar.tsx', './modelo': '../src/v2/criar/modelo.ts', './cliente': '../src/v2/criar/cliente.ts', './CanvasLamina': '../src/v2/criar/CanvasLamina.tsx', './CapturaMonitor': '../src/v2/criar/CapturaMonitor.tsx' };
   const apiSimulada = `export const saida = { de: '', pede: null }; export const comToken = async () => { throw new Error('SSR não deve buscar dados'); }; export const naUrl = (u) => u; export const useRota = () => ({ dado: null, carregando: true, erro: null, denovo() {} });`;
   const resolvido = nome === '../api' ? `data:text/javascript;base64,${Buffer.from(apiSimulada).toString('base64')}` : locais[nome] ? modulo(locais[nome]) : pathToFileURL(require.resolve(nome)).href;
   return `from '${resolvido}'`;

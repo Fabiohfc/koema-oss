@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { criarHarness } from '../servidor/harness/harness.mjs';
+fs.mkdirSync(path.resolve('teste/p0c'),{recursive:true}); // pasta de saída ignorada pelo git: num clone novo ela não existe
 const base=fs.mkdtempSync(path.resolve('teste/p0c/sintetica-'));
 const raiz=path.join(base,'area');fs.mkdirSync(raiz);fs.writeFileSync(path.join(raiz,'valores.csv'),'frete,16500,15600\n');
 test('P0c: escolhe fallback atestado antes do primeiro pedido privado e observa leitura sem mudar modo',async()=>{

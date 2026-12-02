@@ -112,7 +112,7 @@ test('imagens: gerar (simulado) entra na biblioteca do ensaio com proveniência;
 });
 
 test('design: gerar e exportar (simulados) ficam na pasta do ensaio; confidencial não vai à nuvem', async () => {
-  const g = await pede('/api/k/d/gerar', { corpo: { pedido: 'uma lâmina de teste' } });
+  const g = await pede('/api/k/d/gerar', { corpo: { pedido: 'uma lâmina de teste', modelo: 'local' } }); // sem modelo, o Design vai à nuvem (nenhuma ligada no ensaio)
   assert.equal(g.status, 200, JSON.stringify(g.dado)); assert.equal(g.dado.versao, 1);
   const e = await pede('/api/k/d/exportar', { corpo: { id: g.dado.id, formato: 'pdf' } });
   assert.equal(e.status, 200, JSON.stringify(e.dado));

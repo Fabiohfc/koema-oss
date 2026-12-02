@@ -10,11 +10,13 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(RAIZ, 'troca', 'publicar_rodada10.sh'), VOLTAR = path.join(RAIZ, 'troca', 'voltar_rodada10.sh');
+// Os scripts de publicar/voltar (troca/) são do dono, fora do repositório público: sem eles, estes testes ficam pulados.
+const SEM_SCRIPTS = !(fs.existsSync(SCRIPT) && fs.existsSync(VOLTAR)) && 'faltam troca/publicar_rodada10.sh e troca/voltar_rodada10.sh (scripts locais do dono, não publicados)';
 const lista = (script) => spawnSync('bash', [script, '--lista'], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: os.tmpdir() } });
 const RE_IMPORT = /(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g;
 const relativos = (arq) => [...fs.readFileSync(arq, 'utf8').matchAll(RE_IMPORT)].map((m) => m[1]);
 
-test('a lista do script cobre todos os imports da ponte, e o fecho das importações fica dentro dela', () => {
+test('a lista do script cobre todos os imports da ponte, e o fecho das importações fica dentro dela', { skip: SEM_SCRIPTS }, () => {
   const r = lista(SCRIPT);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const doScript = new Set(r.stdout.trim().split('\n'));
@@ -30,7 +32,7 @@ test('a lista do script cobre todos os imports da ponte, e o fecho das importaç
   assert.ok(vistos.size > 60, `fecho pequeno demais para ser verdade (${vistos.size})`);
 });
 
-test('importação que falta faz o script parar', () => {
+test('importação que falta faz o script parar', { skip: SEM_SCRIPTS }, () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'publicar-'));
   for (const d of ['troca', 'servidor/a']) fs.mkdirSync(path.join(tmp, d), { recursive: true });
   fs.copyFileSync(SCRIPT, path.join(tmp, 'troca', 'publicar_rodada10.sh')); fs.writeFileSync(path.join(tmp, 'package.json'), '{}');
@@ -48,7 +50,7 @@ test('importação que falta faz o script parar', () => {
   assert.match(lista(copia).stdout, /import dinâmico/);
 });
 
-test('publicar e voltar são arquivos separados, e um não cita o outro', () => {
+test('publicar e voltar são arquivos separados, e um não cita o outro', { skip: SEM_SCRIPTS }, () => {
   const p = fs.readFileSync(SCRIPT, 'utf8'), v = fs.readFileSync(VOLTAR, 'utf8');
   assert.ok(!/voltar/i.test(p), 'o script de publicar não cita o de voltar'); assert.ok(!/publicar_rodada10/.test(v), 'o de voltar não cita o de publicar');
   assert.match(p, /restart koema-ui\.service[\s\S]{0,80}restart koema-canvas\.service/, 'a janela reinicia junto com a ponte');

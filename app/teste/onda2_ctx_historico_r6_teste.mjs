@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { criarHarness } from '../antes_onda_acao/servidor/harness/harness.mjs';
-import { ler as lerAntigo } from '../antes_onda_acao/servidor/harness/contexto/contexto.mjs';
+// A base antiga (antes_onda_acao/) é um retrato local do harness anterior, fora do repositório público: sem ela, os replays ficam pulados.
+const ANTIGA = new URL('../antes_onda_acao/servidor/harness/', import.meta.url);
+const SEM_BASE_ANTIGA = !fs.existsSync(new URL('harness.mjs', ANTIGA)) && 'falta antes_onda_acao/ (retrato local do harness anterior, não publicado)';
+const { criarHarness } = SEM_BASE_ANTIGA ? {} : await import(new URL('harness.mjs', ANTIGA).href);
+const { ler: lerAntigo } = SEM_BASE_ANTIGA ? {} : await import(new URL('contexto/contexto.mjs', ANTIGA).href);
 import { criarHarnessContinuo, registrarContexto, resumidorDoMotor } from '../servidor/harness/contexto/contexto.mjs';
 import { criarRoteador } from '../servidor/onda2/comum.mjs';
 import { P } from '../servidor/harness/rotas.mjs';
@@ -122,7 +125,7 @@ const cab = seq => `[seq ${seq}] quadro ok: `;
 for (const [cruza, novaLargura, apenas2] of [
   [false, 80, false], [false, 137, true], [true, 80, false], [true, 137, false],
 ]) {
-  test(`CTX R6 · intervalo por ID · cruza=${cruza} largura=${novaLargura} só2=${apenas2}`, async t => {
+  test(`CTX R6 · intervalo por ID · cruza=${cruza} largura=${novaLargura} só2=${apenas2}`, { skip: SEM_BASE_ANTIGA }, async t => {
     const largura = 80, cauda = ' FINAL';
     const cabeca = seq => cab(seq) + 'Âncora de fixture ';
     const fill = seq => largura - cabeca(seq).length - (cruza ? esquerda.length : doc.length);

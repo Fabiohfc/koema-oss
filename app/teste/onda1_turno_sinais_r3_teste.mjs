@@ -31,7 +31,7 @@ const codigo = buildSync({
   stdin: { contents: readFileSync(fonte, 'utf8') + "\nexport {Resposta, loja}; export {abreConversa} from './conversas';",
     sourcefile: 'Conversa.tsx', resolveDir: fileURLToPath(new URL('.', fonte)), loader: 'tsx' },
   bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', tsconfigRaw: {},
-  packages: 'external', external: [...perifericos, './api', './prefs'],
+  packages: 'external', external: [...perifericos, './api', '../api', './prefs'], // '../api': criar/PublicarArtefato importa o mesmo módulo
 }).outputFiles[0].text;
 
 function tela(...sessoes) {
@@ -71,6 +71,7 @@ function tela(...sessoes) {
   dublos['./Voz'] = { OuvirResposta: () => null };
   dublos['./prefs'] = { usePrefs: () => ({ mostrarEtapasAgente: false }) };
   dublos['./api'] = { pega, naUrl: String, casa: String, num: String, rotuloFerramenta: String, useVivo: () => ({}) };
+  dublos['../api'] = dublos['./api'];
   const modulo = { exports: {} };
   new Function('module', 'exports', 'require', 'window', 'document', 'EventSource', codigo)(
     modulo, modulo.exports, id => Object.hasOwn(dublos, id) ? dublos[id] : require(id),

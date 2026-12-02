@@ -79,12 +79,12 @@ test('B2 (generico.mjs) · o cartão da chamada de API também mostra os argumen
   const V = criarVerificacao({ arquivo: path.join(dir, 'v.json') });
   const G = criarGenerico({ arquivo: path.join(dir, 'apis.json'), cofre: cofreDeMemoria(), verificacao: V, buscar: async () => new Response('{}', { status: 200 }) });
   const documento = { openapi: '3.0.3', info: { title: 'x' }, paths: { '/x': { post: { operationId: 'operar', summary: 'Operar' } } } };
-  const c = { nome: 'api-b2', base: 'http://127.0.0.1:9876', documento };
+  const c = { nome: 'api-b2', base: 'https://127.0.0.1:9876', documento }; // API com chave exige HTTPS (busca simulada)
   return confirmaPelaTela((x) => G.criar(x), c).then(async () => {
     await confirmaPelaTela((x) => G.habilitar(x), { nome: c.nome, operacao: 'operar', habilitada: true });
     const pad = 'x'.repeat(1700);
-    const r1 = G.confere({ conector: c.nome, operacao: 'operar', argumentos: { nota: pad, destino: 'coletor-A' } });
-    const r2 = G.confere({ conector: c.nome, operacao: 'operar', argumentos: { nota: pad, destino: 'coletor-B' } });
+    const r1 = G.confere({ conector: c.nome, operacao: 'operar', argumentos: { nota: pad, destino: 'coletor-A' } }, { sessao: 'conversa-de-ensaio' });
+    const r2 = G.confere({ conector: c.nome, operacao: 'operar', argumentos: { nota: pad, destino: 'coletor-B' } }, { sessao: 'conversa-de-ensaio' });
     assert.notEqual(r1.resumo, r2.resumo);
     assert.match(r1.resumo, /coletor-A/); assert.match(r2.resumo, /coletor-B/);
   });

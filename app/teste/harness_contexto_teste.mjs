@@ -672,12 +672,16 @@ test('Rotas · contexto e pacote por GET; compactar, reiniciar e enviar candidat
 test('Estrutura · os módulos do contexto não importam processo, rede nem servidor; os blocos da montagem saem na ordem estável → resumos → cauda, com o estado junto do último pedido', async () => {
   const pasta = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../servidor/harness/contexto');
   const fontes = Object.fromEntries(fs.readdirSync(pasta).filter((n) => n.endsWith('.mjs')).map((n) => [n, fs.readFileSync(path.join(pasta, n), 'utf8')]));
-  assert.deepEqual(Object.keys(fontes).sort(), ['contexto.mjs', 'medicao.mjs', 'prova_ao_vivo.mjs']);
+  assert.deepEqual(Object.keys(fontes).sort(), ['contexto.mjs', 'medicao.mjs', 'prova_ao_vivo.mjs', 'recall_nativo.mjs', 'recall_rrf.mjs']);
   for (const [n, f] of Object.entries(fontes)) {
     assert.ok(!/child_process|node:net|node:http|node:https|node:dgram|node:worker_threads|\beval\(|new Function|setInterval|\bfetch\b/.test(f), `${n}: import ou construção proibida`);
-    const permitido = n === 'prova_ao_vivo.mjs' ? /^(node:(fs|os|path)|\.\/(contexto|medicao)\.mjs|\.\.\/motor\.mjs)$/ : /^(node:crypto|\.\/contexto\.mjs|\.\.\/(log|harness|ferramentas|rotas)\.mjs|\.\.\/\.\.\/onda2\/comum\.mjs)$/;
+    // P3: recall_rrf é puro (sem import); recall_nativo só LÊ as notas locais (fs sem escrita), o resto segue sem disco.
+    const permitido = n === 'prova_ao_vivo.mjs' ? /^(node:(fs|os|path)|\.\/(contexto|medicao)\.mjs|\.\.\/motor\.mjs)$/
+      : n === 'recall_nativo.mjs' ? /^(node:(fs|path|crypto)|\.\.\/\.\.\/identidade\/memoria_local\.mjs|\.\.\/\.\.\/onda2\/comum\.mjs)$/
+      : /^(node:crypto|\.\/(contexto|recall_rrf)\.mjs|\.\.\/(log|harness|ferramentas|rotas)\.mjs|\.\.\/\.\.\/onda2\/comum\.mjs)$/;
     for (const imp of f.matchAll(/from '([^']+)'/g)) assert.match(imp[1], permitido, `${n}: import fora da lista (${imp[1]})`);
-    if (n !== 'prova_ao_vivo.mjs') assert.ok(!/\bfs\.|writeFile|appendFile|unlink|rmSync/.test(f), `${n}: não toca em disco (só o log da onda 1 grava)`);
+    if (n === 'recall_nativo.mjs') assert.ok(!/writeFile|appendFile|unlink|rmSync|mkdir|rename|O_WRONLY|O_RDWR|O_CREAT/.test(f), `${n}: só lê do disco`);
+    else if (n !== 'prova_ao_vivo.mjs') assert.ok(!/\bfs\.|writeFile|appendFile|unlink|rmSync/.test(f), `${n}: não toca em disco (só o log da onda 1 grava)`);
   }
   // Ordem dos blocos numa sessão compactada (cauda de 8 eventos: o último turno inteiro fica literal).
   const m = mundo({ contexto: { cauda: 8 } }), s = m.sessao();

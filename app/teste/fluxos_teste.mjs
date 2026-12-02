@@ -545,10 +545,12 @@ test('catálogo padrão: só fontes do catálogo fechado; lê arquivo em raiz no
   await assert.rejects(cat.logs({ servico: 'koema-whatsapp.service' }), /fica fora dos fluxos/);
 });
 
-test('exemplo da prova ao vivo ("resumo da manhã"): a definição do INTEGRACAO valida e roda com fontes e modelo simulados', async () => {
+test('exemplo da prova ao vivo ("resumo da manhã"): a definição do INTEGRACAO valida e roda com fontes e modelo simulados', async (ctx) => {
   const def = JSON.parse(fs.readFileSync(path.join(FLUXOS, 'exemplo_resumo_manha.json'), 'utf8'));
   assert.deepEqual(validar(def), { ok: true, erros: [] });
-  assert.ok(fs.readFileSync(path.join(FLUXOS, 'INTEGRACAO.md'), 'utf8').includes(JSON.stringify(def, null, 2)), 'o JSON mostrado no INTEGRACAO é este arquivo');
+  // O INTEGRACAO.md é documento interno, fora do repositório público: sem ele, só esta conferência fica de fora.
+  if (fs.existsSync(path.join(FLUXOS, 'INTEGRACAO.md'))) assert.ok(fs.readFileSync(path.join(FLUXOS, 'INTEGRACAO.md'), 'utf8').includes(JSON.stringify(def, null, 2)), 'o JSON mostrado no INTEGRACAO é este arquivo');
+  else ctx.diagnostic('INTEGRACAO.md ausente neste checkout: conferência do JSON no documento pulada');
   const w = mundo({ t: em(12, 7, 59) }), m = w.motor, s = ativa(m, def);
   assert.equal(m.lista()[0].gatilho, 'dias úteis às 08:00 · manual'); assert.equal(m.lista()[0].proxima, em(12, 8));
   const t = await m.testar({ id: def.id, versao: s.versao, sha: s.sha, fixados: { quadro: { frentes: [], pendencias: [{ texto: 'fixada' }] } } });

@@ -22,6 +22,7 @@ function fixture(t) {
     const grava = () => { git('add', '--', '.'); git('commit', '-m', 'Versão sintética'); return git('rev-parse', 'HEAD'); };
     git('init', '-q', '--initial-branch=main');
     git('config', 'user.name', 'Bancada'); git('config', 'user.email', 'fixture@example.test');
+    git('config', 'core.autocrlf', 'false'); // o blob guarda o CRLF da fixture, seja qual for o autocrlf da máquina (Windows liga por padrão)
     const primeira = '// SINTETICO_ACIMA';
     const declaracao = 'import { a } from "./destino.ts";';
     const corpo = 'export const painel = a; // SINTETICO_DEPOIS';

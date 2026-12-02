@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { criarRuntimePrivado } from '../servidor/plataforma/runtime_privado.mjs';
 import { pedeArea } from '../servidor/harness/area.mjs';
+fs.mkdirSync(path.resolve('teste/p0c'),{recursive:true}); // pasta de saída ignorada pelo git: num clone novo ela não existe
 const base=fs.mkdtempSync(path.resolve('teste/p0c/runtime-'));
 const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 function bancada(){

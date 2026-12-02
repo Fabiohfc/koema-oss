@@ -73,8 +73,8 @@ test('N4 S3 · tela: Adicionar dobra, aria-expanded, conteúdo só quando aberta
   assert.match(hist, /dobra: 'Dobra'/);
   assert.match(hist, /\{b\.texto\}<\/p>\{b\.tipo === 'dobra' && <p className="docs-historico-texto">\{b\.corpo\}<\/p>\}/); // histórico: título e corpo
   // fora do seletor de tipo: virar outro tipo perderia o corpo
-  assert.match(tela, /seletorVisivel === b\.blockId && b\.tipo !== 'dobra' && <div className="docs-tipos"/);
-  assert.match(tela, /atual\.tipo !== 'dobra' \? paraTipo\(/);
+  assert.match(tela, /seletorVisivel === b\.blockId && b\.tipo !== 'dobra' && (b\.tipo !== '\w+' && )*<div className="docs-tipos"/); // outros tipos (ex.: referência) também ficam fora
+  assert.match(tela, /atual\.tipo !== 'dobra' (&& atual\.tipo !== '\w+' )*\? paraTipo\(/);
   // editar título/corpo suja a página; só leitura deixa os dois campos readOnly e o botão de expandir funcionando
   assert.match(tela, /editavel=\{!semEscrita && !ocupado\}\s+mudar=\{novo => \{ setBlocos\(atuais => atuais\.map\(x => x\.blockId === b\.blockId \? novo : x\)\); muda\(\); \}\}/);
   assert.equal((dobraTela.match(/readOnly=\{!editavel\}/g) || []).length, 2);

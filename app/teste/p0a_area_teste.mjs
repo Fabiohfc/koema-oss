@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { areaPortatil, conferirArea, prepararArea } from '../servidor/plataforma/area_trabalho.mjs';
 import { pastasSincronizadas } from '../servidor/harness/ferramentas.mjs';
+fs.mkdirSync(path.resolve('teste/p0a'),{recursive:true}); // pasta de saída ignorada pelo git: num clone novo ela não existe
 function bancada({ casa = 'C:\\Users\\PessoaFicticia', env = {}, bloqueio, link, canonical, sincronizadas = { pastas: [], falhas: [] } } = {}) {
  const dirs = new Set(['C:\\', 'C:\\Users', 'C:\\Users\\PessoaFicticia', 'C:\\Users\\PessoaFicticia\\AppData', 'C:\\Users\\PessoaFicticia\\AppData\\Local', casa]);
  const criadas = [];

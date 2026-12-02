@@ -15,7 +15,7 @@ const MSG: Record<string, string> = {
 };
 
 export default function CapturaMonitor() {
-    const api = (window as unknown as { koemaCapturaMonitor?: API }).koemaCapturaMonitor;
+    const api = (globalThis as unknown as { koemaCapturaMonitor?: API }).koemaCapturaMonitor; // globalThis: no navegador é a window; fora dele (render no servidor) não quebra
     const [aberto, abrir] = useState(false);
     const [lista, listar] = useState<Item[]>([]);
     const [escolha, escolher] = useState('');

@@ -40,6 +40,8 @@ jobs:
       - name: Terminal de verdade (node-pty)
         if: runner.os != 'Windows'
         run: node --test teste/terminal_pty_teste.mjs
+      - name: Testes do app (suíte completa)
+        run: node --test --test-concurrency=4 "teste/*_teste.mjs"
 
   instalador:
     name: instalador · ${{ matrix.os }}

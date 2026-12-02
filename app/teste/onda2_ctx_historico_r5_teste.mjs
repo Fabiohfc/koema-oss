@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { criarHarness } from '../antes_onda_acao/servidor/harness/harness.mjs';
-import { ler as lerAntigo } from '../antes_onda_acao/servidor/harness/contexto/contexto.mjs';
+// A base antiga (antes_onda_acao/) é um retrato local do harness anterior, fora do repositório público: sem ela, os replays ficam pulados.
+const ANTIGA = new URL('../antes_onda_acao/servidor/harness/', import.meta.url);
+const SEM_BASE_ANTIGA = !fs.existsSync(new URL('harness.mjs', ANTIGA)) && 'falta antes_onda_acao/ (retrato local do harness anterior, não publicado)';
+const { criarHarness } = SEM_BASE_ANTIGA ? {} : await import(new URL('harness.mjs', ANTIGA).href);
+const { ler: lerAntigo } = SEM_BASE_ANTIGA ? {} : await import(new URL('contexto/contexto.mjs', ANTIGA).href);
 import { criarHarnessContinuo, registrarContexto, resumidorDoMotor } from '../servidor/harness/contexto/contexto.mjs';
 import { criarRoteador } from '../servidor/onda2/comum.mjs';
 import { P } from '../servidor/harness/rotas.mjs';
@@ -134,7 +137,7 @@ function referenciaHistorica(corpos, esperado, fonte) {
 }
 
 for (const largura of [80, 137]) {
-  test(`CTX R5 · duas páginas brutas 2→1 no replay, largura 80→${largura}`, async t => {
+  test(`CTX R5 · duas páginas brutas 2→1 no replay, largura 80→${largura}`, { skip: SEM_BASE_ANTIGA }, async t => {
     const m = bancada(t, { quadro: quadro((_, { eventos }) => {
       const ref = cab(eventos.at(-1).seq + 1);
       const inicio = `Íris ${doc} · fim permitido `;
@@ -187,7 +190,7 @@ function moldura(texto, fonte) {
   return { id: partes[1], corpo: partes[4] };
 }
 
-test('CTX R5 · largura diferente preserva molduras e ponteiro da fonte externa', async t => {
+test('CTX R5 · largura diferente preserva molduras e ponteiro da fonte externa', { skip: SEM_BASE_ANTIGA }, async t => {
   const conteudo = `Âncora ${doc} fim da observação.`;
   const m = bancada(t, { origem: { descricao: 'Fonte externa', roda: () => conteudo, resumo: () => 'ficha' } });
   m.antigo(2048);
@@ -227,7 +230,7 @@ function ficha() {
   });
 }
 
-test('CTX R5 · busca antiga paginada e releitura íntegra do mesmo achado', async t => {
+test('CTX R5 · busca antiga paginada e releitura íntegra do mesmo achado', { skip: SEM_BASE_ANTIGA }, async t => {
   const m = bancada(t, { quadro: ficha() });
   m.antigo(96);
   const { e: fonte } = await executar(m, chamar('quadro'), 'quadro');
@@ -259,7 +262,7 @@ test('CTX R5 · busca antiga paginada e releitura íntegra do mesmo achado', asy
 });
 
 for (const nivel of ['A', 'B']) {
-  test(`CTX R5 · compactação ${nivel} e resumo de releitura cortado no documento`, async t => {
+  test(`CTX R5 · compactação ${nivel} e resumo de releitura cortado no documento`, { skip: SEM_BASE_ANTIGA }, async t => {
     // Variante histórica com resumo extrativo. O produtor real aplica seu teto de 200.
     const m = bancada(t, { quadro: ficha() }, texto => texto);
     m.antigo(2048);
@@ -299,7 +302,7 @@ for (const nivel of ['A', 'B']) {
   });
 }
 
-test('CTX R5 · papel importado, moldura externa e negativa entre sessões no replay', async t => {
+test('CTX R5 · papel importado, moldura externa e negativa entre sessões no replay', { skip: SEM_BASE_ANTIGA }, async t => {
   const externo = 'Primeira linha âmbar.\nSegunda linha azul.\nPrimeira linha âmbar.';
   const m = bancada(t, {
     origem: { descricao: 'Externa sintética', roda: () => externo, resumo: () => 'linhas' },
