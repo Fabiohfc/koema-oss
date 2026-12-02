@@ -229,3 +229,15 @@ test('partida: objetivo parado por erro volta a andar uma vez', async t => {
   assert.equal(r.length, 1);
   assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /erro: contexto/);
 });
+
+test('partida: erro seguido de outro erro ainda retoma (a trava é só para reinícios seguidos)', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: () => [texto('Etapa.')] });
+  m.objetivo(); await m.aguarda();
+  const log = m.h.logDe(m.s);
+  for (const erro of ['contexto: excedem', 'teto de tempo por turno']) {
+    const turno = m.h.desde(m.s).projecoes.turnos.length + 1;
+    log.acrescenta('turn.start', { modo: 'escrita_aprovada' }, { turno, origem: 'tela' });
+    log.acrescenta('turn.end', { reason: 'error', erro }, { turno });
+  }
+  assert.equal(m.h.retomarObjetivos().length, 1); await m.aguarda();
+});

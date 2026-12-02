@@ -1276,7 +1276,9 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         const fins = ev.filter((e) => e.type === 'turn.end'), ultimo = fins.at(-1);
         // Queda no meio do turno (app reiniciou): retoma uma vez; duas quedas seguidas param, para não virar laço de reinício.
         const falhou = (f) => (f?.payload?.reason === 'interrupted' && f.payload.retomada === true) || f?.payload?.reason === 'error';
-        const caiu = falhou(ultimo) && !falhou(fins.at(-2)) && !ev.some((e) => e.seq > ultimo.seq && e.type === 'turn.start');
+        // A trava conta só queda por reinício seguida (laço de reinício); erro de turno já tem o juiz e o teto de retomadas.
+        const reiniciou = (f) => f?.payload?.reason === 'interrupted' && f.payload.retomada === true;
+        const caiu = falhou(ultimo) && !(reiniciou(ultimo) && reiniciou(fins.at(-2))) && !ev.some((e) => e.seq > ultimo.seq && e.type === 'turn.start');
         const semExecutar = aprovado && !ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start');
         if (!caiu && !semExecutar) continue;
         s.retomadasAuto = 0;
