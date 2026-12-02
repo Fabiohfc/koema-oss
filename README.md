@@ -176,7 +176,7 @@ Projeto pessoal em evolução rápida, com código e comentários em português.
 
 ## Créditos
 
-Criada por **Fábio Chagas** com o apoio de ferramentas e modelos de inteligência artificial, incluindo **Claude, ChatGPT, Kimi e Qwen**, usados em diferentes etapas do desenvolvimento. Os créditos também se estendem a outros modelos e projetos de código aberto que contribuíram para a construção da Koema.
+Criada por **Fábio Chagas** com o apoio de ferramentas e modelos de inteligência artificial, incluindo **Claude, ChatGPT (OpenAI Codex), Kimi e Qwen**, usados em diferentes etapas do desenvolvimento. Os créditos também se estendem a outros modelos e projetos de código aberto que contribuíram para a construção da Koema.
 
 ## Licença
 
