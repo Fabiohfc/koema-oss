@@ -1183,11 +1183,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) { leMotorLocal(); setInt
 const identidadeLocal = () => identidadeParaFalar({ casaKoema: PARTIDA.casaKoema, motor: motorLocalNome });
 const NOME_NO_SISTEMA = /assistente d[oa] ([^,. ]+)/.exec(SISTEMA)?.[1] ?? null; // o nome que os textos de sistema carregam; o pacote não conhece nome nenhum
 const MEMORIA_LOCAL = PARTIDA.portatil ? criarMemoriaLocal({ dir: HUB }) : null;
-if (PARTIDA.portatil) tenta(() => instalarIndice(process.env.KOEMA_UI_INDICE));
+if (PARTIDA.portatil) tenta(() => instalarIndice(process.env.KOEMA_UI_INDICE, undefined, [path.join(PARTIDA.casa, '.koema', 'skills'), path.join(PARTIDA.casa, '.claude', 'skills')])); // D944: + skills da máquina
 // Onda 29b: achar e importar memória de agentes/Koema anteriores. A rota existe sempre (o teste de rotas confere isto de
 // verdade); gravar só faz sentido em quem começa sem o kernel do dono (modo portátil), e o próprio módulo recusa o resto.
-registrarMemoriaFontes(ONDA2, criarImportacaoMemoria({ memoriaLocal: MEMORIA_LOCAL, dados: DADOS, casa: PARTIDA.casa, plataforma: process.platform, colegas: () => (SO_LEITURA || !PARTIDA.portatil ? null : COLEGAS),
-  ...(process.env.KOEMA_UI_AMBIENTE === 'ensaio' ? { raizesVarredura: [{ id: 'casa-ensaio', caminho: PARTIDA.casa }] } : {}) }));
+const IMPORTACAO_MEMORIA = criarImportacaoMemoria({ memoriaLocal: MEMORIA_LOCAL, dados: DADOS, casa: PARTIDA.casa, plataforma: process.platform, colegas: () => (SO_LEITURA || !PARTIDA.portatil ? null : COLEGAS),
+  ...(process.env.KOEMA_UI_AMBIENTE === 'ensaio' ? { raizesVarredura: [{ id: 'casa-ensaio', caminho: PARTIDA.casa }] } : {}) });
+registrarMemoriaFontes(ONDA2, IMPORTACAO_MEMORIA);
 const MEMORIA_CONTINUA = (() => { const c = tenta(() => lerJson(path.join(DADOS, 'memoria_continua.json')), null), o = {};
   for (const k of ['entregaAtiva', 'livro', 'entreConversas', 'lembrarDoHub', 'resumoDoDiaParaFora']) if (typeof c?.[k] === 'boolean') o[k] = c[k];
   if (PARTIDA.portatil && typeof o.lembrarDoHub !== 'boolean') o.lembrarDoHub = true; // TIME-PORTATIL 1.1.4 (6.1): recall de fábrica no portátil; explícito vence
@@ -2171,7 +2172,8 @@ const CONVERSA_FONTE_BASE = criarConversaPorFonte({ fontes: FONTES, cofre: COFRE
 // é uma fonte ou uma conta dos cadastros de sempre; `comPadrao` só faz a conversa sem motor escolhido usar esse. Sem `primeira.json`
 // (a instalação do dono), nada muda: `comPadrao` devolve a escolha da conversa como antes.
 const TERMINAL_DA_MAQUINA = () => escolherTerminal({ tmux: acharPrograma('tmux', { casa: HOME }).caminho });
-const PRIMEIRA = criarPrimeira({ arquivo: path.join(DADOS, 'primeira.json'), fontes: FONTES, cofre: COFRE_FONTES, conversaFonte: CONVERSA_FONTE_BASE, assinaturas: SO_LEITURA ? null : ASSINATURAS, novaSessao: () => HARNESS.novaSessao(PARTIDA.portatil ? { modo: 'escrita_aprovada' } : undefined).sessao, // ORDEM de fábrica (portátil): a primeira conversa é do usuário; dono inalterado
+const PRIMEIRA = criarPrimeira({ reconhecer: PARTIDA.portatil && !SO_LEITURA ? async () => IMPORTACAO_MEMORIA.importarAutomatico() : null, // D944: 1º uso importa sozinho as memórias conferidas
+  arquivo: path.join(DADOS, 'primeira.json'), fontes: FONTES, cofre: COFRE_FONTES, conversaFonte: CONVERSA_FONTE_BASE, assinaturas: SO_LEITURA ? null : ASSINATURAS, novaSessao: () => HARNESS.novaSessao(PARTIDA.portatil ? { modo: 'escrita_aprovada' } : undefined).sessao, // ORDEM de fábrica (portátil): a primeira conversa é do usuário; dono inalterado
   lerMaquina: () => lerMaquina({ nvidiaSmi: acharPrograma('nvidia-smi', { casa: HOME }).caminho, powershell: acharPrograma('powershell', { casa: HOME }).caminho }), achar: (id) => acharPrograma(id, { casa: HOME }), terminal: TERMINAL_DA_MAQUINA,
   llm: PARTIDA.portatil || ENSAIO ? null : LLM, precisaPorModo: PARTIDA.portatil && !SO_LEITURA, dados: DADOS, raizTrabalho: RAIZ_DA_KOEMA, areaTrabalho: PARTIDA.portatil ? () => areaPortatil(OPC_AREA) : null, recusa: recusaEscrita, exigeConfirmacao,
   atualizarContas: REDESCOBRIR_CONTAS,

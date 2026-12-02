@@ -76,13 +76,31 @@ export function criarImportacaoMemoria({ memoriaLocal, dados, casa, plataforma =
       `Identidade do lote conferido: ${sha(JSON.stringify(aceitas.map(nota => [nota.caminho, nota.conteudo])))}`,
     ].join('\n');
     exigeConfirmacao(corpo, resumo);
+    return gravarLote(fontes, aceitas, quarentena, recusadas);
+  }
+
+  function gravarLote(fontes, aceitas, quarentena, recusadas, extra = {}) {
     if (!aceitas.length) return { feito: 'Importação de memória: nada para gravar (só quarentena ou credencial)', importadas: 0, quarentena: quarentena.length, recusadas_credencial: recusadas.length, lote: null };
     const lote = crypto.randomBytes(8).toString('hex');
     const notas = aceitas.map((n) => memoriaLocal.guardar({ titulo: `${n.programa}: ${n.titulo}`, conteudo: `Importado de ${n.programa} (${n.caminho}).\n\n${n.conteudo}`, tipo: n.origem }));
     const m = lerManifesto();
-    m.lotes[lote] = { em: new Date().toISOString(), fontes: fontes.map((f) => f.id), notas: notas.map((n) => n.id) };
+    m.lotes[lote] = { em: new Date().toISOString(), fontes: fontes.map((f) => f.id), notas: notas.map((n) => n.id), ...extra };
     gravaManifesto(m);
     return { feito: `Importação de memória: ${notas.length} ${notas.length === 1 ? 'nota gravada' : 'notas gravadas'}`, importadas: notas.length, quarentena: quarentena.length, recusadas_credencial: recusadas.length, lote };
+  }
+
+  // D944 · primeiro uso: importa sozinho TODAS as fontes de formato conferido que existem (depois da cópia de segurança, feita
+  // por quem chama). Roda uma vez só (marca no manifesto); a mesma segurança da importação manual (quarentena, credencial) vale,
+  // e o lote sai marcado `automatico`, desfazível pela rota de sempre. Listagens (skills/agentes) não viram nota: vão pelo índice.
+  function importarAutomatico() {
+    if (!memoriaLocal) return { importadas: 0, motivo: 'sem memória local (não é o modo portátil)' };
+    const m0 = lerManifesto();
+    if (m0.automatico) return { importadas: 0, ja_feito: m0.automatico };
+    const fontes = descobrirFontesMemoria({ casa, plataforma }).filter((f) => f.existe && f.formato === 'conferido' && f.tipo !== 'listagem');
+    const lidas = fontes.map((f) => tenta(() => ({ fonte: f, ...aplicarSeguranca(lerFonte(f)) }), null)).filter(Boolean);
+    const r = gravarLote(lidas.map((l) => l.fonte), lidas.flatMap((l) => l.aceitas), lidas.flatMap((l) => l.quarentena), lidas.flatMap((l) => l.recusadasPorCredencial), { automatico: true });
+    const m = lerManifesto(); m.automatico = { em: new Date().toISOString(), lote: r.lote, importadas: r.importadas }; gravaManifesto(m);
+    return { ...r, fontes: lidas.map((l) => l.fonte.id) };
   }
 
   // ── Skills e agentes do Claude Code: empacota como "plugin" e entrega o zip pronto para a tela mandar ao IMPORTADOR DE
@@ -155,7 +173,7 @@ export function criarImportacaoMemoria({ memoriaLocal, dados, casa, plataforma =
     return { feito: `Importação desfeita: ${l.notas.length} ${l.notas.length === 1 ? 'nota removida' : 'notas removidas'}`, removidas: l.notas.length };
   }
 
-  return { mapa, previa, importar, desfazer, pacoteHabilidades, importarColegas, buscarNoComputador,
+  return { mapa, previa, importar, importarAutomatico, desfazer, pacoteHabilidades, importarColegas, buscarNoComputador,
     varredura: () => ({ ...varredura.estado(), raizesDisponiveis: varredura.raizes() }),
     pararVarredura: () => varredura.parar(), esperarVarredura: () => varredura.esperar(),
     lotes: () => Object.entries(lerManifesto().lotes).map(([id, l]) => ({ id, ...l })) };

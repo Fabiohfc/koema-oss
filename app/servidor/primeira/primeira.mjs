@@ -249,6 +249,9 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
     if (d.teste?.ok !== true) recusa(409, 'falta o teste do motor passar');
     if (c.papel != null && !Object.hasOwn(PAPEIS, c.papel)) recusa(400, `área: ${Object.keys(PAPEIS).join(', ')}`);
     padroes({ aplicar: true });
+    // D944: todo caminho de conclusão (conta, chave ou modelo local) passa pelo reconhecimento, sempre depois da cópia de segurança
+    // (as duas só agem uma vez). Falha aqui nunca impede concluir: a importação manual continua na tela de memórias anteriores.
+    if (reconhecer) try { copiaDeSeguranca(); Promise.resolve(reconhecer({ casa, copia: ler().copia_seguranca })).catch(() => {}); } catch { /* sem cópia, sem importação */ }
     const pasta = pastaDeTrabalho();
     const sessao = novaSessao();
     grava({ concluida: true, passo: 'pronto', papel: c.papel ?? d.papel ?? null, concluida_em: new Date(agora()).toISOString(), consentidas: d.motor.local ? d.consentidas || [] : [...new Set([...(d.consentidas || []), sessao])].slice(-1000) });

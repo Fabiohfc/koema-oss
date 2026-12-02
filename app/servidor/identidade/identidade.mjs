@@ -141,12 +141,30 @@ export function habilidadesDoPacote(pacote = PACOTE) {
  *  vai na coluna PATH: no arquivo que acompanha o pacote, o caminho relativo; no índice instalado nos dados, o absoluto desta instalação. */
 export function gerarIndice(habilidades = habilidadesDoPacote(), caminho = (h) => `habilidades/${h.pasta}/SKILL.md`) {
   const sem = (s) => String(s).replace(/[\t\r\n]+/g, ' ').trim();
-  return ['#TYPE\tNAME\tSCOPE\tCATEGORY\tDESC\tPATH', ...habilidades.map((h) => ['skill', h.nome, 'pacote-inicial', h.categoria, sem(h.descricao), caminho(h)].map(sem).join('\t'))].join('\n') + '\n';
+  return ['#TYPE\tNAME\tSCOPE\tCATEGORY\tDESC\tPATH', ...habilidades.map((h) => ['skill', h.nome, h.escopo || 'pacote-inicial', h.categoria, sem(h.descricao), caminho(h)].map(sem).join('\t'))].join('\n') + '\n';
 }
 
-/** Grava o índice nos dados do app (só quando mudou). Chamado na partida do modo portátil: o catálogo deixa de estar vazio. */
-export function instalarIndice(destino, pacote = PACOTE) {
-  const texto = gerarIndice(habilidadesDoPacote(pacote), (h) => h.arquivo);
+/** D944 · skills que a pessoa já tem na máquina (`<raiz>/<nome>/SKILL.md`). Só lê a capa; pasta ausente, link simbólico ou arquivo ilegível ficam de fora. */
+export function habilidadesDaMaquina(raizes = []) {
+  const saida = [];
+  for (const raiz of raizes) {
+    let itens = []; try { itens = fs.readdirSync(raiz, { withFileTypes: true }); } catch { continue; }
+    for (const e of itens) {
+      if (!e.isDirectory()) continue;
+      const arquivo = path.join(raiz, e.name, 'SKILL.md');
+      let texto; try { if (!fs.lstatSync(arquivo).isFile()) continue; texto = ler(arquivo); } catch { continue; }
+      const c = capa(texto);
+      saida.push({ nome: c.nome || e.name, pasta: e.name, descricao: c.descricao, categoria: c.categoria || 'geral', arquivo, escopo: 'maquina' });
+    }
+  }
+  return saida;
+}
+
+/** Grava o índice nos dados do app (só quando mudou). Chamado na partida do modo portátil: o catálogo deixa de estar vazio.
+ *  `extras`: pastas de skills da máquina (D944); nome repetido fica com a primeira ocorrência, e o pacote vem antes. */
+export function instalarIndice(destino, pacote = PACOTE, extras = []) {
+  const vistos = new Set(), todas = [...habilidadesDoPacote(pacote), ...habilidadesDaMaquina(extras)].filter((h) => !vistos.has(h.nome) && vistos.add(h.nome));
+  const texto = gerarIndice(todas, (h) => h.arquivo);
   let atual = null; try { atual = ler(destino); } catch { /* ainda não existe */ }
   if (atual !== texto) { fs.mkdirSync(path.dirname(destino), { recursive: true, mode: 0o700 }); fs.writeFileSync(`${destino}.tmp`, texto, { mode: 0o600 }); fs.renameSync(`${destino}.tmp`, destino); }
   return destino;
