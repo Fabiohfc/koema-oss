@@ -435,9 +435,9 @@ test('S4 · tipo não texto, tamanho acima do limite, segredo no conteúdo, pend
   assert.equal(ultima(p).ok, false);
   p = await m.turno(s, [chama('criar_pendencia', { texto: m.quadro.pendencias[0].texto })], [diz('ok')]);
   assert.match(ultima(p).recusada, /já está no quadro/);
-  while (m.quadro.pendencias.length < 12) m.quadro.pendencias.push({ texto: `antiga ${m.quadro.pendencias.length}` });
+  while (m.quadro.pendencias.length < 30) m.quadro.pendencias.push({ texto: `antiga ${m.quadro.pendencias.length}` }); // D959: teto 12→30
   p = await m.turno(s, [chama('criar_pendencia', { texto: 'Mais uma pendência' })], [diz('ok')]);
-  assert.match(ultima(p).recusada, /apagaria a mais antiga/); assert.equal(m.quadro.pendencias.length, 12);
+  assert.match(ultima(p).recusada, /apagaria a mais antiga/); assert.equal(m.quadro.pendencias.length, 30);
   p = await m.turno(s, [{ tipo: 'chamada', nome: 'gravar_arquivo', args: '{"caminho": "x.md", ' }], [diz('ok')]);
   assert.match(ultima(p).recusada, /argumentos inválidos/, 'JSON de argumentos quebrado é recusado');
 });

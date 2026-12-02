@@ -1240,11 +1240,29 @@ export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSes
     if (log.eventos().some(e => e.turn === turno && e.type === 'ui.imagem')) return null;
     return inventarioDoTurno(log, turno)?.alvo ?? null;
   }
+  // D959: teto proporcional à janela para motores de assinatura/API com janela grande; motor local mantém 64 KB.
+  // O motor é identificado pelo último evento `ui.fonte` (fonte externa) ou `ui.resposta` (modelo local) registrado antes deste turno.
+  function tetoPorMotor(eventos) {
+    if (limitePedidoPorSessao) {
+      const especifico = limitePedidoPorSessao(eventos[0]?.session_id);
+      if (Number.isSafeInteger(especifico) && especifico >= 12000 && especifico <= 1048576) return especifico;
+    }
+    for (let i = eventos.length - 1; i >= 0; i--) {
+      const e = eventos[i];
+      if (e.type === 'ui.fonte' && e.payload?.nome) {
+        const nome = String(e.payload.nome).toLowerCase();
+        // Motores de assinatura/API com janela grande: Claude, GPT/Codex/OpenAI, Gemini.
+        if (/claude|gpt|codex|openai|gemini/.test(nome)) return Math.min(409600, 1048576);
+        return cfg.tetoPedidoBytes;
+      }
+      if (e.type === 'ui.resposta' && e.payload?.modelo) return cfg.tetoPedidoBytes; // modelo local
+    }
+    return cfg.tetoPedidoBytes; // motor desconhecido: conserva o padrão
+  }
   function prepararPedido({ log, turno, sistema, ferramentas, reduzir = false }) {
     const eventos = log.eventos();
     const anterior = eventos.findLast(evento => evento.type === 'model.context_budget')?.payload;
-    const especifico = limitePedidoPorSessao?.(eventos[0]?.session_id);
-    const tetoBase = Number.isSafeInteger(especifico) && especifico >= 12000 && especifico <= 1048576 ? especifico : cfg.tetoPedidoBytes;
+    const tetoBase = tetoPorMotor(eventos);
     const tetoAtual = Math.min(tetoBase, anterior?.maxBytes || tetoBase);
     const maxBytes = reduzir ? Math.max(12000, Math.floor(tetoAtual * 0.6)) : tetoAtual;
     const bytes = mensagens => Buffer.byteLength(JSON.stringify({ mensagens, ferramentas }), 'utf8') + cfg.reservaAdaptadorBytes;
@@ -1274,8 +1292,13 @@ export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSes
     const tetoResumos = Math.min(cfg.tetoResumos, Math.floor(maxBytes * 0.35)), listas = Math.min(cfg.listas, 6);
     const politica = { maxBytes, tetoResumos, listas, origem: reduzir ? 'rejeicao_do_provedor' : 'orcamento_preventivo' };
     let mensagens = original, escolhidos = null;
+    // D959: a compactação nunca resume resultados de ferramenta do turno atual. O corte é limitado à fronteira do turno corrente;
+    // se mesmo com esse limite o pedido não couber, o erro explícito já existente é mantido (linha ~1287).
+    const inicioTurnoAtual = eventos.findIndex(e => e.turn === turno);
+    const limiteTurnoAtual = inicioTurnoAtual >= 0 ? inicioTurnoAtual : eventos.length;
     for (const cauda of [cfg.cauda, 12, 6, 2, 0].filter((valor, indice, todos) => todos.indexOf(valor) === indice).sort((esquerda, direita) => direita - esquerda)) {
-      const corte = Math.max(segmentos(eventos).at(-1)?.ate || 0, fronteira(eventos, cauda));
+      const corteBruto = Math.max(segmentos(eventos).at(-1)?.ate || 0, fronteira(eventos, cauda));
+      const corte = Math.min(corteBruto, limiteTurnoAtual);
       const compactado = corte > 0 ? carga(eventos, 'D', 1, corte) : null;
       const adicionais = [
         ...(compactado ? [{ type: 'context.compacted', payload: compactado }] : []),

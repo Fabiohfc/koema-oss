@@ -21,7 +21,7 @@ export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = n
     async ler(nome) { const t = await ver(nome), r = await lerSessao(t.nome, { tmux, manifesto: () => [t.nome] }); return { ...t, tela: r.tela, visto: r.visto, precisa: r.precisa }; },
     // Mesma régua de `sessao.enviar`: texto de uma linha sem caractere de controle, teclas de lista fechada.
     validar(texto = '', teclas = []) {
-      if (typeof texto !== 'string' || texto.length > 2000 || /[\u0000-\u001f\u007f]/.test(texto)) recusa(400, 'texto: até 2.000 caracteres, em uma linha (Enter vai como tecla)');
+      if (typeof texto !== 'string' || texto.length > 2000 || /[\u0000-\u001f\u007f]/.test(texto)) recusa(400, 'texto: até 2.000 caracteres, em uma linha (Enter vai como tecla). Para comandos maiores: divida em várias chamadas (uma linha por chamada) ou grave o script num arquivo com gravar_arquivo e execute-o com terminal_enviar.');
       if (!Array.isArray(teclas) || teclas.length > 8 || !teclas.every((k) => TECLAS.has(k))) recusa(400, `teclas permitidas: ${[...TECLAS].join(', ')}`);
       if (!texto && !teclas.length) recusa(400, 'nada a enviar');
       return { texto, teclas };
