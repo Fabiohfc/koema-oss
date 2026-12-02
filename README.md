@@ -141,4 +141,4 @@ Projeto pessoal em evolução rápida, com código e comentários em português.
 
 ## Licença
 
-[MIT](LICENSE) © 2026 Fábio Chagas
+[MIT](LICENSE) © 2026 Fábio Chagas. Componentes de terceiros mantêm suas respectivas licenças e avisos. As regras de design adaptadas do Open Design estão identificadas em [NOTICE](app/servidor/design/regras/NOTICE.md) e acompanham a [licença Apache 2.0](app/servidor/design/regras/LICENSE-OpenDesign.txt).
