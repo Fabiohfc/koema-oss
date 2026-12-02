@@ -1429,6 +1429,12 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         exigeConfirmacao({ confirmacao: texto }, a.texto);
         s.log.acrescenta('plan.decided', { id: a.id, decision: 'approved', texto: a.texto, sha: a.sha }, { origem: 'tela' });
         s.log.acrescenta('todo.set', { itens: a.passos.map((x) => ({ texto: x.texto, escreve: x.escreve })), origem: 'plano', plano: a.id }, { origem: 'tela' });
+        // Com /objetivo ativo, aprovar o plano é o sinal para executar: sem isso a conversa ficava parada depois do clique.
+        const obj = objetivoAtivo(s);
+        if (obj && proj(s).status === 'idle' && !ocupado && !decisaoPendente(proj(s))) {
+          s.retomadasAuto = 0;
+          iniciaRetomada(s, `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
+        }
       } else if (decisao === 'recusar') {
         if (a.estado !== 'proposto') recusa(409, `o plano já está ${a.estado}`);
         s.log.acrescenta('plan.decided', { id: a.id, decision: 'rejected', ...(n ? { nota: n } : {}) }, { origem: 'tela' });

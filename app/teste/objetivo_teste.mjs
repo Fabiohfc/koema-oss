@@ -158,6 +158,22 @@ test('juiz aceita JSON dentro de texto e não registra mensagem extra', async t 
   assert.ok(confirmacao);
   m.h.decidirPlano(m.s, { plano: plano.id, decisao: 'aprovar', texto: confirmacao });
   assert.equal(m.h.desde(m.s).projecoes.objetivo.estado, 'andando');
-  m.h.enviar(m.s, 'Continue'); await m.aguarda();
+  await m.aguarda(); // aprovar já abre o turno de execução (antes exigia mandar 'Continue')
   assert.ok(m.eventos().some(e => e.type === 'objetivo.juiz'));
  });
+
+test('objetivo em modo plano: aprovar o plano abre o turno de execução na hora', async t => {
+  const plano = { titulo: 'Relatório', passos: [{ texto: 'Gravar o relatório', escreve: ['relatorio.md'] }], pendencias: [], riscos: [] };
+  const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: n => n === 1 ? [{ tipo: 'chamada', nome: 'propor_plano', args: JSON.stringify(plano) }] : [texto('Executando.')] });
+  m.h.planejar(m.s, true);
+  m.objetivo(); await m.aguarda();
+  const a = m.h.desde(m.s).projecoes.plano.atual;
+  assert.equal(a.estado, 'proposto');
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start').length, 1, 'plano pendente segura a retomada');
+  let token; try { m.h.decidirPlano(m.s, { plano: a.id, decisao: 'aprovar' }); } catch (e) { token = clica(e.extra); }
+  m.h.decidirPlano(m.s, { plano: a.id, decisao: 'aprovar', texto: token }); await m.aguarda();
+  const inicios = m.eventos().filter(e => e.type === 'turn.start');
+  assert.equal(inicios.length, 2);
+  assert.equal(inicios[1].payload.cliente.id, 'continua_auto');
+  assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /^Plano aprovado/);
+});
