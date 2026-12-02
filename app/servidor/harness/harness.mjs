@@ -800,6 +800,17 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       }
     } else {
       if (c.aprovacao.escolha === 'negar') return termina(false, { negado: true, por: c.aprovacao.por, resumo: c.aprovacao.por === 'prazo' ? 'negado por prazo' : 'negado', saida: JSON.stringify({ ok: false, erro: c.aprovacao.por === 'prazo' ? 'negado: o prazo de aprovação venceu' : 'negado pela pessoa' }) });
+      // Item 1: prazo vencido não vira "negar". O turno encerra como "aguardando", a fila pausa e o cartão segue pendente até o dono responder.
+      if (c.aprovacao.por === 'prazo') {
+        s.log.acrescenta('approval.waiting_prazo', { id: c.pedido, call_id: c.id }, { turno });
+        clearTimeout(s.timer);
+        fechaPendentes(s, turno, { pulada: true, resumo: 'aguardando aprovação do dono (prazo vencido)' });
+        s.fila = [];
+        encerraTurno(s, turno, { reason: 'waiting_approval', aguardando: c.pedido, retomada: true }, 'servidor');
+        const p = proj(s);
+        if (p.fila.itens.length && !p.fila.pausada) s.log.acrescenta('inbox.paused', { motivo: 'aprovacao_pendente' });
+        return undefined;
+      }
       // O texto é recalculado agora, do pedido e do estado real: se mudou desde o que o Fábio leu, a aprovação não vale.
       try { aprov.consumir(c.pedido, prep.resumo); } catch (e) { if (!(e instanceof Recusa)) throw e; return nega(e.message, e.status); }
     }
@@ -868,7 +879,20 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           if (r === 'plano') return fim('completed'); // o plano é a saída do turno; o que vinha depois na mesma resposta não roda
         }
         if (s.ctl.signal.aborted || s.guia) return fim(parada());
-        if (s.passos >= L.passos) return fim('error', `teto de ${L.passos} passos por turno`);
+        // Item 3: limite de passos não é fim — com trabalho em curso, retoma automaticamente (mesmo teto do item 2).
+        if (s.passos >= L.passos) {
+          const ev = s.log.eventos(), temTarefa = ev.some(e => e.type === 'task.marked' || e.type === 'plan.proposed'), tarefaConcluida = ev.some(e => e.type === 'task.closed');
+          if (temTarefa && !tarefaConcluida) {
+            const retomadas = (s.retomadasAuto || 0) + 1;
+            if (retomadas <= (L.retomadasMax ?? 5)) {
+              s.retomadasAuto = retomadas;
+              s.log.acrescenta('turn.end', { reason: 'passos_excedidos_retomada', retomada: true, tentativa: retomadas }, { turno });
+              depoisDoTurno(s, 'completed');
+              return undefined;
+            }
+          }
+          return fim('error', `teto de ${L.passos} passos por turno`);
+        }
         if (agora() - s.t0 > L.ms) return fim('error', 'teto de tempo por turno');
         s.passos++;
         // Antes inclusive de resumo/compactação: contexto privado nunca troca de rota.
@@ -1058,12 +1082,29 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     return turno;
   }
   // Fim de turno: mensagem guiada entra já; senão, turno CONCLUÍDO puxa a próxima da fila. Parada, erro e queda PAUSAM a fila (não descartam).
+  // Item 2: turno concluído com tarefas abertas dispara retomada automática com teto de segurança.
   function depoisDoTurno(s, reason) {
     const guia = s.guia, f = proj(s).fila;
     s.guia = null;
     const it = guia ? f.itens.find((x) => x.id === guia) : (reason === 'completed' && !f.pausada ? f.itens[0] : null);
     if (it) entra(s, it, guia ? 'guiar' : 'fila');
     else if (f.itens.length && !f.pausada) s.log.acrescenta('inbox.paused', { motivo: reason === 'interrupted' ? 'parar' : reason === 'error' ? 'erro' : reason });
+    // Item 2: turno concluído sem mensagem na fila e com tarefas abertas → retomada automática
+    else if (reason === 'completed' && !f.pausada) {
+      const ev = s.log.eventos(), temTarefa = ev.some(e => e.type === 'task.marked' || e.type === 'plan.proposed'), tarefaConcluida = ev.some(e => e.type === 'task.closed');
+      if (temTarefa && !tarefaConcluida) {
+        const objetivo = ev.findLast(e => e.type === 'task.marked')?.payload?.proximo || '(tarefa em andamento)';
+        const retomadas = (s.retomadasAuto || 0) + 1;
+        if (retomadas <= (L.retomadasMax ?? 5)) {
+          s.retomadasAuto = retomadas;
+          const texto = `Retomando de onde parei: ${objetivo}`;
+          s.log.acrescenta('turn.start', { modo: proj(s).modo, cliente: { id: 'retomada_auto', tipo: 'automação' }, tentativa: retomadas }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
+          s.log.acrescenta('message.user', { text: texto, entrega: 'fila' }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
+          roda(s, proj(s).turnos.length + 1);
+          return;
+        }
+      }
+    }
   }
   // Turno parado num pedido de aprovação e o Fábio parou ou guiou: o pedido fecha negado e as chamadas ficam como não executadas.
   function encerraEsperando(s, p, turno, por) {
