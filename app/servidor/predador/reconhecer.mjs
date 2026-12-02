@@ -7,7 +7,7 @@ import fsReal from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { sha, recusa, tenta } from '../onda2/comum.mjs';
+import { sha, recusa, tenta, abreSemLink } from '../onda2/comum.mjs';
 import { detectar } from '../modelos/escolher.mjs'; // a régua de confidencial é a da D494, por importação
 import { eSegredo } from '../onda1/arquivos.mjs';
 import { proibido } from '../harness/ferramentas.mjs';
@@ -152,7 +152,7 @@ export function criarReconhecedor({ fs = fsReal, home = os.homedir(), raizesKoem
   function arquivo(caminho, st) {
     const r = base('arquivo'); r.tamanho = st.size;
     if (st.mode & 0o111) r.risco.push('bit_de_execucao');
-    const fd = fs.openSync(caminho, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const fd = abreSemLink(caminho, fs.constants.O_RDONLY);
     try {
       if (!fs.fstatSync(fd).isFile()) recusa(400, 'o alvo não é um arquivo comum');
       const le = (pos, n) => { const b = Buffer.alloc(Math.max(0, n)); return b.subarray(0, n > 0 ? fs.readSync(fd, b, 0, n, pos) : 0); };

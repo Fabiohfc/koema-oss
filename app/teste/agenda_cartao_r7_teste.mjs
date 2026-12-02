@@ -29,7 +29,7 @@ function criarPerfil(t) {
   const dir = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'agenda-r7-')));
   // Windows não apaga banco aberto (EBUSY): quem abrir o banco no caso registra o fechamento aqui, que roda antes do rm.
   const fechar = [];
-  t.after(() => { for (const f of fechar.splice(0)) f(); fs.rmSync(dir, { recursive: true, force: true }); });
+  t.after(async () => { for (const f of fechar.splice(0)) await f(); fs.rmSync(dir, { recursive: true, force: true }); });
   for (const nome of ['sessoes', 'trabalho']) fs.mkdirSync(join(dir, nome), { mode: 0o700 });
   for (const id of [A, B]) {
     const eventos = ['session.meta', 'message.user', 'task.marked'].map((type, i) => ({
@@ -80,13 +80,14 @@ function ponte(dir) {
   return { h, pedir, emitir, gravar, outraTela };
 }
 
-async function emissorRemoto(t, dir) {
+async function emissorRemoto(fechar, dir) {
   const p = fork(new URL(import.meta.url), ['--emissor', dir], {
     cwd: dir, env: { HOME: dir, PATH: process.env.PATH }, execArgv: [],
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
   });
   const saida = once(p, 'exit');
-  t.after(async () => { if (p.exitCode === null && !p.signalCode) p.kill(); await saida; });
+  // o filho roda com cwd na pasta e segura o banco: no Windows ele precisa sair ANTES do rm (EBUSY), e vivo prende o arquivo de teste
+  fechar.push(async () => { if (p.exitCode === null && !p.signalCode) p.kill(); await saida; });
   async function chamar(comando) {
     const mensagem = once(p, 'message');
     p.send(comando);
@@ -116,7 +117,7 @@ async function caso(t, modo) {
   });
   const p = ponte(dir), avisos = [];
   for (const id of [A, B]) p.h.assinar(id, m => { if (m.evento) avisos.push(m.evento); });
-  const remoto = modo === 'instância' ? await emissorRemoto(t, dir) : null;
+  const remoto = modo === 'instância' ? await emissorRemoto(fechar, dir) : null;
   // No desktop, confirmar:liberar atesta o remetente pelo segredo do webContents,
   // foco e ativação. O POST do main leva a chave do app e omite x-koema-origem.
   // Vincular o pedido aberto a esse webContents na liberação é um contrato separado.

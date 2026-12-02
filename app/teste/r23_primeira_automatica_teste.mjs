@@ -237,9 +237,10 @@ test('r23 · Claude instalado depois do app aberto é achado sem reiniciar (list
   const ref = lanc.slice(); const env = { PATH: bin };
   atualizarLista(ref, lanc, { env, instalado: (p) => fs.existsSync(p) });
   assert.equal(ref[1].onde, null);
-  fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\n', { mode: 0o755 });
+  const instalado = path.join(bin, process.platform === 'win32' ? 'claude.exe' : 'claude'); // Windows: executável é o que tem extensão do PATHEXT
+  fs.writeFileSync(instalado, '#!/bin/sh\n', { mode: 0o755 });
   atualizarLista(ref, lanc, { env });
-  assert.equal(ref[1].bin, path.join(bin, 'claude')); assert.equal(ref[1].onde, 'PATH'); assert.equal(ref.length, 2, 'mesma lista, mesmo tamanho');
+  assert.equal(ref[1].bin, instalado); assert.equal(ref[1].onde, 'PATH'); assert.equal(ref.length, 2, 'mesma lista, mesmo tamanho');
 });
 
 test('r23 · Windows: o Claude Code nativo (%USERPROFILE%\\.local\\bin\\claude.exe) é lugar conhecido', () => {

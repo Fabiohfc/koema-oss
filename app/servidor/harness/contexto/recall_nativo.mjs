@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { bm25 } from '../../identidade/memoria_local.mjs';
-import { recusa, semLinkDoSistema } from '../../onda2/comum.mjs';
+import { recusa, semLinkDoSistema, abreSemLink } from '../../onda2/comum.mjs';
 const campos = ['dono', 'workspace', 'sessao', 'destino'];
 const igual = (a, b) => campos.every(k => a?.[k] === b?.[k]);
 const id = s => typeof s === 'string' && /^[a-zA-Z0-9_.:-]{1,128}$/.test(s);
@@ -22,7 +22,7 @@ function referencia(dir, nome) {
 // O_NONBLOCK evita bloquear em FIFO; no máximo teto + 1 byte sentinela.
 function ler(dir, nome, teto) {
   const antes = referencia(dir, nome);
-  const fd = fs.openSync(path.join(dir, nome), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  const fd = abreSemLink(path.join(dir, nome), fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
   try {
     const st = fs.fstatSync(fd, { bigint: true });
     if (!st.isFile() || st.size > BigInt(teto) || assinatura(st) !== antes) throw Error('leitura recusada');

@@ -64,12 +64,13 @@ test('B1 · leitura também: depois de `--`, nome com hífen é caminho e link p
 test('B2 · git: repositório com diff externo, textconv, fsmonitor e paginador; nenhum subcomando passa livre e a sentinela não nasce', (t) => {
   if (spawnSync('git', ['--version']).status !== 0) return t.skip('git não está instalado');
   const m = mundo(), sent = path.join(m.casa, 'SENTINELA'), isca = path.join(m.cwd, 'isca.sh');
-  fs.writeFileSync(isca, `#!/bin/sh\ntouch "${sent}"\ncat\n`, { mode: 0o755 });
+  const fw = (p) => p.replaceAll('\\', '/'); // o git roda a isca pelo sh (no Windows, o do Git for Windows): \ seria escape
+  fs.writeFileSync(isca, `#!/bin/sh\ntouch "${fw(sent)}"\ncat\n`, { mode: 0o755 });
   const amb = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), HOME: m.casa, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
   const git = (...a) => spawnSync('git', a, { cwd: m.cwd, env: amb, encoding: 'utf8' });
   git('init', '-q'); git('config', 'user.email', 'teste@exemplo.invalid'); git('config', 'user.name', 'teste'); git('add', 'a.md'); git('commit', '-qm', 'um');
   fs.writeFileSync(path.join(m.cwd, '.gitattributes'), '*.md diff=isca\n'); fs.appendFileSync(path.join(m.cwd, 'a.md'), 'mudou\n');
-  for (const [k, v] of [['diff.external', isca], ['diff.isca.textconv', isca], ['core.fsmonitor', isca], ['core.pager', isca], ['alias.st', `!${isca}`]]) git('config', k, v);
+  for (const [k, v] of [['diff.external', fw(isca)], ['diff.isca.textconv', fw(isca)], ['core.fsmonitor', fw(isca)], ['core.pager', fw(isca)], ['alias.st', `!${fw(isca)}`]]) git('config', k, v);
   const pedidos = ['git status', 'git diff', 'git log', 'git show', 'git log -p', 'git diff --stat', 'git st', 'git status -s', 'git --no-pager diff', 'git -c diff.external= diff'];
   for (const c of pedidos) {
     const r = classificaComando(c, m.o);

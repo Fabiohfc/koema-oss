@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { lerZip } from '../personalizar/zip.mjs';
 import { analisar } from '../conexoes/verificacao.mjs';
 import { enderecoRemoto } from '../git/git.mjs';
-import { recusa, sha, exigeConfirmacao, tokenInterno, semLinkDoSistema } from '../onda2/comum.mjs';
+import { recusa, sha, exigeConfirmacao, tokenInterno, semLinkDoSistema, abreSemLink } from '../onda2/comum.mjs';
 import { validarManifesto } from './mods.mjs';
 import { verificarMod } from './verificacao.mjs';
 import { exigeArvoreSemLinks } from './armazenamento.mjs';
@@ -37,7 +37,7 @@ function semLink(p) {
 }
 function lerRegular(p, teto) {
   semLink(p);
-  const fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  const fd = abreSemLink(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
   try {
     const st = fs.fstatSync(fd);
     if (!st.isFile() || st.size > teto) falha('O arquivo é especial ou excede o tamanho permitido.');

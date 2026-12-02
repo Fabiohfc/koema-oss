@@ -376,7 +376,7 @@ if (process.argv[2] === '--caso') {
       const r = spawnSync(process.execPath, ['--permission', '--allow-fs-read=' + servidorDaCopia,
         '--allow-fs-read=' + arquivo, '--allow-fs-read=' + casa, '--allow-fs-write=' + casa, arquivo, '--caso', nome], {
         cwd: casa, timeout: 12_000, stdio: ['ignore', 'ignore', 'inherit'],
-        env: { HOME: casa, TMPDIR: casa, XDG_RUNTIME_DIR: casa, PATH: em('sem-programas'),
+        env: { HOME: casa, USERPROFILE: casa, TMPDIR: casa, // USERPROFILE: a casa do os.homedir() no Windows XDG_RUNTIME_DIR: casa, PATH: em('sem-programas'),
           KOEMA_UI_CASA_REAL: '1', KOEMA_UI_AMBIENTE: 'ensaio', KOEMA_UI_PORT: new URL(PONTE).port, KOEMA_LLM_URL: MOTOR,
           KOEMA_MODELOS_POLITICA: em('politica.json'), KOEMA_MODELOS_SEMENTE: em('catalogo.json'),
           KOEMA_UI_SEM_DECISAO: '1', KOEMA_GATEWAY_PORT: '9', KOEMA_INBOX_PORTA: '9',

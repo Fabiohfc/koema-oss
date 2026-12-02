@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { criarCofreDocumentos } from '../servidor/documentos/cofre.mjs';
 import { criarCorpusTxt } from '../servidor/documentos/corpus_txt.mjs';
+const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
 
 const codifica = (nome, texto, opId=randomUUID()) => ({ nome, opId, base64:Buffer.from(texto).toString('base64') });
 const status = n => e => e.status === n;
@@ -27,7 +28,7 @@ function fixture(t) {
  };
 }
 
-test('retira um TXT por revisão sem perder o controle e restaura em geração nova',t=>{
+test('retira um TXT por revisão sem perder o controle e restaura em geração nova', { skip: SEM_COFRE },t=>{
  const abre=fixture(t), {corpus,drenar}=abre('a');
  const pedido=codifica('alvo.txt','alvo original');
  const d=corpus.ingerir(pedido), controle=corpus.ingerir(codifica('controle.txt','controle original'));
@@ -57,7 +58,7 @@ test('retira um TXT por revisão sem perder o controle e restaura em geração n
  assert.deepEqual(frio.corpus.trechos(controle.id,1,0),antes);
 });
 
-test('publicação atômica por geração e ponto de código, fila em série e opId idempotente',t=>{
+test('publicação atômica por geração e ponto de código, fila em série e opId idempotente', { skip: SEM_COFRE },t=>{
  const {corpus,passo,tarefas,drenar,arq}=fixture(t)('a');
  const puro='Á'.repeat(999)+'🍂\n'+('a'.repeat(999)+'\n').repeat(8)+'lima';
  const p=codifica('mesmo.txt','\ufeff'+puro.replaceAll('\n','\r\n'));
@@ -93,7 +94,7 @@ test('publicação atômica por geração e ponto de código, fila em série e o
  drenar();
 });
 
-test('TXT inválido não cria slot e teto por bytes e documentos é respeitado',t=>{
+test('TXT inválido não cria slot e teto por bytes e documentos é respeitado', { skip: SEM_COFRE },t=>{
  const {corpus,arq,drenar}=fixture(t)('a');
  for(const p of [codifica('a.txt',Buffer.from([0xff])),codifica('a.txt','x\x00y'),codifica('a.txt','\ufeff\r\n '),
   codifica('a/b.txt','ok'),codifica('a.md','ok'),codifica(' '.repeat(81)+'.txt','ok'),
@@ -108,7 +109,7 @@ test('TXT inválido não cria slot e teto por bytes e documentos é respeitado',
  drenar();assert.equal(corpus.listar().documentos.length,24);
 });
 
-test('perfil, somente leitura e restart preservam último índice sem reiniciar sozinhos',t=>{
+test('perfil, somente leitura e restart preservam último índice sem reiniciar sozinhos', { skip: SEM_COFRE },t=>{
  const abre=fixture(t), a=abre('a');
  const d=a.corpus.ingerir(codifica('a.txt','folha'));
  a.drenar();
@@ -137,7 +138,7 @@ test('perfil, somente leitura e restart preservam último índice sem reiniciar 
  assert.equal(a.corpus.listar().documentos[0].indexada,3);
 });
 
-test('rename recusado não publica trechos parciais e permite tentativa manual',t=>{
+test('rename recusado não publica trechos parciais e permite tentativa manual', { skip: SEM_COFRE },t=>{
  const {corpus,passo,drenar,arq}=fixture(t)('a');
  const d=corpus.ingerir(codifica('falha.txt','mimo'));
  drenar();
@@ -156,7 +157,7 @@ test('rename recusado não publica trechos parciais e permite tentativa manual',
  assert.equal(corpus.trechos(d.id,3,0).itens[0].texto,'mimo');
 });
 
-test('arquivo de estado com tipo inesperado ou índice inconsistente é recusado sem sobrescrever',t=>{
+test('arquivo de estado com tipo inesperado ou índice inconsistente é recusado sem sobrescrever', { skip: SEM_COFRE },t=>{
  const {corpus,drenar,arq}=fixture(t)('a');
  const d=corpus.ingerir(codifica('a.txt','conteúdo'));
  drenar();

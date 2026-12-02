@@ -64,7 +64,7 @@ const tk = (d) => clicaHttp((c, corpo) => pede(c, { corpo }), d); // onda 18e: o
 const ate = async (fn, ms = 10000) => { const fim = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > fim) return null; await new Promise((r) => setTimeout(r, 40)); } };
 const conversa = async (id) => (await ok(`/api/k/h/sessao?id=${id}`));
 const parada = (id, status = 'idle', turnos = 1) => ate(async () => { const c = await conversa(id); return c.projecoes.status === status && c.projecoes.turnos.length >= turnos ? c : null; });
-const AMBIENTE = () => ({ PATH: process.env.PATH, LANG: process.env.LANG || 'C.UTF-8', HOME: CASA, XDG_RUNTIME_DIR: RUN, TMPDIR: RUN, KOEMA_UI_PORT: String(PORTA), KOEMA_UI_DADOS: DADOS, KOEMA_UI_DIST: DIST,
+const AMBIENTE = () => ({ PATH: process.env.PATH, LANG: process.env.LANG || 'C.UTF-8', HOME: CASA, USERPROFILE: CASA, XDG_RUNTIME_DIR: RUN, TMPDIR: RUN, KOEMA_UI_PORT: String(PORTA), KOEMA_UI_DADOS: DADOS, KOEMA_UI_DIST: DIST,
   KOEMA_LLM_URL: URL_FONTE, KOEMA_UI_MODELO_SIMULADO: '1', KOEMA_UI_SEM_DECISAO: '1', KOEMA_INBOX_PORTA: '9', KOEMA_INBOX_DIR: path.join(DADOS, 'inbox'),
   KOEMA_UI_RAIZES_ESCRITA: WORK, KOEMA_CANVAS_FONTE: FONTE_APP });
 // uma conversa nova, respondida pela fonte local simulada, já em "escreve com aprovação"

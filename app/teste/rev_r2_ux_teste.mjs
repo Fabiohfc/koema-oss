@@ -19,7 +19,7 @@ export const tela = (nome,props={}) => render(React.createElement(({ColegasInici
 export const agentes = (agentes) => render(<VivoCtx.Provider value={{agentes,carregou:true,recarrega(){}}}><Agentes/></VivoCtx.Provider>);
 `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,jsx:'automatic',platform:'node',format:'esm',loader:{'.css':'empty','.webp':'dataurl','.png':'dataurl'},external:['node:*'],banner:{js:"import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);"},plugins:[{name:'fontes-controladas',setup(b){
 b.onLoad({filter:/useLeituraViva\.ts$/},()=>({contents:`export const useLeituraViva=(rota)=>({dado:null,erro:null,denovo(){},...globalThis.__rotas?.[rota]});`,loader:'js'}));
-b.onLoad({filter:/v2\/api\.ts$/},async({path:p})=>{let s=await readFile(p,'utf8');const i=s.indexOf('export function useRota<');const f=s.indexOf('\n/**',i);s=s.slice(0,i)+`export function useRota(rota) {return {dado:null,erro:false,carregando:false,denovo(){},...globalThis.__rotas?.[rota]};}\n`+s.slice(f);return {contents:s,loader:'ts'};});
+b.onLoad({filter:/v2[\\/]api\.ts$/},async({path:p})=>{let s=await readFile(p,'utf8');const i=s.indexOf('export function useRota<');const f=s.indexOf('\n/**',i);s=s.slice(0,i)+`export function useRota(rota) {return {dado:null,erro:false,carregando:false,denovo(){},...globalThis.__rotas?.[rota]};}\n`+s.slice(f);return {contents:s,loader:'ts'};});
 }}]});
 const file=path.join(dir,'telas.mjs');await writeFile(file,bundle.outputFiles[0].text);
 globalThis.window={matchMedia(){return {matches:false,addEventListener(){},removeEventListener(){}}},location:{hash:'#/agentes'},localStorage:{getItem(){return null}},addEventListener(){}};

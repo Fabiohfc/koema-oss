@@ -12,6 +12,9 @@ import { criarRotasModulos } from '../servidor/modulos/rotas.mjs';
 import { montaQuadro } from '../servidor/modulos/hospedeiro.js';
 import { criarAssinaturas } from '../servidor/assinaturas/assinaturas.mjs';
 import { clica } from './_confirmacao.mjs';
+import { execFileSync } from 'node:child_process';
+// no Windows não há /usr/bin/python3: o python.exe real do PATH (o app só roda .exe lá)
+const PYTHON = process.platform === 'win32' ? execFileSync('python', ['-c', 'import sys; print(sys.executable)']).toString().trim() : '/usr/bin/python3';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda23-'));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -176,7 +179,7 @@ test('Testar conexão de programa consulta o login novamente, explica falha e nu
   const estado = path.join(TMP, 'conta-modo.json'), chamadas = path.join(TMP, 'conta-consultas.txt');
   fs.writeFileSync(estado, 'true');
   const script = `import pathlib; p=pathlib.Path(${JSON.stringify(chamadas)}); p.write_text((p.read_text() if p.exists() else '')+'status\\n'); print(pathlib.Path(${JSON.stringify(estado)}).read_text())`;
-  const a = criarAssinaturas({ lancadores: [{ id: 'codex', nome: 'Programa de ensaio', bin: '/usr/bin/python3' }],
+  const a = criarAssinaturas({ lancadores: [{ id: 'codex', nome: 'Programa de ensaio', bin: PYTHON }],
     base: path.join(TMP, 'assinaturas'), home: path.join(TMP, 'casa'), mapa: { codex: { familia: 'ensaio' } },
     familias: { ensaio: { estado: { args: ['-c', script], le: (s) => s.trim() === 'true' ? true : s.trim() === 'false' ? false : null } } } });
   assert.equal((await a.catalogo()).assinaturas[0].estado, 'conectado');

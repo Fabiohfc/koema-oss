@@ -4,10 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import { fileURLToPath } from 'node:url'; // .pathname no Windows vira /D:/...
 import { criarIntencaoModelo, confere } from '../servidor/predador/intencao_modelo.mjs';
 
 const porta = await new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
-const motor = spawn(process.execPath, [new URL('./motor_simulado_r6.mjs', import.meta.url).pathname], { env: { ...process.env, SIM_PORTA: String(porta) }, stdio: 'ignore' });
+const motor = spawn(process.execPath, [fileURLToPath(new URL('./motor_simulado_r6.mjs', import.meta.url))], { env: { ...process.env, SIM_PORTA: String(porta) }, stdio: 'ignore' });
 const LLM = `http://127.0.0.1:${porta}`;
 for (let i = 0; i < 50; i++) { if (await fetch(`${LLM}/running`).then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 100)); }
 test.after(() => motor.kill());

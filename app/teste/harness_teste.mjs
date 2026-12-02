@@ -165,7 +165,7 @@ test('C2b · lista de proibidos é constante e vence a raiz: cada caminho, com a
   const m = mundo();
   assert.ok(Object.isFrozen(PROIBIDOS) && Object.isFrozen(PROIBIDOS.casa) && Object.isFrozen(PROIBIDOS.absolutos) && Object.isFrozen(PROIBIDOS.nomes));
   for (const p of PROIBIDOS.casa) assert.match(proibido(path.join(m.casa, p, 'x.md'), m.casa) || '', /controle/, p);
-  for (const p of PROIBIDOS.absolutos) assert.match(proibido(path.join(p, 'x.md'), m.casa) || '', /controle/, p);
+  for (const p of PROIBIDOS.absolutos) assert.match(proibido(path.resolve(p, 'x.md'), m.casa) || '', /controle/, p);
   const canvas = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   assert.ok(PROIBIDOS.absolutos.includes(canvas), 'o código do Canvas e do próprio harness está na lista');
   assert.match(proibido(path.join(canvas, 'servidor/harness/ferramentas.mjs'), m.casa), /controle/);
@@ -282,7 +282,7 @@ test('C4 · escrever e desfazer: sha igual ao de antes; criado é removido; pend
   let p = m.h.desde(s).projecoes;
   assert.deepEqual(p.chamadas.map((c) => c.ok), [true, true, true, true, true]);
   assert.equal(fs.readFileSync(velho, 'utf8'), 'versão 3\n'); assert.ok(fs.existsSync(novo));
-  assert.deepEqual(p.arquivos_alterados.map((a) => [path.relative(m.raiz, a.caminho), a.existia, a.sha_antes === shaAntes]), [['existente.md', true, true], ['pasta/novo.md', false, false]]);
+  assert.deepEqual(p.arquivos_alterados.map((a) => [path.relative(m.raiz, a.caminho).split(path.sep).join('/'), a.existia, a.sha_antes === shaAntes]), [['existente.md', true, true], ['pasta/novo.md', false, false]]);
   assert.deepEqual(m.kernel.chamadas.map((c) => [c.nome, c.args.surface || c.args.source]), [['koema_quadro', 'koema-harness'], ['koema_propose', 'koema-harness']], 'origem gravada na chamada ao kernel');
   let previa, clique;
   assert.throws(() => m.h.desfazer(s, { turno: 1 }), (e) => { previa = e.extra?.resumo; clique = e.extra?.pedido && clica(e.extra); return e.status === 428; }, '1º tempo: só mostra o que volta');
@@ -450,19 +450,22 @@ test('S5 · partida: raiz em pasta do Syncthing, em monte do OneDrive, inexisten
   fs.writeFileSync(montes, `proc /proc proc rw 0 0\nonedrive: ${path.join(casa, 'Nuvem')} fuse.rclone rw 0 0\n`);
   fs.symlinkSync(path.join(casa, 'Koema-area'), path.join(casa, 'atalho-area'));
   const sinc = pastasSincronizadas({ home: casa, montes, modoDono: true });
-  assert.deepEqual(sinc.pastas.map((p) => [path.relative(casa, p.caminho), p.por]), [['Sincronizada', 'Syncthing'], ['OD', 'OneDrive'], ['Nuvem', 'monte OneDrive/rclone']]);
+  const linux = process.platform === 'linux'; // monte rclone vem de /proc/mounts, que só existe no Linux (no Windows o OneDrive vem das variáveis OneDrive*)
+  assert.deepEqual(sinc.pastas.map((p) => [path.relative(casa, p.caminho), p.por]), [['Sincronizada', 'Syncthing'], ['OD', 'OneDrive'], ...(linux ? [['Nuvem', 'monte OneDrive/rclone']] : [])]);
   const confere = (r, s = sinc) => conferirRaiz(path.join(casa, r), { home: casa, sincronizadas: s });
   assert.deepEqual(confere('Koema-area'), { ok: true, motivos: [], real: fs.realpathSync(path.join(casa, 'Koema-area')) });
-  for (const [r, re] of [['Sincronizada/Koema-area', /Syncthing/], ['Nuvem/Koema-area', /OneDrive\/rclone/], ['OD/area', /OneDrive/], ['OneDrive - Empresa/area', /OneDrive/], ['nao-existe', /não existe/],
+  for (const [r, re] of [['Sincronizada/Koema-area', /Syncthing/], ...(linux ? [['Nuvem/Koema-area', /OneDrive\/rclone/]] : []), ['OD/area', /OneDrive/], ['OneDrive - Empresa/area', /OneDrive/], ['nao-existe', /não existe/],
     ['atalho-area', /link simbólico/], ['.config/area', /controle/], ['.koema', /controle/], ['', /casa do usuário/]]) {
     const c = confere(r);
     assert.equal(c.ok, false, r); assert.ok(c.motivos.some((x) => re.test(x)), `${r}: ${c.motivos.join(' | ')}`);
   }
   assert.equal(confere('Koema-area', { pastas: [{ caminho: path.join(casa, 'Koema-area/sub'), por: 'Syncthing' }], falhas: [] }).ok, false, 'pasta sincronizada dentro da raiz também desliga');
-  fs.chmodSync(path.join(casa, '.local/state/syncthing/config.xml'), 0o000); // config que existe e não dá para ler: fecha negado
-  const cego = pastasSincronizadas({ home: casa, montes, modoDono: true });
-  assert.equal(cego.falhas.length, 1); assert.equal(conferirRaiz(path.join(casa, 'Koema-area'), { home: casa, sincronizadas: cego }).ok, false);
-  fs.chmodSync(path.join(casa, '.local/state/syncthing/config.xml'), 0o600);
+  if (process.platform !== 'win32') { // config ilegível simulada por chmod 0o000: no Windows o chmod não nega leitura
+    fs.chmodSync(path.join(casa, '.local/state/syncthing/config.xml'), 0o000); // config que existe e não dá para ler: fecha negado
+    const cego = pastasSincronizadas({ home: casa, montes, modoDono: true });
+    assert.equal(cego.falhas.length, 1); assert.equal(conferirRaiz(path.join(casa, 'Koema-area'), { home: casa, sincronizadas: cego }).ok, false);
+    fs.chmodSync(path.join(casa, '.local/state/syncthing/config.xml'), 0o600);
+  }
   // No harness: raiz ruim → escrita desligada, modo agente não liga, e o motivo vai para a tela.
   const m = mundo({ raiz: 'Sincronizada/Koema-area', sincronizadas: (c) => ({ pastas: [{ caminho: path.join(c, 'Sincronizada'), por: 'Syncthing' }], falhas: [] }) });
   assert.equal(m.h.estado().escrita, false); assert.match(m.h.estado().motivos.join(' '), /Syncthing/);

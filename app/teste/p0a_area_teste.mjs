@@ -59,7 +59,7 @@ test('coleta OneDrive pessoal/comercial e canônico; Syncthing ilegível fecha',
 });
 test('Linux: symlink real no namespace sintético e coletor ilegível negam', () => {
  const base=fs.mkdtempSync(path.resolve('teste/p0a/link-')); const casa=path.join(base,'casa'); fs.mkdirSync(casa); fs.symlinkSync(casa,path.join(base,'atalho'));
- try { assert.equal(conferirArea(path.join(base,'atalho','area'),{casa:base,sincronizadas:{pastas:[],falhas:[]}},true).ok,false); assert.ok(pastasSincronizadas({home:casa,montes:path.join(base,'ausente'),env:{}}).falhas.length); }
+ try { assert.equal(conferirArea(path.join(base,'atalho','area'),{casa:base,sincronizadas:{pastas:[],falhas:[]}},true).ok,false); if(process.platform==='linux') assert.ok(pastasSincronizadas({home:casa,montes:path.join(base,'ausente'),env:{}}).falhas.length); } // montes (/proc/mounts) só são lidos no Linux
  finally { fs.rmSync(base,{recursive:true}); }
 });
 test('Linux: preparo não cria sob código protegido', () => {

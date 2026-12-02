@@ -12,12 +12,14 @@ const portaLivre = () => new Promise((ok) => { const s = net.createServer(); s.l
 /** amb: variáveis extras. ensaio=true usa KOEMA_UI_DADOS (pasta de ensaio); senão, casa real ISOLADA (KOEMA_UI_CASA_REAL=1 com HOME temporária). */
 /** chave: como o processo principal do Electron (onda 18h), entrega a chave do app pelo pipe herdado no fd 3 (KOEMA_UI_CHAVE_FD). */
 export async function sobe({ ensaio = false, amb = {}, chave = null, servidor = path.join(RAIZ, 'servidor/koema-ui.mjs') } = {}) {
-  const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'ponte18g-')), casa = path.join(base, 'casa'), run = path.join(base, 'run');
-  fs.mkdirSync(path.join(casa, '.koema'), { recursive: true }); fs.mkdirSync(run, { mode: 0o700 });
+  // forma canônica da base (no Windows o TEMP do CI vem em nome curto 8.3, RUNNER~1; o app compara caminhos já resolvidos)
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'ponte18g-'))), casa = path.join(base, 'casa'), run = path.join(base, 'run'), area = path.join(base, 'area');
+  fs.mkdirSync(path.join(casa, '.koema'), { recursive: true }); fs.mkdirSync(run, { mode: 0o700 }); fs.mkdirSync(area);
   const porta = await portaLivre();
-  const env = { PATH: process.env.PATH, HOME: casa, XDG_RUNTIME_DIR: run, TMPDIR: base, KOEMA_UI_PORT: String(porta), KOEMA_UI_SEM_GPU: '1', KOEMA_GATEWAY_PORT: '9',
+  const env = { PATH: process.env.PATH, HOME: casa, USERPROFILE: casa, // no Windows os.homedir() lê USERPROFILE, não HOME
+    XDG_RUNTIME_DIR: run, TMPDIR: base, KOEMA_UI_PORT: String(porta), KOEMA_UI_SEM_GPU: '1', KOEMA_GATEWAY_PORT: '9',
     ...(chave ? { KOEMA_UI_CHAVE_FD: '3' } : {}),
-    ...(ensaio ? { KOEMA_UI_DADOS: path.join(base, 'dados'), KOEMA_HARNESS_RAIZ: fs.mkdirSync(path.join(base, 'area'), { recursive: true }) ?? path.join(base, 'area') } : { KOEMA_UI_CASA_REAL: '1' }), ...amb };
+    ...(ensaio ? { KOEMA_UI_DADOS: path.join(base, 'dados'), KOEMA_HARNESS_RAIZ: area } : { KOEMA_UI_CASA_REAL: '1' }), ...amb };
   const filho = spawn(process.execPath, [servidor], { env, stdio: ['ignore', 'pipe', 'pipe', ...(chave ? ['pipe'] : [])] });
   if (chave) filho.stdio[3].on('error', () => {}).end(`${chave}\n`);
   let log = ''; filho.stdout.on('data', (x) => { log += x; }); filho.stderr.on('data', (x) => { log += x; });

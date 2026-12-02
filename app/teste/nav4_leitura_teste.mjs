@@ -17,7 +17,8 @@ let n = 0;
 
 // ── o CDP falso: registra tudo que o leitor manda e deixa o teste empurrar eventos ─────────────────────────────
 async function falso({ alvos = [{ id: 'T1', type: 'page', url: 'about:blank' }], semFetch = new Set(), navErro = null, avalia = () => undefined, semDownload = false, atrasoFetch = 0 } = {}) {
-  const sock = path.join(TMP, `cdp${++n}.sock`), chamadas = [], tempos = {}; let empurra = null;
+  // Windows: soquete local é pipe nomeado (\\.\pipe\…), não arquivo
+  const sock = process.platform === 'win32' ? `\\\\.\\pipe\\${path.basename(TMP)}-cdp${++n}` : path.join(TMP, `cdp${++n}.sock`), chamadas = [], tempos = {}; let empurra = null;
   const srv = await servidorWsUnix(sock, (txt, resp) => {
     empurra = resp; const m = JSON.parse(txt); chamadas.push(m);
     const r = (result = {}) => resp(JSON.stringify({ id: m.id, result })), e = (message) => resp(JSON.stringify({ id: m.id, error: { message } }));

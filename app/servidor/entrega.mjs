@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { limpa, sha, recusa as recusaPadrao, tenta } from './onda2/comum.mjs';
+import { limpa, sha, recusa as recusaPadrao, tenta, abreSemLink } from './onda2/comum.mjs';
 
 export const LIMITES_ENTREGA = Object.freeze({ arquivo: 512 * 1024, texto: 200_000, trecho: 400, comentario: 1000, comentarios: 200 });
 const idDe = (tipo, chave) => `${tipo === 'plano' ? 'p' : 'a'}${sha(`${tipo}:${chave}`).slice(0, 15)}`;
@@ -16,7 +16,7 @@ const umaLinha = (t, n) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, ' '
 // Lê um arquivo do registro, com as guardas acima. Devolve o texto ou null (não é mais aquela versão / não dá para ler).
 function leVersao(caminho, shaEsperado) {
   let fd;
-  try { fd = fs.openSync(caminho, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); } catch { return null; }
+  try { fd = abreSemLink(caminho, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK); } catch { return null; }
   try {
     const st = fs.fstatSync(fd);
     if (!st.isFile() || st.size > LIMITES_ENTREGA.arquivo) return null;

@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sobe } from './_servidor_vivo.mjs';
@@ -117,7 +118,7 @@ export function chamadasDoFront(raiz = SRC) {
 
 // Onda 18i (P3-12): o extrator pega concatenação, prefixo em variável, arquivo .js e o método da chamada certa (não a 300 caracteres).
 test('18i P3-12: extrator · concatenação, ${BASE}, .js e método pela chamada', () => {
-  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'rotas-ext-'));
+  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rotas-ext-'));
   fs.writeFileSync(path.join(d, 'a.js'), [
     "fetch('/api/k/' + 'sync/importar', { method: 'POST' });",
     "const BASE = location.origin; fetch(`${BASE}/api/k/o2/fila`);",
@@ -168,6 +169,6 @@ test('18g P1-3: toda chamada do front tem rota na ponte, com o método certo (HT
   // modo (`if (PARTIDA.portatil)`): o que faltou no ensaio é conferido numa ponte portátil, com a casa trocada.
   if (faltam.length) faltam = await confere(await sobe({ amb: { KOEMA_UI_CASA_REAL: '', KOEMA_UI_PORTATIL: '1' } }), faltam);
   for (const c of faltam) semRota.push(`${c.metodo} ${c.rota} → ${c.status} (${c.onde.slice(0, 2).join(', ')})`);
-  fs.writeFileSync(path.join(process.env.TMPDIR || '/tmp', 'rotas_front_18g.txt'), chamadas.map((c) => `${c.status}\t${c.metodo} ${c.rota}\t${c.onde.slice(0, 2).join(' ')}`).join('\n') + '\n');
+  fs.writeFileSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rotas_front_18g.txt'), chamadas.map((c) => `${c.status}\t${c.metodo} ${c.rota}\t${c.onde.slice(0, 2).join(' ')}`).join('\n') + '\n');
   assert.deepEqual(semRota, [], `${semRota.length} de ${chamadas.length} chamadas do front sem rota:\n${semRota.join('\n')}`);
 });

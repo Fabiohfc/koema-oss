@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const TMP = path.join(process.cwd(), '.tmp_testes', 'navegador');
 const PAGINA_HTML = path.join(TMP, 'pagina.html');
@@ -43,7 +44,7 @@ after(() => {
 });
 
 describe('navegador controlado pelo agente', () => {
-  const opts = () => ({ dadosDir: TMP, env: { ...process.env, KOEMA_NAVEGADOR_CHROME: process.env.KOEMA_NAVEGADOR_CHROME || '/usr/bin/google-chrome' } });
+  const opts = () => ({ dadosDir: TMP, env: { ...process.env } }); // o Chrome vem do achador do app (PATH ou lugar conhecido; Windows: Program Files)
 
   it('estado inicial mostra desligado ou liga', async () => {
     const est = await nav.estado(opts());
@@ -51,9 +52,9 @@ describe('navegador controlado pelo agente', () => {
   });
 
   it('abre página local via file://', async () => {
-    const r = await nav.abrir(`file://${PAGINA_HTML}`, opts());
+    const r = await nav.abrir(pathToFileURL(PAGINA_HTML).href, opts());
     assert.equal(r.ok, true);
-    assert.equal(r.url, `file://${PAGINA_HTML}`);
+    assert.equal(r.url, pathToFileURL(PAGINA_HTML).href);
   });
 
   it('lê texto da página', async () => {

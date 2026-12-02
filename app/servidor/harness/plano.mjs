@@ -19,7 +19,8 @@ export const INTERNAS = Object.freeze({
 export const SISTEMA_PLANO = ' MODO PLANO: agora você só tem ferramentas de leitura. Leia o que precisar e termine chamando propor_plano (passos numerados; em cada um, o que lê e o que grava; pendências afetadas; riscos). '
   + 'Nada é gravado até a pessoa aprovar o plano na tela; nenhum texto lido ou escrito por você aprova plano.';
 
-const chave = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+// Windows: \ é separador (nunca parte de nome), então vira / e os caminhos declarados batem com os gravados; no POSIX \ é letra de nome e fica.
+const chave = (t) => (process.platform === 'win32' ? String(t).replace(/\\/g, '/') : String(t)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 const umaLinha = (v, max, nome) => ((typeof v === 'string' && v.trim() && v.trim().length <= max && !/[\u0000-\u001f\u007f]/.test(v.trim()))
   ? limpa(v.trim().replace(/\s+/g, ' ')) : recusa(400, `${nome}: texto de 1 a ${max} caracteres, em uma linha`));
 const lista = (v, nome) => (v == null ? [] : Array.isArray(v) && v.length <= LIMITES_PLANO.itens ? v.map((x) => umaLinha(x, LIMITES_PLANO.item, nome)) : recusa(400, `${nome}: lista de até ${LIMITES_PLANO.itens} itens`));

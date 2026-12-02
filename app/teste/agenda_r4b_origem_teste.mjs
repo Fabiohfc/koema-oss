@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { abrirLog } from '../servidor/harness/log.mjs';
 import { criarRegras } from '../servidor/harness/regras.mjs';
 import { sobe } from './_servidor_vivo.mjs';
+import { fabricaFalso } from './_programa_falso.mjs';
 
 const id = n => 's_' + n.toString(16).padStart(16, '0');
 const origem = { id: 'janela-fixture', tipo: 'janela do app' };
@@ -119,7 +120,11 @@ test('R4B A04 · roteador real escolhe, relê após reinício, desmarca; rótulo
   const bin = path.join(raiz, 'falsos'), marker = path.join(raiz, 'inferiu'), s = id(42);
   fs.mkdirSync(bin);
   // Somente sonda de catálogo. Qualquer execução diferente deixa uma marca de falha.
-  fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\nif [ "$1 $2" = "auth status" ]; then echo \'{"loggedIn":true}\'; else touch "' + marker + '"; exit 55; fi\n', { mode: 0o700 });
+  // Windows: o app só roda .exe, então o falso vira .exe (_programa_falso.mjs)
+  if (process.platform !== 'win32') fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\nif [ "$1 $2" = "auth status" ]; then echo \'{"loggedIn":true}\'; else touch "' + marker + '"; exit 55; fi\n', { mode: 0o700 }); // POSIX: sh parte rápido (o #!node pesa sob carga e a sonda passava do prazo)
+  else (await fabricaFalso(`const a = process.argv.slice(2).join(' ');
+if (a === 'auth status') process.stdout.write('{"loggedIn":true}\\n');
+else { require('fs').writeFileSync(${JSON.stringify(marker)}, ''); process.exitCode = 55; }`, { mode: 0o700 }))(path.join(bin, 'claude'));
   const prefixo = Buffer.from(jsonl(final(s))), arq = grava(s, prefixo);
   const options = { ensaio: true, amb: { KOEMA_HARNESS_DIR: dir, KOEMA_UI_SEM_DECISAO: '1', KOEMA_ASSINATURAS_BIN: bin } };
   const abre = async f => { const p = await sobe(options); try { return await f(p); } finally { await p.fecha(); fs.rmSync(p.base, { recursive: true, force: true }); } };

@@ -1,6 +1,7 @@
 // Exportar: HTML → PDF pelo Chrome headless que já está na máquina (sem rede, perfil próprio, nenhuma janela) e PDF → PNG pelo pdftoppm.
 // D578: medição de contraste AA e transbordo de texto via CDP (Chrome DevTools Protocol) antes de devolver o PDF.
 // Nada é baixado nem instalado: programa ausente = "não disponível: <motivo>".
+import { achar } from '../plataforma/binarios.mjs';
 import { classeWebSocket } from '../comum_ws.mjs';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -85,7 +86,7 @@ async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
   } catch { return []; } // qualquer falha na medição = silencioso, não bloqueia exportação
 }
 
-export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_CHROME || noPath(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'], env),
+export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_CHROME || noPath(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'], env) || achar('chrome', { env }).caminho, // + lugares conhecidos (Windows, macOS)
   pdftoppm = noPath(['pdftoppm'], env), perfil = env.KOEMA_DESIGN_PERFIL || path.join(os.tmpdir(), 'koema-design-chrome'), roda = rodaPadrao, timeout = 45000, medir = medirQualidade } = {}) {
   let fila = Promise.resolve(); // um Chrome por vez: dois no mesmo perfil brigam pela trava
   const emFila = (fn) => { const p = fila.then(fn, fn); fila = p.catch(() => {}); return p; };

@@ -58,7 +58,7 @@ before(async () => {
   PORTA = await new Promise((fim) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => fim(p)); }); });
   BASE = `http://127.0.0.1:${PORTA}`;
   ponte = spawn(process.execPath, [path.join(RAIZ, 'servidor', 'koema-ui.mjs')], { cwd: RAIZ, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH, LANG: process.env.LANG || 'C.UTF-8', HOME: CASA, XDG_RUNTIME_DIR: RUN, TMPDIR: RUN, KOEMA_UI_PORT: String(PORTA), KOEMA_UI_DADOS: DADOS, KOEMA_UI_DIST: DIST,
+    env: { PATH: process.env.PATH, LANG: process.env.LANG || 'C.UTF-8', HOME: CASA, USERPROFILE: CASA, XDG_RUNTIME_DIR: RUN, TMPDIR: RUN, KOEMA_UI_PORT: String(PORTA), KOEMA_UI_DADOS: DADOS, KOEMA_UI_DIST: DIST,
       KOEMA_LLM_URL: 'http://127.0.0.1:9', KOEMA_UI_MODELO_SIMULADO: '1', KOEMA_UI_SEM_DECISAO: '1', KOEMA_INBOX_PORTA: '9', KOEMA_INBOX_DIR: path.join(DADOS, 'inbox') } });
   ponte.stdout.on('data', (d) => { saida += d; }); ponte.stderr.on('data', (d) => { saida += d; });
   assert.ok(await ate(() => /Koema em http:\/\/127\.0\.0\.1:/.test(saida) || ponte.exitCode !== null, 15000), `a ponte não subiu:\n${saida}`);

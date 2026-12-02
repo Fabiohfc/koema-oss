@@ -7,6 +7,7 @@
 // (`waitForDebuggerOnStart`) e só andam depois de o portão estar ligado neles: assim nenhuma navegação escapa da regra de sites.
 // O `portao` (quem decide) vem de fora (vivo.mjs): navegação de documento, envio de formulário e download passam por ele ANTES de acontecer.
 // Console e rede ficam num anel em memória, já mascarados na captura (segredo não fica guardado nem em memória).
+import { achar } from '../plataforma/binarios.mjs';
 import { classeWebSocket } from '../comum_ws.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -56,7 +57,8 @@ export const mascarar = (t, max = 300) => limpa(String(t ?? '')
   .replace(/\s+/g, ' ').trim().slice(0, max);
 
 function acharChrome(env = process.env) {
-  return env.KOEMA_NAVEGADOR_CHROME || noPath(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'], env);
+  // PATH e os lugares conhecidos do app (Windows: Program Files; macOS: /Applications), o mesmo achador da onda 19e
+  return env.KOEMA_NAVEGADOR_CHROME || noPath(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'], env) || achar('chrome', { env }).caminho;
 }
 
 async function httpGet(url, timeoutMs = 5000) {

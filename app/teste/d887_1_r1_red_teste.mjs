@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { clica } from './_confirmacao.mjs';
@@ -16,9 +17,11 @@ const adiciona = (m, corpo) => { const e = recusa(() => m.adicionar(corpo), 428)
 
 test('ALTO 1 · config da Koema EXISTE mas não pode ser lida: adicionar recusa (409) e o arquivo não é tocado', { skip: process.getuid?.() === 0 }, () => {
   const d = pasta(), arq = path.join(d, 'mcp.json'), conteudo = JSON.stringify({ versao: 1, mcpServers: { velha: { type: 'stdio', command: '/bin/x', args: [] } } });
-  fs.writeFileSync(arq, conteudo, { mode: 0o600 }); fs.chmodSync(arq, 0o000);
+  // ilegível de verdade: POSIX por modo 000; Windows (modo não tira leitura) por ACL que nega leitura a Todos (S-1-1-0)
+  const trava = (sim) => (process.platform === 'win32' ? execFileSync('icacls', [arq, sim ? '/deny' : '/remove:d', '*S-1-1-0' + (sim ? ':(R)' : '')], { stdio: 'ignore' }) : fs.chmodSync(arq, sim ? 0o000 : 0o600));
+  fs.writeFileSync(arq, conteudo, { mode: 0o600 }); trava(true);
   try { const m = criarMcp({ arquivo: arq, copias: path.join(d, 'c'), destino: 'koema' }); recusa(() => m.adicionar({ ...PEDIDO }), 409); recusa(() => m.adicionar({ ...PEDIDO, confirmacao: 'x' }), 409); }
-  finally { fs.chmodSync(arq, 0o600); }
+  finally { trava(false); }
   assert.equal(fs.readFileSync(arq, 'utf8'), conteudo); assert.deepEqual(fs.readdirSync(d).filter((f) => f.endsWith('.tmp')), []);
 });
 test('ALTO 1b · config da Koema que é uma PASTA (não-arquivo) também recusa em vez de virar "vazia"', () => {

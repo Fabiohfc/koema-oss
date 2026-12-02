@@ -9,7 +9,7 @@ import { criarAssinaturas } from '../servidor/assinaturas/assinaturas.mjs';
 import { FAMILIAS, EXECUTA_AGENTE } from '../servidor/assinaturas/tabela.mjs';
 import { motorAssinatura } from '../servidor/assinaturas/motor.mjs';
 
-const TMP = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd887-3-')), BASE = fs.mkdtempSync('/tmp/d887-3-base-'); // a pasta de trabalho das assinaturas não pode ficar na home
+const TMP = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd887-3-')), BASE = fs.mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'd887-3-base-')); // a pasta de trabalho das assinaturas não pode ficar na home
 after(() => { fs.rmSync(BASE, { recursive: true, force: true }); fs.rmSync(TMP, { recursive: true, force: true }); });
 const FALSO = `#!${process.execPath}
 const fs = require('fs'), eu = __filename, modo = JSON.parse(fs.readFileSync(eu + '.modo', 'utf8')), args = process.argv.slice(2);

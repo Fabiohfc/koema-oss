@@ -42,7 +42,7 @@ export function criarListaRepos({ arquivo, casa, raizClones, ensaio = false, git
       return { feito: `${nome} adicionado à lista` };
     }
     const url = typeof c.url === 'string' ? c.url.trim() : '';
-    if (!(URL_GIT.test(url) || (ensaio && /^file:\/\/\/[A-Za-z0-9._~\/-]+$/.test(url))) || url.includes('..')) recusa(400, 'endereço git não aceito: use https://… ou git@…:…');
+    if (!(URL_GIT.test(url) || (ensaio && /^file:\/\/\/(?:[A-Za-z]:\/)?[A-Za-z0-9._~\/-]+$/.test(url))) || url.includes('..')) recusa(400, 'endereço git não aceito: use https://… ou git@…:…');
     const nome = (url.replace(/\/+$/, '').split(/[/:]/).pop() || '').replace(/\.git$/, '');
     if (!NOME.test(nome)) recusa(400, 'não consegui tirar um nome de pasta desse endereço');
     const destino = path.join(raizClones, nome);

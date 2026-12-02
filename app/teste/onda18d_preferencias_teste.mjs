@@ -1,14 +1,15 @@
 // Onda 18d (P0-1) · os controles de Configurações têm efeito. HOME isolada (pasta temporária): ~/.config real nunca é tocado.
 // Rodar: node --test teste/onda18d_preferencias_teste.mjs
 import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
-const R = new URL('..', import.meta.url).pathname;
+const R = fileURLToPath(new URL('..', import.meta.url));
 const carrega = async (rel) => import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(fs.readFileSync(path.join(R, rel), 'utf8'))).toString('base64'));
-const { estadoAutostart, gravaAutostart, arquivoAutostart, conteudoAutostart } = await import(path.join(R, 'electron/autostart.ts'));
+const { estadoAutostart, gravaAutostart, arquivoAutostart, conteudoAutostart } = await import(pathToFileURL(path.join(R, 'electron/autostart.ts')).href);
 const { avisaRespostaConcluida } = await carrega('src/v2/avisoResposta.ts');
 const le = (rel) => fs.readFileSync(path.join(R, rel), 'utf8');
 

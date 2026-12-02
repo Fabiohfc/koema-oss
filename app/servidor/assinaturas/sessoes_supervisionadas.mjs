@@ -3,7 +3,7 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {criarWorktree} from '../harness/worktree.mjs';
 import {eSegredo} from '../onda1/arquivos.mjs';
-import {recusa, limpa} from '../onda2/comum.mjs';
+import {recusa, limpa, abreSemLink } from '../onda2/comum.mjs';
 
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const PROJETO=/^[0-9a-f]{24}$/;
@@ -23,7 +23,7 @@ function recorte(raiz) {
    if(e.isSymbolicLink()||nome.length>220)continue;
    if(e.isDirectory()){andar(arq);continue;}
    if(!e.isFile()||!TEXT.test(e.name))continue;
-   const fd=fs.openSync(arq,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+   const fd=abreSemLink(arq,fs.constants.O_RDONLY);
    try{
     const st=fs.fstatSync(fd);
     if(!st.isFile()||st.size<1||st.size>24*1024||st.size+total>MAX_TOTAL)continue;
@@ -153,7 +153,7 @@ export function criarSessoesSupervisionadas({dir,resolverProjeto,listarProjetos=
     const raiz=fs.statSync(job.raiz);
     if(raiz.isDirectory()&&raiz.dev===job.raizDev&&raiz.ino===job.raizIno){
      if(process.platform==='linux'){
-      fd=fs.openSync(job.copia,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_DIRECTORY);
+      fd=abreSemLink(job.copia,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);
       const st=fs.fstatSync(fd);
       confere=st.isDirectory()&&st.dev===job.dev&&st.ino===job.ino&&fs.realpathSync('/proc/self/fd/'+fd)===job.copia;
      }else{

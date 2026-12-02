@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { test, after } from 'node:test';
 import { build } from 'esbuild';
 import { criarEscolhaAssinatura } from '../servidor/assinaturas/escolha.mjs';
@@ -20,7 +21,7 @@ test('retorno tardio de um turno legado não substitui clique explícito', async
 });
 async function carregarLoja(nome) {
   const alvo = path.join(dir, nome + '.cjs');
-  await build({entryPoints:[new URL('../src/v2/conversas.ts', import.meta.url).pathname], bundle:true, outfile:alvo, platform:'node',format:'cjs'});
+  await build({entryPoints:[fileURLToPath(new URL('../src/v2/conversas.ts', import.meta.url))], bundle:true, outfile:alvo, platform:'node',format:'cjs'});
   globalThis.window = {addEventListener(){}, setTimeout, clearTimeout, localStorage:{ getItem:()=>null }, location:{hash:'#/conversa'}};
   globalThis.document = {querySelector:()=>null};
   globalThis.location = { href: 'http://127.0.0.1:24664/' };

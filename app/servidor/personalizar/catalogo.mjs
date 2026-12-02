@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { limpa, sha, recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, tenta } from '../onda2/comum.mjs';
+import { limpa, sha, recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, tenta, abreSemLink } from '../onda2/comum.mjs';
 
 export const REGISTRO_PADRAO = 'https://registry.modelcontextprotocol.io';
 const DIA = 24 * 3600e3, PAGINAS = 10, POR_PAGINA = 100, CARGA = /^p\d{8}T\d{9}Z[a-f0-9]{4}$/, VAR = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
@@ -189,7 +189,7 @@ export function criarCatalogo({ personalizar, linhas, habilidades, cargaMcp, dad
     try {
       if (typeof _antesDaCopia === 'function') _antesDaCopia(pasta);
       // abre SEM bloquear (um FIFO no lugar do arquivo não trava o servidor) e sem seguir link; só copia o que, aberto, é arquivo comum
-      for (const a of inv2.arqs) { const d = path.join(destino, a.rel); fs.mkdirSync(path.dirname(d), { recursive: true, mode: 0o700 }); const fd = fs.openSync(path.join(pasta, a.rel), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); try { if (!fs.fstatSync(fd).isFile()) throw new Error(`${a.rel} deixou de ser arquivo comum durante a cópia`); fs.writeFileSync(d, fs.readFileSync(fd), { mode: 0o600, flag: 'wx' }); } finally { fs.closeSync(fd); } }
+      for (const a of inv2.arqs) { const d = path.join(destino, a.rel); fs.mkdirSync(path.dirname(d), { recursive: true, mode: 0o700 }); const fd = abreSemLink(path.join(pasta, a.rel), fs.constants.O_RDONLY | fs.constants.O_NONBLOCK); try { if (!fs.fstatSync(fd).isFile()) throw new Error(`${a.rel} deixou de ser arquivo comum durante a cópia`); fs.writeFileSync(d, fs.readFileSync(fd), { mode: 0o600, flag: 'wx' }); } finally { fs.closeSync(fd); } }
       if (typeof _aposCopia === 'function') _aposCopia(destino);
       // o que foi COPIADO tem de ser exatamente o que o cartão mostrou (a origem pode mudar durante a cópia; o bit de cada diretório/arquivo é o que escrevemos)
       shaDest = shaPacote(destino, inv2.arqs); const inv3 = inventario(destino);

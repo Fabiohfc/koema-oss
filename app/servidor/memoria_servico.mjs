@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { planejarRefresh, aplicarRefresh } from './memoria/grafo_skills.mjs';
 
+import { abreSemLink } from './onda2/comum.mjs';
 const DATA = /(\d{4}-\d{2}-\d{2})/, FM_DATA = /^date:\s*\S/m, FM_TAGS = /^tags:/m, MOD = /modified:\s*(\d{4}-\d{2}-\d{2})/, TIPO = /^\s*type:\s*(.+?)\s*$/m;
 const PREFIXO_TAG = [['HANDOFF', 'timeline'], ['handoff', 'timeline'], ['episode_', 'episode'], ['session_', 'timeline'], ['codex_thread', 'codex'], ['_COORD', 'coord'], ['BUS', 'coord'],
   ['README', 'index'], ['CLAUDE', 'index'], ['TOOLBOX', 'index'], ['TROUBLESHOOTING', 'index'], ['MEMORY', 'index'], ['active_context', 'index'], ['architecture', 'reference'], ['hardware', 'hardware']];
@@ -33,7 +34,7 @@ export function planejarNota(nome, texto, mtimeMs) {
 }
 
 function mesmoConteudo(arq, esperado) {
-  let fd; try { fd = fs.openSync(arq, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); } catch { return false; }
+  let fd; try { fd = abreSemLink(arq, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK); } catch { return false; }
   try { const st = fs.fstatSync(fd); if (!st.isFile() || st.size !== esperado.length) return false; const b = Buffer.alloc(esperado.length); let n = 0, k; while (n < b.length && (k = fs.readSync(fd, b, n, b.length - n, n)) > 0) n += k; return n === esperado.length && b.equals(esperado); } catch { return false; } finally { fs.closeSync(fd); }
 }
 
@@ -48,7 +49,7 @@ export function fiarHub({ hub, aplicar = false, _antesDeLer = null, _antesDeGrav
     if (!st.isFile()) continue;
     _antesDeLer?.(arq);
     // Abre SEM seguir link (O_NOFOLLOW) e decide pelo que o descritor mostra: troca por link depois da checagem não faz ler fora do hub, e o teto vale para o que foi lido.
-    let fd; try { fd = fs.openSync(arq, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); } catch (e) { r.ignoradas[e.code === 'ELOOP' ? 'simbolico' : 'ilegivel']++; continue; }
+    let fd; try { fd = abreSemLink(arq, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK); } catch (e) { r.ignoradas[e.code === 'ELOOP' ? 'simbolico' : 'ilegivel']++; continue; }
     let texto, bytes;
     try {
       st = fs.fstatSync(fd); if (!st.isFile()) { r.ignoradas.ilegivel++; continue; }

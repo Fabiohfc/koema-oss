@@ -7,7 +7,7 @@ import fsReal from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { sha, recusa, tenta, exigeConfirmacao, limpa } from '../onda2/comum.mjs';
+import { sha, recusa, tenta, exigeConfirmacao, limpa, abreSemLink } from '../onda2/comum.mjs';
 import { conferirRaiz, envelope } from '../harness/ferramentas.mjs';
 import { detectar } from '../modelos/escolher.mjs';
 import { TIPOS, INTENCOES, INTENCAO_PADRAO, ATE_ONDE, NAO_FAZER, PORTOES, NIVEIS, FORA_EM_DEFINITIVO, FORA_COM_DECISAO, textoFixo } from './tabela.mjs';
@@ -94,7 +94,7 @@ export function criarPredador({ raiz, chave, agora = Date.now, fs: F = fsReal, h
   function escreve(arquivo, dado) {
     const st = tenta(() => F.lstatSync(arquivo), null);
     if (st?.isSymbolicLink()) F.unlinkSync(arquivo); else if (st && !st.isFile()) recusa(409, `${path.basename(arquivo)} no caso não é um arquivo`);
-    const fd = F.openSync(arquivo, F.constants.O_WRONLY | F.constants.O_CREAT | F.constants.O_TRUNC | F.constants.O_NOFOLLOW, 0o600);
+    const fd = abreSemLink(arquivo, F.constants.O_WRONLY | F.constants.O_CREAT | F.constants.O_TRUNC, 0o600, F);
     try { F.writeSync(fd, dado); F.fchmodSync(fd, 0o600); } finally { F.closeSync(fd); }
     return sha(dado);
   }
@@ -123,7 +123,7 @@ export function criarPredador({ raiz, chave, agora = Date.now, fs: F = fsReal, h
     const ev = { seq: lerEventos(c.id, c.dir).seq + 1, em: new Date(agora()).toISOString(), tipo, dados }, corpo = JSON.stringify(ev);
     const arq = path.join(c.dir, 'eventos.jsonl'), st = tenta(() => F.lstatSync(arq), null);
     if (st && !st.isFile()) recusa(409, 'o registro do caso (eventos.jsonl) foi trocado por algo que não é arquivo: caso travado');
-    const fd = F.openSync(arq, F.constants.O_WRONLY | F.constants.O_APPEND | F.constants.O_CREAT | F.constants.O_NOFOLLOW, 0o600);
+    const fd = abreSemLink(arq, F.constants.O_WRONLY | F.constants.O_APPEND | F.constants.O_CREAT, 0o600, F);
     try { F.writeSync(fd, JSON.stringify({ ...ev, mac: selo(c.id, corpo).toString('hex') }) + '\n'); } finally { F.closeSync(fd); }
     const p = projetar(c.id, c.dir);
     tenta(() => escreve(path.join(c.dir, 'caso.json'), JSON.stringify({ aviso: 'fotografia para leitura; o estado vale pelo eventos.jsonl selado; nome, caminho e endereço do alvo ficam fora daqui', ...p }, (k, v) => (['nome', 'caminho', 'url', 'amostra', 'nomes_vistos'].includes(k) ? undefined : v), 1)));
@@ -369,7 +369,7 @@ export function criarPredador({ raiz, chave, agora = Date.now, fs: F = fsReal, h
         else if (r.origem === 'texto') guardado = `alvo/item-${n}.txt`, escreve(path.join(dir, guardado), limpa(String(bruto.texto).trim()));
         else if (r.origem === 'arquivo' && r.tamanho <= LIMITES.copia) { // cópia por leitura e escrita: o modo do original (bit de execução) não vem junto
           guardado = `alvo/item-${n}`;
-          const de = F.openSync(r.caminho, F.constants.O_RDONLY | F.constants.O_NOFOLLOW), para = F.openSync(path.join(dir, guardado), F.constants.O_WRONLY | F.constants.O_CREAT | F.constants.O_EXCL, 0o600);
+          const de = abreSemLink(r.caminho, F.constants.O_RDONLY, undefined, F), para = F.openSync(path.join(dir, guardado), F.constants.O_WRONLY | F.constants.O_CREAT | F.constants.O_EXCL, 0o600);
           try { const b = Buffer.alloc(1 << 20); for (let lido; (lido = F.readSync(de, b, 0, b.length, null)) > 0;) F.writeSync(para, b, 0, lido); F.fchmodSync(para, 0o600); } finally { F.closeSync(de); F.closeSync(para); }
         }
         // Onda 30p (D619) · ideia que colou um sinal de terceiro (link, trecho de código) vira alvo de terceiro: a licença "ideia sua"

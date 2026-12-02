@@ -33,7 +33,8 @@ const esperados = [
 export function lancadoresDoEnxame({ home = os.homedir(), binFalso, ambiente = process.env, plataforma = process.platform } = {}) {
   const bin = binFalso ?? path.join(home, '.local', 'bin');
   const ids = [...new Set(esperados.map(a => a.comando))].map(id => ({ id, bin: path.join(bin, id) }));
-  const localizados = new Map((binFalso ? ids : descobrir(ids, { env: ambiente, plataforma })).map(a => [a.id, a.bin]));
+  // pasta de ensaio: só o lugar fixo (sem PATH), mas pela mesma descoberta (no Windows, o .exe)
+  const localizados = new Map(descobrir(ids, { env: binFalso ? {} : ambiente, plataforma }).map(a => [a.id, a.bin]));
   const originais = esperados.map(a => ({ ...a, ...(a.perfil ? { home: path.join(home, a.perfil) } : {}),
     bin: localizados.get(a.comando), nuvem: true }));
   if (plataforma !== 'linux') return originais;

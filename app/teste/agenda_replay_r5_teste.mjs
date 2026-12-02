@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import { fork } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import fs from 'node:fs';
@@ -101,7 +102,7 @@ async function servir() {
 }
 
 function fixture(t) {
-  const dir = fs.mkdtempSync('/tmp/agenda-replay-r5-'), filhos = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agenda-replay-r5-')), filhos = [];
   t.after(async () => {
     await Promise.all(filhos.map(async p => {
       if (p.exitCode !== null || p.signalCode !== null) return;

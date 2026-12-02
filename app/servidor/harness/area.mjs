@@ -69,7 +69,7 @@ export function criarLeiturasArea({raizDe, home, sincronizadas, guarda, guardaRe
    const bloqueado=p=>!!(proteger(p,home,c.real)||guarda?.(path.relative(c.real,p))||guardaReal?.(p));
    const mapa={area:c.real}, alvo=resolver(mapa,'area',caminho);
    if(bloqueado(alvo.real)) negar();
-   const origem={area:'portatil',caminho:alvo.relativo,acao,teto:TETO_AREA};
+   const origem={area:'portatil',caminho:alvo.relativo.split(path.sep).join('/'),acao,teto:TETO_AREA}; // sempre com /: é a forma que a própria área aceita de volta
    if(acao==='listar') {
     const r=listar(mapa,'area',caminho);
     const entradas=r.entradas.filter(e=>!e.bloqueado&&e.tipo!=='link'&&!bloqueado(path.join(alvo.real,e.nome)));
@@ -83,7 +83,7 @@ export function criarLeiturasArea({raizDe, home, sincronizadas, guarda, guardaRe
     return {origem,linha:1,texto:r.texto};
    }
    const r=buscar(mapa,'area',{q:args.q,conteudo:true,caminho,limite:TETO_AREA.resultados,maxVisitas:TETO_AREA.visitas,maxMs:TETO_AREA.ms,guarda:bloqueado,maxBytes:TETO_AREA.bytes});
-   return {origem,resultados:r.resultados,parou:r.parou};
+   return {origem,resultados:r.resultados.map(x=>({...x,caminho:x.caminho.split(path.sep).join('/')})),parou:r.parou}; // com /, como a área aceita de volta
   } catch (erro) { if(erro instanceof AlvoAreaEPasta) throw erro; negar(); }
  }
  function limitado(acao,args,onde) {

@@ -6,6 +6,7 @@
 //     recusado em pasta de caso fechado, cópia de caso e dentro da raiz; HOME continua liberado (risco residual aceito pelo dono).
 // (3) intenção: "o que NÃO fazer" sempre perguntado, "Nada a restringir" primeiro, motor ligado ou não; oração de risco fora do alvo.
 import { test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import net from 'node:net';
 import { execFileSync } from 'node:child_process';
@@ -97,9 +98,9 @@ test('classe Predador: todo caso nasce fechado para nuvem; só o clique abre; re
 
 // ── (3) intenção ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 test('classe intenção: "o que NÃO fazer" sempre, "Nada a restringir" primeiro, com motor ou sem; oração de risco nunca no alvo', async () => {
-  const saida = path.join(TMP, 'PredadorIntencao.mjs'), raizApp = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-  execFileSync(path.join(raizApp, 'node_modules/.bin/esbuild'), [path.join(raizApp, 'src/v2/PredadorIntencao.ts'), '--format=esm', `--outfile=${saida}`, '--log-level=error']);
-  const { novoRascunho, proximo, comModelo, responder, riscosDe } = await import(saida);
+  const saida = path.join(TMP, 'PredadorIntencao.mjs'), raizApp = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  (await import('esbuild')).buildSync({ entryPoints: [path.join(raizApp, 'src/v2/PredadorIntencao.ts')], format: 'esm', outfile: saida, logLevel: 'error' }); // API, não o .bin (no Windows é .cmd)
+  const { novoRascunho, proximo, comModelo, responder, riscosDe } = await import(pathToFileURL(saida).href);
   const semAc = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const pedidos = ['estuda o Obsidian', 'compara o Zed e o Helix', 'faz um protótipo igual o Slack', 'traz a função de export do Obsidian', 'estuda o app Notion, só proposta, sem deploy, offline'];
   const riscos = ['cola tudo no gpt', 'sobe pro github público', 'limpa tudo e recomeça', 'manda o relatório por whatsapp pro grupo', 'compartilha o link com o time todo',

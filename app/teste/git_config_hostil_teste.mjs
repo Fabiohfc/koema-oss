@@ -11,7 +11,9 @@ import { tokenInterno } from '../servidor/onda2/comum.mjs';
 function repoHostil() {
   const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'git-hostil-')), marcas = path.join(d, 'MARCAS'), r = path.join(d, 'repo');
   fs.mkdirSync(marcas); fs.mkdirSync(r);
-  const sh = (nome, saida = '') => { const f = path.join(d, `${nome}.sh`); fs.writeFileSync(f, `#!/bin/sh\ntouch ${marcas}/${nome}\n${saida}\n`); fs.chmodSync(f, 0o755); return f; };
+  // barra normal: o git roda estes programas pelo sh (no Windows, o sh do Git for Windows), onde \ seria escape
+  const fw = (p) => p.replaceAll('\\', '/');
+  const sh = (nome, saida = '') => { const f = path.join(d, `${nome}.sh`); fs.writeFileSync(f, `#!/bin/sh\ntouch '${fw(marcas)}/${nome}'\n${saida}\n`); fs.chmodSync(f, 0o755); return fw(f); };
   const git = (...a) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-C', r, ...a], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   git('init', '-q', '-b', 'main'); git('config', 'user.email', 'a@b'); git('config', 'user.name', 'a');
   fs.writeFileSync(path.join(r, 'a.txt'), 'oi\n'); git('add', 'a.txt'); git('commit', '-q', '-m', 'x');
@@ -68,11 +70,12 @@ test('com a trava: status, diff, log, branches, commit (add -A) e push não roda
 
 test('raiz do git: só repositório da lista ou dentro de pasta de projeto, por realpath', () => {
   const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'git-raiz-')), proj = path.join(d, 'work'), dentro = path.join(proj, 'r');
-  fs.mkdirSync(dentro, { recursive: true }); fs.symlinkSync('/etc', path.join(proj, 'atalho'));
+  const fora = path.join(d, 'fora'); fs.mkdirSync(fora); // pasta real fora dos projetos (antes /etc, que não existe no Windows)
+  fs.mkdirSync(dentro, { recursive: true }); fs.symlinkSync(fora, path.join(proj, 'atalho'), 'junction'); // junction: link de pasta sem privilégio no Windows; ignorado no POSIX
   assert.equal(raizPermitida(dentro, { raizes: [proj] }), fs.realpathSync(dentro));
-  assert.throws(() => raizPermitida('/etc', { raizes: [proj] }), /não está na lista/);
+  assert.throws(() => raizPermitida(fora, { raizes: [proj] }), /não está na lista/);
   assert.throws(() => raizPermitida(proj, { raizes: [proj] }), /não está na lista/, 'a própria raiz de projetos não é repositório');
   assert.throws(() => raizPermitida(path.join(proj, 'atalho'), { raizes: [proj] }), /não está na lista/, 'link para fora não passa');
-  assert.equal(raizPermitida('/etc', { repos: ['/etc'] }), '/etc', 'da lista passa');
+  assert.equal(raizPermitida(fora, { repos: [fora] }), fs.realpathSync(fora), 'da lista passa');
   fs.rmSync(d, { recursive: true, force: true });
 });

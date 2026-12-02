@@ -94,7 +94,7 @@ test('Onda C 2 · 20 perguntas de controle com gabarito do log: nota de ALCANCE 
   const { m, s } = await sessaoLonga(), ev = m.ev(s), lista = perguntas(ev), montagem = m.h.pacote(s).mensagens;
   assert.equal(lista.length, 20);
   assert.deepEqual([...new Set(lista.map((q) => q.tipo))].sort(), ['arquivo', 'estado', 'negado', 'pedido', 'pendencia', 'saida']);
-  for (const q of lista) assert.ok(JSON.stringify(ev[q.seq - 1].payload).includes(q.resposta), `gabarito tirado do log (${q.pergunta})`);
+  for (const q of lista) assert.ok(JSON.stringify(ev[q.seq - 1].payload).includes(JSON.stringify(q.resposta).slice(1, -1)), `gabarito tirado do log (${q.pergunta})`);
   const nota = alcance(montagem, ev, lista, { sessao: s });
   const por = (a) => nota.itens.filter((q) => q.alcance === a).length;
   console.log(`[onda C 2] ALCANCE ${nota.nota} de ${nota.de} (no contexto: ${por('contexto')}; por ponteiro + sessao_ler em até 2 páginas: ${por('ponteiro')}; fora: ${por(null)})`);

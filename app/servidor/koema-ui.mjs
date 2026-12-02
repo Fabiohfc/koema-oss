@@ -830,7 +830,7 @@ registrarCorpusTxt(ONDA2, criarCorpusTxt({ cofre: COFRE_DOCUMENTOS, somenteLeitu
 // Onda 18e (P2-7): o diálogo da tela troca o pedido do 428 por token de uso único. Onda 18f (P1-1): liberar exige a chave do app; no ensaio
 // (pasta de dados própria) o navegador de teste libera sem ela. Onda 18h (P1-3): a chave vem do processo principal do Electron que subiu esta
 // ponte como filha, por pipe herdado (KOEMA_UI_CHAVE_FD). Sem socket. Ponte subida pelo systemd ou no terminal: sem chave, liberar recusado.
-const CHAVE_APP = SO_LEITURA ? null : chaveDoPai(process.env.KOEMA_UI_CHAVE_FD) || chaveDoApp(); // onda 19e: ponte subida pelo app como processo utilitário recebe a chave pelo canal privado do pai (plataforma/do_app.mjs)
+const CHAVE_APP = SO_LEITURA ? null : (await chaveDoPai(process.env.KOEMA_UI_CHAVE_FD)) || chaveDoApp(); // onda 19e: ponte subida pelo app como processo utilitário recebe a chave pelo canal privado do pai (plataforma/do_app.mjs)
 delete process.env.KOEMA_UI_CHAVE_FD; // os filhos desta ponte não herdam o aviso (o fd já foi fechado)
 console.log(`confirmação forte: ${CHAVE_APP ? 'chave recebida do app (ponte filha)' : 'sem chave do app; liberar só no ensaio'}`);
 registrarConfirmacao(ONDA2, undefined, { chaveApp: CHAVE_APP, ensaio: Boolean(process.env.KOEMA_UI_DADOS), estadoCelular: path.join(HOME, '.koema/celular/estado.json'), agendaCiclo: veioDoApp() ? cicloAgendaDoApp : null });

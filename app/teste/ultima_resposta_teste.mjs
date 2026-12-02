@@ -1,8 +1,9 @@
 // Triagem Codex (classe A): a guarda "última resposta vence" usada nas telas com chamadas assíncronas (W1, N6, …).
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { carregarTs } from './_carregar_ts.mjs';
-const { criarUltimaResposta } = await carregarTs(new URL('../src/v2/ultimaResposta.ts', import.meta.url).pathname);
+const { criarUltimaResposta } = await carregarTs(fileURLToPath(new URL('../src/v2/ultimaResposta.ts', import.meta.url)));
 
 test('ultimaResposta: só a chamada mais recente vale; as anteriores são ignoradas mesmo que respondam depois', async () => {
   const u = criarUltimaResposta(), aplicadas = [];

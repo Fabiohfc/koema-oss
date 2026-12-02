@@ -186,7 +186,7 @@ test('habilidades · carregar: entra desligada e não confiável, sem permissão
   assert.equal(recusa.status, 409); assert.match(recusa.message, /com_link \(tem link simbólico/);
   const r1 = await confirma((c) => H.carregar(c), { pasta: src, escolhidos: ['alfa', 'delta'] });
   assert.deepEqual([r1.nomes, r1.desligadas, r1.confiaveis], [['alfa', 'delta'], true, false]);
-  assert.deepEqual(arvore(dest).map((f) => path.relative(dest, f)).sort(), ['alfa/SKILL.md', 'alfa/scripts/roda.sh', 'delta/SKILL.md', 'delta/sub/SKILL.md']);
+  assert.deepEqual(arvore(dest).map((f) => path.relative(dest, f).split(path.sep).join('/')).sort(), ['alfa/SKILL.md', 'alfa/scripts/roda.sh', 'delta/SKILL.md', 'delta/sub/SKILL.md']);
   process.platform !== 'win32' && assert.equal(fs.statSync(path.join(dest, 'alfa/scripts/roda.sh')).mode & 0o777, 0o600, 'o script chega sem permissão de execução');
   assert.deepEqual(H.carregadas().map((h) => [h.nome, h.ligada, h.confiavel, h.carga]), [['alfa', false, false, r1.carga], ['delta', false, false, r1.carga]]);
   const pr = m.procedencia.de('habilidade', 'alfa'), v1 = fs.readFileSync(path.join(dest, 'alfa/SKILL.md'), 'utf8');
@@ -220,7 +220,7 @@ test('habilidades · zip: carrega o que é são; caminho com ".." ou absoluto re
   const por = Object.fromEntries(p.itens.map((i) => [i.nome, i.motivo]));
   assert.match(por.com_link, /link simbólico/); assert.match(por.grande, /arquivo grande demais \(bolo\.bin, 5000 bytes/); assert.match(por.mentira, /não consegui descomprimir/);
   const r = await confirma((c) => H.carregar(c), { zip: bom, escolhidos: ['um', 'dois'] });
-  assert.deepEqual(arvore(path.join(m.dados, 'habilidades')).map((f) => path.relative(m.dados, f)).sort(), ['habilidades/dois/SKILL.md', 'habilidades/um/SKILL.md', 'habilidades/um/ref/nota.md']);
+  assert.deepEqual(arvore(path.join(m.dados, 'habilidades')).map((f) => path.relative(m.dados, f).split(path.sep).join('/')).sort(), ['habilidades/dois/SKILL.md', 'habilidades/um/SKILL.md', 'habilidades/um/ref/nota.md']);
   assert.deepEqual(m.procedencia.de('habilidade', 'um').extra, { carga: r.carga, raiz_no_zip: 'pacote/um' }); assert.equal(m.procedencia.de('habilidade', 'um').origem.valor, bom);
   for (const [nome, entradas, re] of [['sobe.zip', [{ nome: 'ok/SKILL.md', dados: 'x' }, { nome: 'ok/../../fora/SKILL.md', dados: 'x' }], /caminho com "\.\." dentro do zip/], ['absoluto.zip', [{ nome: '/etc/cron.d/SKILL.md', dados: 'x' }], /caminho absoluto dentro do zip/],
     ['disco.zip', [{ nome: 'C:/Windows/SKILL.md', dados: 'x' }], /caminho absoluto/], ['barra.zip', [{ nome: 'a\\..\\SKILL.md', dados: 'x' }], /barra invertida/]]) {
@@ -252,7 +252,7 @@ test('procedência: origem, versão, data, quem, sha256 e histórico; origem edi
   const b = P0.registrar({ tipo: 'habilidade', nome: 'alfa', sha256: 'c'.repeat(64), versao: '1.3.0', acao: 'atualização' });
   assert.deepEqual([b.origem.valor, b.versao, b.entrada, b.historico.length, b.historico[1].sha256_antes], ['https://exemplo.test/repo.git', '1.3.0', a.entrada, 2, 'b'.repeat(64)], 'a entrada não muda; a atualização vai para o histórico');
   const c = P0.editarOrigem({ tipo: 'habilidade', nome: 'alfa', origem: '/caminho/local/alfa' });
-  assert.deepEqual([c.origem, c.historico[2].acao, c.historico[2].de.valor, c.historico[2].para.valor], [{ tipo: 'caminho', valor: '/caminho/local/alfa' }, 'origem editada', 'https://exemplo.test/repo.git', '/caminho/local/alfa']);
+  assert.deepEqual([c.origem, c.historico[2].acao, c.historico[2].de.valor, c.historico[2].para.valor], [{ tipo: 'caminho', valor: path.normalize('/caminho/local/alfa') }, 'origem editada', 'https://exemplo.test/repo.git', path.normalize('/caminho/local/alfa')]);
   assert.deepEqual(P0.editarOrigem({ tipo: 'mcp', nome: 'antiga', origem: 'colado' }).origem, { tipo: 'colado', valor: 'colado à mão' }, 'item que já existia ganha registro ao editar');
   assert.deepEqual(P0.resumo('habilidade', 'nunca-vista'), { registrada: false, origem: SEM_ORIGEM, tipo_origem: null, entrada: null, sha256: null });
   for (const ruim of ['javascript:alert(1)', 'relativo/sem/barra', 'x'.repeat(600), 'linha\nquebrada', { valor: 5 }]) assert.throws(() => normalizarOrigem(ruim), (e) => e.status === 400);
@@ -318,7 +318,7 @@ test('listagem para a tela: Suas × Descobrir, por tipo, busca, filtro e pagina�
   assert.deepEqual(suas.total_geral, { suas: 600 + 4, descobrir: 5400 }); assert.equal(suas.total, 604); assert.equal(desc.total, 5400);
   assert.deepEqual(suas.itens.slice(0, 4).map((i) => [i.tipo, i.nome, i.estado]), [['mcp', 'existente', 'ligada'], ['mcp', 'igual', 'ligada'], ['mcp', 'nova_local', 'desligada'], ['skill', 'alfa', 'desligada']], 'conexões e habilidades do app vêm antes do índice');
   assert.deepEqual([suas.pagina, suas.paginas, suas.por, suas.itens.length], [1, 13, 50, 50]); assert.equal(suas.itens[3].confiavel, false); assert.equal(suas.itens[3].procedencia.registrada, true); assert.equal(suas.itens[5].procedencia.origem, SEM_ORIGEM);
-  assert.ok(suas.itens.every((i) => !('baixo' in i))); assert.match(suas.itens[4].caminho, /^~\/acervo\//, 'o caminho sai relativo à casa');
+  assert.ok(suas.itens.every((i) => !('baixo' in i))); assert.match(suas.itens[4].caminho, /^~[\\/]acervo[\\/]/, 'o caminho sai relativo à casa');
   assert.ok(desc.por_tipo.command > 0 && desc.por_tipo.skill > 0); assert.equal(m.pz.lista({ aba: 'descobrir', tipo: 'command' }).achados, desc.por_tipo.command); assert.equal(Object.values(desc.por_tipo).reduce((a, b) => a + b, 0), 5400);
   assert.ok(m.pz.lista({ aba: 'descobrir', tipo: 'command' }).itens.every((i) => i.tipo === 'command' && i.aba === 'descobrir'));
   assert.deepEqual(m.pz.lista({ q: 'ESPECIAL planilha' }).itens.map((i) => i.nome), Array.from({ length: 12 }, (_, i) => `item-${String(i * 500).padStart(4, '0')}`), 'busca por dois termos, sem diferenciar maiúscula');

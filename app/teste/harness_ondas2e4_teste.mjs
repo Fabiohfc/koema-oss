@@ -107,7 +107,8 @@ function mundo(opc = {}) {
   return m;
 }
 const leArq = (p) => fs.readFileSync(p, 'utf8');
-const modo = (p) => fs.statSync(p).mode & 0o777;
+const SEM_MODO = process.platform === 'win32'; // Windows não tem bits de modo POSIX: modo e esperado viram null
+const modo = (p) => (SEM_MODO ? null : fs.statSync(p).mode & 0o777), P600 = SEM_MODO ? null : 0o600;
 
 // ============ ONDA 2 · resposta "Sempre" ============
 test('S1 · "Sempre" nasce do cartão, em dois tempos: sem o texto exato da regra nada é criado (428), texto que não bate é recusado (409); criada, fica presa ao arquivo do pedido, com validade, teto e origem', async () => {
@@ -133,7 +134,7 @@ test('S1 · "Sempre" nasce do cartão, em dois tempos: sem o texto exato da regr
   assert.deepEqual([r.ferramenta, r.alvo, r.estado, r.usos, r.ultimo_uso, r.teto_dia, r.expira - r.criada, r.vale_de - r.criada, r.origem.sessao, r.origem.pedido, r.resumo],
     ['gravar_arquivo', { tipo: 'arquivo', caminho: alvo }, 'aguardando', 0, null, 10, 8 * HORA, JANELA, s, a.id, resumo]);
   assert.deepEqual([criado.origin, criado.payload.id, m.p(s).aprovacoes[0].estado, m.p(s).concessoes], ['tela', r.id, 'sempre', []], '"Sempre" não vira "Nesta sessão"');
-  assert.deepEqual([modo(path.join(m.dir, 'regras.jsonl')), path.join(m.dir, 'regras.jsonl').startsWith(m.raiz + path.sep)], [0o600, false], 'arquivo de regras fechado e fora da pasta-raiz');
+  assert.deepEqual([modo(path.join(m.dir, 'regras.jsonl')), path.join(m.dir, 'regras.jsonl').startsWith(m.raiz + path.sep)], [P600, false], 'arquivo de regras fechado e fora da pasta-raiz');
   assert.ok(proibido(path.join(m.raiz, 'regras.jsonl'), m.casa, m.raiz) && proibido(path.join(m.raiz, 'x/aprovacoes.jsonl'), m.casa, m.raiz), 'os registros do harness estão na lista de proibidos');
   assert.ok(!JSON.stringify(m.rot.pedidos).includes(a.id) && !JSON.stringify(m.rot.pedidos).includes(r.id), 'o modelo nunca vê o id do pedido nem o da regra');
 });
@@ -483,7 +484,7 @@ test('T1 · trajetória: turnos, aprovações, regras usadas, arquivos, falhas e
   assert.ok(tj.acoes_da_tela.some((x) => x.tipo === 'session.meta' && x.modo === 'escrita_aprovada'));
   // Exportar: dois arquivos 0600 na pasta da sessão, fora da pasta-raiz; o log registra a exportação com origem na tela.
   const r = m.h.exportarTrajetoria(s), [json, md] = r.arquivos, pasta = path.join(m.dir, 'trajetorias', s);
-  assert.deepEqual([path.dirname(json), path.dirname(md), modo(json), modo(md), json.startsWith(m.raiz)], [pasta, pasta, 0o600, 0o600, false]);
+  assert.deepEqual([path.dirname(json), path.dirname(md), modo(json), modo(md), json.startsWith(m.raiz)], [pasta, pasta, P600, P600, false]);
   const lido = JSON.parse(leArq(json)), texto = leArq(md);
   assert.deepEqual({ ...lido, gerada_em: 0 }, { ...JSON.parse(bruto), gerada_em: 0 }, 'o JSON exportado é a mesma projeção');
   for (const marca of ['SIGILOS', '123.456', 'tudo feito']) assert.ok(!leArq(json).includes(marca) && !texto.includes(marca));

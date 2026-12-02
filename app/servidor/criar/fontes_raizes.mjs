@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buscar, resolver } from '../onda1/arquivos.mjs';
 import { roda } from '../onda1/comum.mjs';
-import { recusa as recusaPadrao } from '../onda2/comum.mjs';
+import { recusa as recusaPadrao, abreSemLink } from '../onda2/comum.mjs';
 import { resumoPlanilha } from './gerar_deck.mjs';
 import { textoOoxml } from './ooxml_texto.mjs';
 
@@ -28,7 +28,7 @@ export function buscarUltimo(raizes, raizNome, termo, { recusa = recusaPadrao } 
 }
 
 function lerSeguro(real, max) {
-  const fd = fs.openSync(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  const fd = abreSemLink(real, fs.constants.O_RDONLY);
   try {
     const st = fs.fstatSync(fd);
     if (!st.isFile()) throw new Error('não é um arquivo comum');

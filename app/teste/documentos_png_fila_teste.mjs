@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarGeradorPngDocumento } from '../servidor/documentos/png.mjs';
 
-test('serializa dois renderizadores, não admite terceiro e não renderiza espera cancelada', async () => {
+test('serializa dois renderizadores, não admite terceiro e não renderiza espera cancelada', { skip: process.platform !== 'linux' && 'o PNG de documento só existe no Linux: fora dele o gerador recusa (503) antes de enfileirar' }, async () => {
   const ids = [], controles = [], fim = [];
   const png = criarGeradorPngDocumento({gerar: (doc,op) => new Promise(ok => {
     ids.push(doc); controles.push(op); fim.push(ok);

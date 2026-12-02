@@ -2,6 +2,7 @@
 // Rodar: KOEMA_TESTE_NAV4=1 TMPDIR=$HOME/work/nav1_tmp node --test teste/nav4_prova_host_teste.mjs   (precisa de podman e da imagem ghcr.io/steel-dev/steel-browser-api; sem eles, pula)
 // Sem KOEMA_TESTE_NAV4=1 também pula: na suíte inteira, em paralelo, o Chrome do contêiner atrasa e o teste falha por tempo, não por defeito.
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +17,7 @@ import { criarLeitor } from '../servidor/navegador4/leitor.mjs';
 
 const IMAGEM = 'ghcr.io/steel-dev/steel-browser-api:latest', NOME = 'nav4-teste';
 const tem = spawnSync('podman', ['image', 'exists', IMAGEM]).status === 0;
-const AQUI = path.dirname(new URL(import.meta.url).pathname), FONTE = path.join(AQUI, '../servidor/navegador3');
+const AQUI = path.dirname(fileURLToPath(import.meta.url)), FONTE = path.join(AQUI, '../servidor/navegador3');
 const sh = (...a) => spawnSync('podman', a, { encoding: 'utf8' });
 const espera = async (fn, ms = 12000) => { const fim = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > fim) return v; await new Promise((r) => setTimeout(r, 80)); } };
 

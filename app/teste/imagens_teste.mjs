@@ -11,6 +11,7 @@ import http from 'node:http';
 import { criarImagens, portaoPadrao, PROPORCOES, MODELO, RECUSA_CONFIDENCIAL } from '../servidor/imagens/imagens.mjs';
 import { registrar, P } from '../servidor/imagens/rotas.mjs';
 import { criarRoteador } from '../servidor/onda2/comum.mjs';
+import { fabricaFalso } from './_programa_falso.mjs';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'imagens-teste-'));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -20,11 +21,12 @@ const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a
 const LIVRE = async () => ({ livre: true });
 
 // Uma instalação de mentira (motor e modelos são arquivos vazios) e um executor que o teste controla.
+const SD = `motor/bin/sd-cli${process.platform === 'win32' ? '.exe' : ''}`; // o motor que o app procura (no Windows, o .exe)
 let n = 0;
 function monta({ gera, portao = LIVRE, limites, semBiblioteca = false, semMotor = false, marcas, real = false } = {}) {
   const base = path.join(TMP, `caso-${++n}`), raiz = path.join(base, 'instalacao'), biblioteca = path.join(base, semBiblioteca ? 'nao-existe/imagens' : 'area/imagens'), dados = path.join(base, 'dados');
   fs.mkdirSync(path.join(raiz, 'motor/bin'), { recursive: true }); fs.mkdirSync(path.join(raiz, 'modelos'), { recursive: true }); fs.mkdirSync(path.join(base, 'area'), { recursive: true });
-  if (!semMotor) fs.writeFileSync(path.join(raiz, 'motor/bin/sd-cli'), '', { mode: 0o755 });
+  if (!semMotor) fs.writeFileSync(path.join(raiz, SD), '', { mode: 0o755 });
   for (const f of [MODELO.difusao, MODELO.vae, MODELO.llm]) fs.writeFileSync(path.join(raiz, 'modelos', f), '');
   fs.writeFileSync(path.join(raiz, 'SHA256SUMS'), `abc123  modelos/${MODELO.difusao}\nfff  modelos/${MODELO.vae}\n`);
   const chamadas = [];
@@ -37,7 +39,7 @@ function monta({ gera, portao = LIVRE, limites, semBiblioteca = false, semMotor 
   let agora = Date.parse('2026-11-13T01:42:00');
   const im = criarImagens({ ...(real ? {} : { executar }), relogio: () => (agora += 1000), dados, portao, raiz, biblioteca, marcas, espera: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 5))), sorteio: () => 777, limites, ambiente: { PATH: process.env.PATH, HOME: base, KOEMA_UI_TOKEN: 'segredo-da-ponte' } });
   const pronto = async (id, estado = 'pronto') => { assert.ok(await ate(() => im.trabalho(id).estado === estado), `esperava ${estado}, está ${JSON.stringify(im.trabalho(id))}`); return im.trabalho(id); };
-  const arquivos = () => (fs.existsSync(biblioteca) ? fs.readdirSync(biblioteca, { recursive: true }).map(String).sort() : []);
+  const arquivos = () => (fs.existsSync(biblioteca) ? fs.readdirSync(biblioteca, { recursive: true }).map((x) => String(x).split(path.sep).join('/')).sort() : []);
   return { im, chamadas, base, raiz, biblioteca, dados, pronto, arquivos, parciais: () => (fs.existsSync(path.join(dados, 'imagens_parciais')) ? fs.readdirSync(path.join(dados, 'imagens_parciais')) : []) };
 }
 
@@ -71,7 +73,7 @@ test('gerar: a linha medida vai como lista de argumentos; PNG, registro de prove
   assert.deepEqual(m.chamadas[0].args, ['--diffusion-model', path.join(mod, MODELO.difusao), '--vae', path.join(mod, MODELO.vae), '--llm', path.join(mod, MODELO.llm),
     '-p', 'A cup of coffee on a wooden table', '--cfg-scale', '1.0', '--steps', '8', '-H', '768', '-W', '1344', '-s', '42', '-v', '-o', m.chamadas[0].saida]);
   assert.equal(m.chamadas[1].args[m.chamadas[1].args.indexOf('-s') + 1], '43', 'a segunda imagem usa a semente seguinte');
-  assert.equal(m.chamadas[0].cmd, path.join(m.raiz, 'motor/bin/sd-cli'));
+  assert.equal(m.chamadas[0].cmd, path.join(m.raiz, SD));
   assert.equal(m.chamadas[0].o.env.LD_LIBRARY_PATH, path.join(m.raiz, 'motor/bin')); assert.equal(m.chamadas[0].o.env.KOEMA_UI_TOKEN, undefined);
   assert.ok(m.chamadas[0].saida.startsWith(path.join(m.dados, 'imagens_parciais')), 'a imagem nasce fora da biblioteca');
   const [a, b] = t.imagens;
@@ -96,9 +98,9 @@ test('progresso: o passo que o motor informa aparece no trabalho enquanto gera',
 });
 
 test('pedido com caracteres de shell não vira comando nem opção (executor de verdade, motor falso)', async () => {
-  const m = monta({ real: true }), bin = path.join(m.raiz, 'motor/bin/sd-cli'), marca = path.join(m.base, 'INVADIU');
+  const m = monta({ real: true }), marca = path.join(m.base, 'INVADIU');
   // o motor falso grava o que recebeu e escreve um PNG; se algo passasse por shell, o arquivo INVADIU nasceria
-  fs.writeFileSync(bin, `#!${process.execPath}\nconst fs=require('fs'),a=process.argv.slice(2);if(a[0]==='--version'){console.log('falso 1');process.exit(0)}\nfs.writeFileSync(__filename+'.visto.json',JSON.stringify({a,env:Object.keys(process.env)}));process.stdout.write('  |=>  | 8/8 -  1.00s/it\\r');fs.writeFileSync(a[a.indexOf('-o')+1],Buffer.from([0x89,0x50,0x4e,0x47,1,2,3]));\n`, { mode: 0o755 });
+  const bin = (await fabricaFalso(`const fs=require('fs'),a=process.argv.slice(2);if(a[0]==='--version'){console.log('falso 1');process.exit(0)}\nfs.writeFileSync(__filename+'.visto.json',JSON.stringify({a,env:Object.keys(process.env)}));process.stdout.write('  |=>  | 8/8 -  1.00s/it\\r');fs.writeFileSync(a[a.indexOf('-o')+1],Buffer.from([0x89,0x50,0x4e,0x47,1,2,3]));\n`))(path.join(m.raiz, 'motor/bin/sd-cli'));
   const pedido = `gato"; touch ${marca}; $(touch ${marca}) \`touch ${marca}\` | tee ${marca} && > ${marca} 'x' --output /etc/passwd -o ${marca}`;
   const t = await m.pronto((await m.im.gerar({ pedido })).trabalho);
   const visto = JSON.parse(fs.readFileSync(`${bin}.visto.json`, 'utf8'));
@@ -146,12 +148,13 @@ test('cancelar: na fila não chega a rodar; gerando mata o motor e não deixa na
 });
 
 test('cancelar com o executor de verdade: mata o grupo do processo (motor e neto)', async () => {
-  const m = monta({ real: true }), bin = path.join(m.raiz, 'motor/bin/sd-cli');
-  fs.writeFileSync(bin, `#!${process.execPath}\nconst fs=require('fs'),cp=require('child_process'),a=process.argv.slice(2);if(a[0]==='--version'){console.log('falso 1');process.exit(0)}\nconst neto=cp.spawn('sleep',['60'],{stdio:'ignore'});fs.writeFileSync(__filename+'.pids',JSON.stringify([process.pid,neto.pid]));setTimeout(()=>{},60000);\n`, { mode: 0o755 });
+  const m = monta({ real: true });
+  // neto: `sleep` no POSIX; no Windows (sem sleep) o próprio falso com --neto, que só dorme
+  const bin = (await fabricaFalso(`const fs=require('fs'),cp=require('child_process'),a=process.argv.slice(2);if(a[0]==='--version'){console.log('falso 1');process.exit(0)}\nif(a[0]==='--neto'){setTimeout(()=>{},60000)}else{const neto=process.platform==='win32'?cp.spawn(process.execPath,['--neto'],{stdio:'ignore'}):cp.spawn('sleep',['60'],{stdio:'ignore'});fs.writeFileSync(__filename+'.pids',JSON.stringify([process.pid,neto.pid]));setTimeout(()=>{},60000);}\n`))(path.join(m.raiz, 'motor/bin/sd-cli'));
   const r = await m.im.gerar({ pedido: 'demorado' });
   assert.ok(await ate(() => fs.existsSync(`${bin}.pids`)));
   const pids = JSON.parse(fs.readFileSync(`${bin}.pids`, 'utf8'));
-  const vivo = (pid) => { try { process.kill(pid, 0); return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
+  const vivo = (pid) => { try { process.kill(pid, 0); if (process.platform === 'win32') return true; return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
   assert.ok(pids.every(vivo));
   await m.im.cancelar({ id: r.trabalho }); await m.im.ocioso();
   assert.ok(await ate(() => !pids.some(vivo)), 'motor e neto morreram');

@@ -2,6 +2,8 @@
 // As expectativas abaixo congelam os quatro casos S e os controles de aceites-candidato-r2.json.
 // A suíte isolada recebe apenas a cópia e este arquivo. Todos os replays são sintéticos.
 import test from 'node:test';
+import os from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -144,7 +146,7 @@ function replay(sessao, ...turnos) {
 // Harness vivo sem ponte ou motor externo. Espião na fronteira real de sessao_ler.
 // O único armazenamento em tempo de execução é o estado sintético do harness em /tmp.
 async function leitura(acao, args = { busca }) {
-  const dir = mkdtempSync('/tmp/onda1-sinais-');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'onda1-sinais-'));
   const invocacoes = [], instrucoes = [];
   const efeito = { mod, texto };
   const mods = {

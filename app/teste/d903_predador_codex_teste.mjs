@@ -6,12 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { criarPredador, limparParaNuvem, FRASE_INICIAL, FRASE_INICIAL_CODEX, ESQUEMA_ESTUDO } from '../servidor/predador/predador.mjs';
 import { aplicar } from '../servidor/predador/patch_terminal.mjs';
 import { clica } from './_confirmacao.mjs';
 
-const AQUI = path.dirname(new URL(import.meta.url).pathname);
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const TMP = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd903-'));
 const LANC = [{ id: 'shell', nome: 'Shell', instalado: true }, { id: 'claude', nome: 'Claude Code', instalado: true }, { id: 'claude-local', nome: 'Claude Code · modelo local', instalado: true }, { id: 'codex', nome: 'Codex', instalado: true }];
 let n = 0;
@@ -48,7 +48,7 @@ test('despachar para Codex: frase fixa do Codex, BRIEFING com o caminho da skill
   const a = amb(); const { id, r } = await despachado(a, 'codex');
   assert.equal(r.frase, FRASE_INICIAL_CODEX); assert.notEqual(r.frase, FRASE_INICIAL); assert.deepEqual(r.abrir.corpo, { lancador: 'codex', pasta: r.caso.dir, frase: 'predador_codex' });
   const b = fs.readFileSync(path.join(r.caso.dir, 'BRIEFING.md'), 'utf8');
-  assert.match(b, /Skill e contrato da sessão \(Codex\)/); assert.ok(b.includes('~/.koema/skills/koema-predador/SKILL.md'), 'caminho da skill via caminhoSkill (~/.koema/skills), com ~ (D913)');
+  assert.match(b, /Skill e contrato da sessão \(Codex\)/); assert.match(b, /~[\\/]\.koema[\\/]skills[\\/]koema-predador[\\/]SKILL\.md/, 'caminho da skill via caminhoSkill (~/.koema/skills), com ~ (D913)');
   assert.match(b, /Teto de tempo: 120 minutos/); assert.match(b, /Parada:/); assert.match(b, /Pulso:/);
   const arq = path.join(a.ativ, `codex-predador-${id}.json`), st = fs.statSync(arq); process.platform !== 'win32' && assert.equal(st.mode & 0o777, 0o600); process.platform !== 'win32' && assert.equal(fs.statSync(a.ativ).mode & 0o777, 0o700);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')); assert.equal(j.state, 'working'); assert.equal(j.source, 'Codex'); assert.equal(j.doing, 'estudo do caso'); assert.equal(j.cwd, ''); assert.equal(j.label, `Predador ${id}`); assert.ok(!JSON.stringify(j).includes(r.caso.dir), 'sem caminho nem dado do caso no pulso');
@@ -197,7 +197,7 @@ test('D913: nada enviado ao Codex leva /home/<usuário>, o HOME ou o caminho do 
   for (const [nome, txt] of [['prompt do estudo', prompt], ['BRIEFING.md do caso', fs.readFileSync(path.join(dir, 'BRIEFING.md'), 'utf8')]]) {
     assert.ok(!txt.includes(os.homedir()), `${nome} leva o HOME real`); assert.ok(!txt.includes(a.casa), `${nome} leva o HOME do app`); assert.ok(!txt.includes(dir), `${nome} leva o caminho do caso`); assert.ok(!/\/home\/[^\s`'"]+/.test(txt), `${nome} leva /home/<usuário>: ${(/\/home\/[^\s`'"]+/.exec(txt) ?? [])[0]}`);
     assert.match(txt, /<pasta do caso>/); }
-  assert.match(prompt, /~\/\.koema\/skills\/koema-predador\/SKILL\.md/); assert.ok(fs.existsSync(path.join(dir, 'ABSORCAO.md')), 'o app gravou no caminho REAL'); void id;
+  assert.match(prompt, /~[\\/]\.koema[\\/]skills[\\/]koema-predador[\\/]SKILL\.md/); assert.ok(fs.existsSync(path.join(dir, 'ABSORCAO.md')), 'o app gravou no caminho REAL'); void id;
   const b = amb(); const d2 = await despachado(b, 'codex'); const brief = fs.readFileSync(path.join(d2.r.caso.dir, 'BRIEFING.md'), 'utf8'); assert.ok(!brief.includes(d2.r.caso.dir) && !/\/home\//.test(brief), 'BRIEFING da sessão interativa do Codex também sai limpo'); assert.match(d2.r.abrir.corpo.pasta, /^\//, 'o terminal continua recebendo a pasta REAL');
   const c = amb(); const d3 = await despachado(c, 'claude'); assert.ok(fs.readFileSync(path.join(d3.r.caso.dir, 'BRIEFING.md'), 'utf8').includes(d3.r.caso.dir), 'Claude Code (local) não muda');
 });

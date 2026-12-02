@@ -23,7 +23,8 @@ test('Koema: adicionar CRIA a configuração da Koema do zero (0600), com o text
   const { previa, r } = adiciona(m, PEDIDO);
   assert.match(previa, /configuração da Koema/); assert.ok(!/Claude/.test(previa), `o texto ainda fala do Claude: ${previa}`); assert.ok(previa.includes(arq));
   assert.deepEqual(JSON.parse(fs.readFileSync(arq, 'utf8')), { versao: 1, mcpServers: { notas: { type: 'stdio', command: '/usr/bin/node', args: ['servidor.mjs', '--porta=1'], env: { NOTAS_DIR: '${NOTAS_DIR}' } } } });
-  assert.equal(fs.statSync(arq).mode & 0o777, 0o600); assert.ok(!/Claude/.test(r.feito), r.feito);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(arq).mode & 0o777, 0o600); // Windows: sem bits de modo (ACL da pasta do usuário)
+  assert.ok(!/Claude/.test(r.feito), r.feito);
   recusa(() => m.adicionar({ ...PEDIDO, nome: 'outra', confirmacao: 'x' }), 428); recusa(() => m.adicionar({ ...PEDIDO, nome: 'notas' }), 409); assert.match(previa, /nada liga sozinho/);
 });
 test('Koema: o arquivo e o CLI do Claude NÃO são tocados (HOME com um .claude.json sentinela fica idêntico; nenhum é criado em HOME limpo)', () => {

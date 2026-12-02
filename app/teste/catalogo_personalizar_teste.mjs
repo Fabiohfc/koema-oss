@@ -226,6 +226,7 @@ test('R1·alto4: catálogo ilegível/truncado NÃO vira lista vazia (importar re
   const m = mundo(), casa = path.join(m.d, 'casa'), raiz = path.join(casa, '.koema', 'plugins'); fs.mkdirSync(raiz, { recursive: true }); fs.writeFileSync(path.join(raiz, 'catalogo.json'), '{"plugins":[{"name":"antigo"');
   const cat = m.cat(); assert.match(cat.plugins().aviso ?? '', /ilegível/); const e = await pega(() => cat.pluginInstalar({ id: 'revisor@loja' })); assert.equal(e.status, 409); assert.match(e.message, /catálogo da Koema está ilegível/);
   assert.equal(fs.readFileSync(path.join(raiz, 'catalogo.json'), 'utf8'), '{"plugins":[{"name":"antigo"'); assert.equal(fs.existsSync(path.join(raiz, 'pacotes', 'revisor')), false);
+  if (process.platform === 'win32') return; // falha de gravação simulada por chmod 0o500: no Windows o chmod não nega escrita em pasta (sem equivalente sem ACL)
   const m2 = mundo(), c2 = m2.cat(); fs.mkdirSync(path.join(m2.dados, 'cargas'), { recursive: true }); fs.chmodSync(path.join(m2.dados, 'cargas'), 0o500);
   const e2 = await pega(() => confirma((c) => c2.pluginInstalar(c), { id: 'revisor@loja' })); fs.chmodSync(path.join(m2.dados, 'cargas'), 0o700); assert.ok(e2.status >= 409, e2.message);
   assert.equal(fs.existsSync(path.join(m2.d, 'casa', '.koema', 'plugins', 'pacotes', 'revisor')), false, 'falha ao registrar a carga deixou a cópia órfã'); assert.equal(fs.existsSync(path.join(m2.d, 'casa', '.koema', 'plugins', 'catalogo.json')), false);

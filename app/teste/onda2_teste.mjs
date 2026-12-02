@@ -24,7 +24,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda2-'));
 // padrão, que é o que a produção do dono lista. Vale para todo `tmux` que este processo chama, inclusive o attach do canal.
 process.env.TMUX_TMPDIR = TMP; delete process.env.TMUX;
 // onda de tela 1: as chamadas DESTE arquivo vão pelo soquete explícito (-S) e recusam sem a pasta dele (por TMUX_TMPDIR, pasta inexistente = servidor padrão de quem roda)
-const SOQ_TMUX = path.join(TMP, `tmux-${process.getuid()}`, 'default'); fs.mkdirSync(path.dirname(SOQ_TMUX), { recursive: true, mode: 0o700 });
+const SOQ_TMUX = path.join(TMP, `tmux-${process.getuid?.() ?? 0}`, 'default'); fs.mkdirSync(path.dirname(SOQ_TMUX), { recursive: true, mode: 0o700 });
 const tmuxDoTeste = (args, opc = {}) => { if (!fs.existsSync(path.dirname(SOQ_TMUX))) throw new Error('recusado: a pasta do soquete do teste não existe'); return execFileSync('tmux', ['-S', SOQ_TMUX, ...args], opc); };
 // Onda servidor 4: a casa do shell das sessões também é a pasta temporária (o servidor tmux herda o ambiente de quem o sobe). Antes o
 // shell lia o arquivo de partida e gravava o histórico de comandos na casa de quem roda o teste.

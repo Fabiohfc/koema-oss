@@ -22,6 +22,7 @@ import { Recusa, limpa } from '../servidor/onda1/comum.mjs';
 const REAL = process.env.KOEMA_TESTE_REAL === '1' && !process.argv.includes('--sem-real') && process.env.KOEMA_TESTE_SEM_REAL !== '1';
 const T = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'onda1-'));
 const falhas = [], porModulo = {};
+const SEM_MODO = process.platform === 'win32'; // Windows: sem bits de modo (vale a ACL da pasta do usuário)
 let modulo = '';
 function confere(nome, ok, extra = '') {
   const m = (porModulo[modulo] ||= { ok: 0, falha: 0 });
@@ -129,7 +130,7 @@ modulo = 'arquivos';
   confere('limite pedido acima do teto não passa do teto; limite pequeno é respeitado', arquivos.ler(R, 'jaula', 'grande.txt', { limite: '99999999' }).texto.length === arquivos.MAX_LER && arquivos.ler(R, 'jaula', 'grande.txt', { limite: 10 }).texto.length === 10);
   confere('binário não é renderizado', arquivos.ler(R, 'jaula', 'bin.dat').binario === true && arquivos.ler(R, 'jaula', 'bin.dat').texto === null);
   const b = arquivos.buscar(R, 'jaula', { q: 'agulha', conteudo: true });
-  confere('busca por conteúdo acha só o que é legível (2 arquivos), nunca segredo nem o que está fora', b.resultados.map((x) => x.caminho).sort().join() === 'a.txt,sub/b.md' && !JSON.stringify(b).includes('secreta') && !JSON.stringify(b).includes('de fora'));
+  confere('busca por conteúdo acha só o que é legível (2 arquivos), nunca segredo nem o que está fora', b.resultados.map((x) => x.caminho.split(path.sep).join('/')).sort().join() === 'a.txt,sub/b.md' && !JSON.stringify(b).includes('secreta') && !JSON.stringify(b).includes('de fora'));
   confere('busca por nome', arquivos.buscar(R, 'jaula', { q: 'B.MD' }).resultados[0]?.por === 'nome');
   confere('busca por nome não devolve arquivo de segredo', arquivos.buscar(R, 'jaula', { q: 'env' }).resultados.length === 0 && arquivos.buscar(R, 'jaula', { q: 'trust' }).resultados.length === 0);
   confere('busca: teto de resultados e de visitas', arquivos.buscar(R, 'jaula', { q: 'txt', limite: 1 }).resultados.length === 1 && arquivos.buscar(R, 'jaula', { q: 'zz', maxVisitas: 2 }).parou === 'teto de arquivos visitados');
@@ -143,7 +144,7 @@ modulo = 'sessoes';
   const pasta = path.join(T, 'sessoes'), legado = escreve(path.join(T, 'api_sessions.json'), JSON.stringify({ 'antiga-1': [{ role: 'user', content: `pergunta velha password=${TOKEN_FALSO}` }, { role: 'assistant', content: 'resposta velha' }], '../x': [] }));
   const F = { pasta, legado };
   const s = sessoes.salvar(pasta, { id: 'c1', titulo: 'Teste', mensagens: [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'olá' }] });
-  confere('salvar grava em pasta 0700 e arquivo 0600', s.ok && (fs.statSync(pasta).mode & 0o777) === 0o700 && (fs.statSync(path.join(pasta, 'c1.json')).mode & 0o777) === 0o600);
+  confere('salvar grava em pasta 0700 e arquivo 0600', s.ok && (SEM_MODO || ((fs.statSync(pasta).mode & 0o777) === 0o700 && (fs.statSync(path.join(pasta, 'c1.json')).mode & 0o777) === 0o600)));
   for (const id of ['../fora', 'a/b', '.oculto', '', 'x'.repeat(81)]) await recusa(`salvar recusa id "${id.slice(0, 12)}"`, 400, () => sessoes.salvar(pasta, { id, mensagens: [{ role: 'user', content: 'x' }] }));
   await recusa('salvar recusa papel inventado', 400, () => sessoes.salvar(pasta, { id: 'c2', mensagens: [{ role: 'system', content: 'x' }] }));
   await recusa('salvar recusa mensagem acima de 8.000 caracteres', 400, () => sessoes.salvar(pasta, { id: 'c2', mensagens: [{ role: 'user', content: 'x'.repeat(8001) }] }));
@@ -171,7 +172,7 @@ modulo = 'anexos';
 {
   const pasta = path.join(T, 'anexos'), b64 = (x) => Buffer.from(x).toString('base64');
   const r = await anexos.receber(pasta, { nome: 'relatório (1).txt', base64: b64(`conteúdo senha=${TOKEN_FALSO}`) });
-  confere('texto: guardado em 0600, texto extraído e redigido', r.ok && r.texto.includes('conteúdo') && !r.texto.includes(TOKEN_FALSO) && (fs.statSync(path.join(pasta, r.id)).mode & 0o777) === 0o600 && (fs.statSync(pasta).mode & 0o777) === 0o700);
+  confere('texto: guardado em 0600, texto extraído e redigido', r.ok && r.texto.includes('conteúdo') && !r.texto.includes(TOKEN_FALSO) && (SEM_MODO || ((fs.statSync(path.join(pasta, r.id)).mode & 0o777) === 0o600 && (fs.statSync(pasta).mode & 0o777) === 0o700)));
   confere('mesmo arquivo de novo não duplica', (await anexos.receber(pasta, { nome: 'relatório (1).txt', base64: b64(`conteúdo senha=${TOKEN_FALSO}`) })).id === r.id && fs.readdirSync(pasta).length === 1);
   for (const [nome, st, arq] of [['travessia no nome', 400, '../../.bashrc.txt'], ['barra no nome', 400, 'a/b.txt'], ['arquivo oculto (.env)', 400, '.env'], ['byte nulo no nome', 400, 'a\0.txt'], ['executável', 415, 'virus.exe'],
     ['sem extensão', 415, 'arquivo'], ['script', 415, 'roda.sh'], ['html', 415, 'pagina.html'], ['nome acima de 120 caracteres', 400, 'x'.repeat(121) + '.txt']])

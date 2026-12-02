@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { resolver, listar, eSegredo } from '../onda1/arquivos.mjs';
 import { conferirRaiz } from '../harness/ferramentas.mjs';
-import { recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, limpa, tenta, Recusa } from '../onda2/comum.mjs';
+import { recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, limpa, tenta, Recusa, abreSemLink } from '../onda2/comum.mjs';
 import { NEGATIVA_CONFIDENCIAL_SEM_MOTOR } from '../harness/area.mjs';
 
 export const AVISO_PROVEDOR = 'O conteúdo dos arquivos desta pasta que você pedir para ler vai ao provedor da assinatura em uso (Claude ou Codex) e sai deste computador. Pedido confidencial ou sem nuvem nunca usa esta liberação.';
@@ -46,7 +46,7 @@ export function criarAreaAssinatura({ raiz, arquivo, home, sincronizadas, inclui
   // Corrida (auditoria r1): o que se abre tem de ser o que se validou, no lugar em que se validou. Confere a identidade (dev/ino) DEPOIS de abrir
   // e se o caminho ainda resolve para o mesmo lugar; pasta trocada por link no meio = recusa. (Sem openat no Node: é a barreira portável; ver ESPEC.)
   function lerSeguro(real, dir, dirId, limite) {
-    const fd = fs.openSync(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const fd = abreSemLink(real, fs.constants.O_RDONLY);
     try {
       const st = fs.fstatSync(fd), agoraNoCaminho = fs.lstatSync(real); // o que o caminho resolve DEPOIS de abrir
       if (!st.isFile() || !mesmo(st, agoraNoCaminho) || idDe(dir) !== dirId || fs.realpathSync(real) !== real) recusa(403, 'o arquivo ou a pasta mudou durante a leitura; nada foi lido');

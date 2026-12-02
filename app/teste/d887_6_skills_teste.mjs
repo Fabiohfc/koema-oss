@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { caminhoSkill, migrarSkillParaKoema, cleanroomCheck } from '../servidor/caminhos_koema.mjs';
+import { caminhoSkill, migrarSkillParaKoema, cleanroomCheck, publicaSemReserva } from '../servidor/caminhos_koema.mjs';
 import { copiaPorCleanroom } from '../servidor/predador/entrega.mjs';
 
 const T = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd887-6-'));
@@ -18,7 +18,7 @@ test('caminhoSkill: ambiente absoluto > ~/.koema/skills > ~/.claude/skills > pad
   assert.deepEqual(caminhoSkill({ nome: 'koema-cleanroom', arquivo: 'cleanroom_check.py', casa: c, env }), { caminho: path.join(c, '.koema/skills/koema-cleanroom/cleanroom_check.py'), origem: 'novo' });
   skill(c, '.claude', 'koema-cleanroom', 'cleanroom_check.py'); assert.equal(caminhoSkill({ nome: 'koema-cleanroom', arquivo: 'cleanroom_check.py', casa: c, env }).origem, 'legado');
   skill(c, '.koema', 'koema-cleanroom', 'cleanroom_check.py'); assert.equal(caminhoSkill({ nome: 'koema-cleanroom', arquivo: 'cleanroom_check.py', casa: c, env }).origem, 'koema');
-  assert.deepEqual(caminhoSkill({ nome: 'koema-cleanroom', arquivo: 'cleanroom_check.py', casa: c, env: { KOEMA_SKILLS: '/x/skills' } }), { caminho: '/x/skills/koema-cleanroom/cleanroom_check.py', origem: 'ambiente' });
+  assert.deepEqual(caminhoSkill({ nome: 'koema-cleanroom', arquivo: 'cleanroom_check.py', casa: c, env: { KOEMA_SKILLS: path.resolve('/x/skills') } }), { caminho: path.join(path.resolve('/x/skills'), 'koema-cleanroom', 'cleanroom_check.py'), origem: 'ambiente' });
   assert.equal(caminhoSkill({ nome: 'koema-cleanroom', arquivo: 'cleanroom_check.py', casa: c, env: { KOEMA_SKILLS: 'relativo' } }).origem, 'koema');
   for (const nome of ['../x', 'a/b', '', 'A', '-x', null]) assert.throws(() => caminhoSkill({ nome, casa: c, env }), /inválido/, String(nome));
   assert.throws(() => caminhoSkill({ nome: 'ok', arquivo: '../../etc/passwd', casa: c, env }), /inválido/);
@@ -110,4 +110,12 @@ test('R2·alto1/médio4: a Forja registra o portão de cópia em TODA subida for
 test('R2·médio3 (decisão): ~/.claude/skills como junction/link do dono é layout legítimo: a skill é copiada (só leitura na origem)', () => {
   const c = casa(), real = path.join(T, 'arvore_skills'); fs.mkdirSync(path.join(real, 'h-skill'), { recursive: true }); fs.writeFileSync(path.join(real, 'h-skill/SKILL.md'), 'ok'); fs.mkdirSync(path.join(c, '.claude'), { recursive: true }); fs.symlinkSync(real, path.join(c, '.claude/skills'));
   assert.equal(migrarSkillParaKoema({ nome: 'h-skill', casa: c }).estado, 'copiada'); assert.equal(fs.readFileSync(path.join(c, '.koema/skills/h-skill/SKILL.md'), 'utf8'), 'ok'); assert.ok(fs.existsSync(path.join(real, 'h-skill/SKILL.md')));
+});
+
+test('D952 · publicação sem reserva (caminho do Windows): destino ocupado = perdeu e nada é substituído; livre = publica; outra falha sobe', () => {
+  const c = casa(), tmp = path.join(c, 'tmp-x'), novo = path.join(c, 'novo'); fs.mkdirSync(tmp); fs.writeFileSync(path.join(tmp, 'a'), 'nosso');
+  fs.mkdirSync(novo); fs.writeFileSync(path.join(novo, 'b'), 'de outro');
+  assert.equal(publicaSemReserva(tmp, novo), false); assert.deepEqual(fs.readdirSync(novo), ['b'], 'o destino de outro foi substituído'); assert.ok(fs.existsSync(path.join(tmp, 'a')));
+  fs.rmSync(novo, { recursive: true }); assert.equal(publicaSemReserva(tmp, novo), true); assert.equal(fs.readFileSync(path.join(novo, 'a'), 'utf8'), 'nosso');
+  assert.throws(() => publicaSemReserva(path.join(c, 'nao-existe'), path.join(c, 'outro')), /ENOENT/);
 });

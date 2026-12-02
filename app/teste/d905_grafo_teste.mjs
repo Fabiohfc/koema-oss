@@ -3,6 +3,7 @@
 // CRLF, BOM, bloco YAML, duplicata por caixa, pasta oculta, categoria pela pasta, utilitária, trilhas, MCP). Sem python3, a parte de paridade é pulada (as demais rodam).
 // O Python de referência recebe UMA mudança mecânica: desempate determinístico (menor nome) no fallback (no original esse desempate muda a cada execução: PYTHONHASHSEED).
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +15,7 @@ import { criarServicoMemoria } from '../servidor/memoria_servico.mjs';
 import { FAMILIAS, RAMOS } from '../servidor/memoria/grafo_skills_tabelas.mjs';
 
 process.env.PYTHONDONTWRITEBYTECODE = '1'; // o Python não grava __pycache__ nas fixtures
-const AQUI = path.dirname(new URL(import.meta.url).pathname), FIX = path.join(AQUI, 'fixtures');
+const AQUI = path.dirname(fileURLToPath(import.meta.url)), FIX = path.join(AQUI, 'fixtures');
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd905-')));
 const PY = spawnSync('python3', ['--version']).status === 0;
 const lerFix = (n) => fs.readFileSync(path.join(FIX, n), 'utf8');
@@ -65,7 +66,7 @@ function casaDeMentira() {
 }
 function rodaPython(casa, seed = '1') {
   const dir = path.join(casa, '.claude', 'koema-index'); fs.writeFileSync(path.join(dir, 'skills_codep_graph.py'), refPy());
-  const r = spawnSync('python3', [path.join(dir, 'skills_codep_graph.py'), '--apply'], { env: { ...process.env, HOME: casa, PYTHONHASHSEED: seed, PYTHONIOENCODING: 'utf-8' }, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout;
+  const r = spawnSync('python3', [path.join(dir, 'skills_codep_graph.py'), '--apply'], { env: { ...process.env, HOME: casa, USERPROFILE: casa, PYTHONHASHSEED: seed, PYTHONIOENCODING: 'utf-8' }, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout;
 }
 const arvore = (raiz) => { const m = new Map(); const anda = (d, r0 = '') => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) anda(path.join(d, e.name), `${r0}${e.name}/`); else m.set(r0 + e.name, fs.readFileSync(path.join(d, e.name), 'utf8')); } }; anda(raiz); return m; };
 
@@ -86,7 +87,7 @@ test('glob do Python: pré-ordem, pasta oculta nem entra nem desce, symlink de p
   const r = path.join(TMP, 'g'); fs.mkdirSync(path.join(r, 'a', 'b'), { recursive: true }); fs.mkdirSync(path.join(r, '.h', 'c'), { recursive: true }); fs.mkdirSync(path.join(TMP, 'alvo-link', 'dentro'), { recursive: true });
   for (const f of ['SKILL.md', 'a/SKILL.md', 'a/b/SKILL.md', '.h/SKILL.md', '.h/c/SKILL.md']) fs.writeFileSync(path.join(r, f), 'x'); fs.writeFileSync(path.join(TMP, 'alvo-link', 'dentro', 'SKILL.md'), 'x'); fs.symlinkSync(path.join(TMP, 'alvo-link'), path.join(r, 'link'));
   fs.mkdirSync(path.join(r, 'quebrado')); fs.symlinkSync('/nao/existe', path.join(r, 'quebrado', 'SKILL.md'));
-  const achou = [...globSkillMd(r)].map((p) => path.relative(r, p)); assert.ok(achou.includes('SKILL.md') && achou.includes('a/SKILL.md') && achou.includes('a/b/SKILL.md') && achou.includes('link/dentro/SKILL.md') && achou.includes('quebrado/SKILL.md'), achou.join(','));
+  const achou = [...globSkillMd(r)].map((p) => path.relative(r, p).split(path.sep).join('/')); assert.ok(achou.includes('SKILL.md') && achou.includes('a/SKILL.md') && achou.includes('a/b/SKILL.md') && achou.includes('link/dentro/SKILL.md') && achou.includes('quebrado/SKILL.md'), achou.join(','));
   assert.ok(!achou.some((p) => p.startsWith('.h')), 'pasta oculta ficou de fora'); assert.ok(achou.indexOf('a/SKILL.md') < achou.indexOf('a/b/SKILL.md'));
 });
 

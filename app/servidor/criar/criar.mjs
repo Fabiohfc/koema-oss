@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { recusa as recusaPadrao } from '../onda2/comum.mjs';
+import { recusa as recusaPadrao, abreSemLink } from '../onda2/comum.mjs';
 import { TOKENS_COR, TOKENS_TIPO } from '../design/peca.mjs';
 import { KOEMA } from '../design/sistemas.mjs';
 import { MODELO_COMFY, pngComfyValido, QUADRO_COMFY, TETO_PNG_COMFY } from './comfy-local.mjs';
@@ -148,7 +148,7 @@ export function criarCriar({ raiz, conferir = () => ({ ok: true, erros: [] }), r
     if (!st.isFile() || st.size > tetoPrevia) recusa(409, 'Prévia local indisponível.');
     let p;
     try {
-      const fd = fs.openSync(arq, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+      const fd = abreSemLink(arq, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
       try {
         const stat = fs.fstatSync(fd), buf = Buffer.alloc(tetoPrevia + 1);
         if (!stat.isFile() || stat.size > tetoPrevia) recusa(409, 'Prévia local indisponível.');

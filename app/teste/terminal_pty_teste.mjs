@@ -15,7 +15,9 @@ class Socket extends EventEmitter { writable = true; dados = []; write(d) { this
 const quadroCliente = (obj) => { const b = Buffer.from(JSON.stringify(obj)), m = Buffer.from([1, 2, 3, 4]); return Buffer.concat([Buffer.from([0x81, 0x80 | b.length]), m, Buffer.from(b.map((x, i) => x ^ m[i % 4]))]); };
 const espera = async (cond, n = 60) => { for (let i = 0; i < n && !cond(); i++) await pausa(50); return cond(); };
 
-test('pty · shell de verdade: eco, resize, capture-pane sem ANSI e encerramento', async (t) => {
+// Windows: o roteiro é de sh (aspas vazias somem do eco, `stty size`, pane_current_command = sh); lá o shell do pty é o cmd.exe, com outra
+// sintaxe. O passo próprio da CI já não roda este arquivo no Windows; o prepararAbrir abaixo vale nos dois.
+test('pty · shell de verdade: eco, resize, capture-pane sem ANSI e encerramento', { skip: process.platform === 'win32' && 'roteiro de sh (eco sem aspas, stty size); no Windows o shell do pty é o cmd.exe' }, async (t) => {
   process.env.SHELL = '/bin/sh'; // shell previsível (sem rc do usuário)
   const pasta = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kpty-'))), token = 'c'.repeat(64), host = '127.0.0.1:45671';
   const terminal = criarTerminalLinha({ token, hosts: new Set([host]), raizes: [pasta], prefixo: 'kpty-' });

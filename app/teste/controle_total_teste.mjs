@@ -318,7 +318,7 @@ test('confidencial: a trava das assinaturas não lê o modo da conversa, e o har
 test('tmux de verdade (servidor próprio): lista só os do app, lê a tela e manda o comando com a linha limpa', async (t) => {
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-tmux-')), env = { ...process.env, TMUX_TMPDIR: TMP, HOME: TMP, HISTFILE: '/dev/null' }; delete env.TMUX; // HOME: o `sh` da sessão gravava o histórico na casa de quem roda; HISTFILE: sem ele o histórico nascia em TMP enquanto o `after` a apagava (ENOTEMPTY)
   // onda de tela 1: as chamadas DESTE teste vão pelo soquete explícito (-S); sem a pasta dele, recusa (por TMUX_TMPDIR, pasta inexistente = servidor padrão de quem roda)
-  const SOQ = path.join(TMP, `tmux-${process.getuid()}`, 'default'); fs.mkdirSync(path.dirname(SOQ), { recursive: true, mode: 0o700 });
+  const SOQ = path.join(TMP, `tmux-${process.getuid?.() ?? 0}`, 'default'); fs.mkdirSync(path.dirname(SOQ), { recursive: true, mode: 0o700 });
   const x = (args) => { if (!fs.existsSync(path.dirname(SOQ))) throw new Error('recusado: a pasta do soquete do teste não existe'); return execFileSync('tmux', ['-S', SOQ, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); };
   try { x(['-V']); } catch { return t.skip('tmux não instalado'); }
   const antes = (await roda('tmux', ['list-sessions', '-F', '#{session_name}'])).saida; // o servidor padrão, só para conferir que não muda
@@ -343,7 +343,7 @@ test('tmux de verdade (servidor próprio): lista só os do app, lê a tela e man
 import { motivoDeEscrita } from '../servidor/melhorias/protegidos.mjs';
 // Conselho 2 (4): comando livre em Controle total não sobrescreve guarda do app numa OUTRA árvore dele dentro das pastas permitidas.
 test('conselho 2 (4): cp/mv/rm/touch/mkdir com destino (ou origem) em caminho de guarda do app pedem cartão; o mesmo comando fora da guarda passa', () => {
-  const m = mundo(), o = { pastas: [m.raiz, m.work], home: m.casa, cwd: path.join(m.work, 'projeto'), guarda: motivoDeEscrita }, app = path.join(m.work, 'copia-do-app');
+  const m = mundo(), o = { pastas: [m.raiz, m.work], home: m.casa, cwd: path.join(m.work, 'projeto'), guarda: motivoDeEscrita }, app = path.join(m.work, 'copia-do-app').split(path.sep).join('/'); // no Windows a \\ é recusada antes (escape do shell): a guarda se prova com /
   fs.mkdirSync(path.join(app, 'servidor/harness'), { recursive: true });
   fs.writeFileSync(path.join(app, 'servidor/koema-ui.mjs'), '// árvore sintética do app\n'); fs.writeFileSync(path.join(app, 'servidor/harness/harness.mjs'), '// guarda sintética\n');
   for (const c of [`cp nota.md ${app}/servidor/harness/harness.mjs`, `cp nota.md ${app}/servidor/harness`, `cp nota.md ../copia-do-app/servidor/koema-ui.mjs`, `mv nota.md ${app}/servidor/harness/harness.mjs`,

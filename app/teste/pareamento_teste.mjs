@@ -4,14 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.join(AQUI, '..');
 const TMP = path.join(RAIZ, '.tmp_testes', 'pareamento_' + process.pid);
 fs.mkdirSync(TMP, { recursive: true });
 
-const { criarPareamento } = await import(path.join(RAIZ, 'servidor', 'pareamento.mjs'));
+const { criarPareamento } = await import(pathToFileURL(path.join(RAIZ, 'servidor', 'pareamento.mjs')).href);
 
 const arquivo = path.join(TMP, 'pareamento.json');
 let agora = Date.now();

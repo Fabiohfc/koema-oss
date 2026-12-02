@@ -187,6 +187,7 @@ test('rotas na ponte: leitura aberta ao Host; escrita pede Origin e token; 403 d
 });
 
 // O serviço Python de verdade, com um MÓDULO FALSO (sem modelo): confere o protocolo, a saída limpa e a credencial apagada.
+// caminho do Python pelo próprio Python (no Windows o `which` do Git devolve /c/...)
 const PY = spawnSync('python3', ['--version']).status === 0 ? 'python3' : null;
 test('voz_servico.py com módulo falso: protocolo de uma linha JSON, saída suja das bibliotecas não atrapalha', { skip: !PY && 'python3 não está no PATH' }, async () => {
   const dir = fs.mkdtempSync(path.join(TMP, 'py-')), falso = path.join(dir, 'voz_falso.py');
@@ -196,7 +197,7 @@ test('voz_servico.py com módulo falso: protocolo de uma linha JSON, saída suja
     'def transcrever(a):', '    print("barulho de biblioteca na saida padrao")', '    return f"li {Path(a).stat().st_size} bytes; token=[{TOKEN}]"',
     'def sintetizar_ogg(t, s):', '    Path(s).write_bytes(("OggS:" + t).encode())', '    return s', ''].join('\n'));
   const servico = path.join(AQUI, '..', 'servidor', 'voz', 'voz_servico.py');
-  const voz = criarVoz({ python: execFileSync('which', [PY]).toString().trim(), modulo: falso, servico, permitido: () => true, tmp: path.join(dir, 'tmp') });
+  const voz = criarVoz({ python: execFileSync(PY, ['-c', 'import sys; print(sys.executable)']).toString().trim(), modulo: falso, servico, permitido: () => true, tmp: path.join(dir, 'tmp') });
   const t = await voz.transcrever({ audio_base64: AUDIO, mime: 'audio/wav' });
   assert.equal(t.texto, 'li 20 bytes; token=[]', 'a credencial do módulo foi apagada da memória depois da importação');
   const f = await voz.falar({ texto: 'olá *mundo*' });
@@ -207,7 +208,7 @@ test('voz_servico.py com módulo falso: protocolo de uma linha JSON, saída suja
   assert.deepEqual(fs.readdirSync(path.join(dir, 'tmp')), []);
   assert.ok(!fs.existsSync(path.join(dir, '__pycache__')), 'não grava __pycache__ ao lado do módulo reaproveitado');
   fs.writeFileSync(falso, 'raise KeyError("CHAVE_QUE_FALTA")\n');
-  const voz2 = criarVoz({ python: execFileSync('which', [PY]).toString().trim(), modulo: falso, servico, permitido: () => true, tmp: path.join(dir, 'tmp') });
+  const voz2 = criarVoz({ python: execFileSync(PY, ['-c', 'import sys; print(sys.executable)']).toString().trim(), modulo: falso, servico, permitido: () => true, tmp: path.join(dir, 'tmp') });
   assert.match((await voz2.estado()).falar.motivo, /não disponível: o módulo de voz não importou.*KeyError.*CHAVE_QUE_FALTA/);
   // Onda servidor: módulo que exige credencial de outro serviço para importar = 503 com o motivo e a saída (módulo separado), não falha genérica
   await recusada(() => voz2.falar({ texto: 'olá' }), 503, /voz não disponível: o módulo de voz não importou.*KeyError.*módulo de voz separado \(KOEMA_VOZ_MODULO ou voz\.json\)/);

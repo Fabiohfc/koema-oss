@@ -142,7 +142,7 @@ export function buscarEntregas({ casa: home, dir, dados, pedido, atual, fontes, 
   const caminho = (tipo, p, peso) => {
     if (p.length > 500 || !real(p) || ehCredencial(p)) return;
     const relativo = path.relative(casa, p);
-    if (relativo.split(path.sep).every(nomeSeguro)) anotar(tipo, '~/' + relativo, peso);
+    if (relativo.split(path.sep).every(nomeSeguro)) anotar(tipo, '~/' + relativo.split(path.sep).join('/'), peso); // ~/ é notação POSIX: barra também no Windows
   };
   const listar = (p, teto) => real(p) ? primeirasEntradas(p, teto) : [];
   for (const [base, tipo, extensao] of INSTALADOS) {
@@ -159,7 +159,7 @@ export function buscarEntregas({ casa: home, dir, dados, pedido, atual, fontes, 
       for (const e of listar(registros, 2048)) {
         if (!e.isFile() || !nomeSeguro(e.name) || !extensao.test(e.name)) continue;
         const p = path.join(casa,base,e.name), peso = pontos(e.name);
-        if (peso && !fs.existsSync(p) && !privada(p)) anotar(tipo + ' observado anteriormente, ausente agora', '~/' + path.relative(casa,p), peso);
+        if (peso && !fs.existsSync(p) && !privada(p)) anotar(tipo + ' observado anteriormente, ausente agora', '~/' + path.relative(casa,p).split(path.sep).join('/'), peso);
       }
     }
   }

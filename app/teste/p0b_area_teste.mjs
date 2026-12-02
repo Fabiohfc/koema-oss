@@ -1,4 +1,5 @@
 import test, { after } from 'node:test';
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -210,7 +211,7 @@ test('guarda de área distingue ação de simples explicação sobre arquivos', 
 });
 
 test('isolamento vincula o escopo da sessão já na abertura, antes da primeira leitura', t => {
-  const local=fs.mkdtempSync(path.join('/tmp','testemunha-escopo-'));
+  const local=fs.mkdtempSync(path.join(os.tmpdir(),'testemunha-escopo-'));
   t.after(()=>fs.rmSync(local,{recursive:true,force:true}));
   const r=path.join(local,'area');fs.mkdirSync(r);
   const h=criarHarness({dir:path.join(local,'dados'),home:local,raiz:r,sincronizadas,

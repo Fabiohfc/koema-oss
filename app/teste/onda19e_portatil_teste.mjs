@@ -42,16 +42,16 @@ test('19e · pastas XDG e Windows, sem depender do SO que executa o teste', () =
   assert.equal(pastasDoApp({ plataforma: 'linux', casa: '/casa', env: { XDG_CONFIG_HOME: '/cfg' } }).config, '/cfg/koema-canvas');
   const d = decidir({ plataforma: 'win32', casa: 'C:\\Users\\Pessoa', env: {}, existe: () => false });
   assert.equal(d.modo, 'portatil'); assert.equal(d.kernel, null); assert.match(d.hub, /^C:\\/);
-  assert.equal(decidir({ casa: '/casa', env: {}, existe: (p) => p === '/casa/.koema' }).modo, 'portatil');
-  const dono = decidir({ casa: '/casa', env: {}, existe: (p) => p.endsWith('/koema.py') });
+  assert.equal(decidir({ plataforma: 'linux', casa: '/casa', env: {}, existe: (p) => p === '/casa/.koema' }).modo, 'portatil');
+  const dono = decidir({ plataforma: 'linux', casa: '/casa', env: {}, existe: (p) => p.endsWith('/koema.py') });
   assert.equal(dono.hub, '/casa/.koema/memoria'); assert.equal(dono.kernel, '/casa/.koema/koema.py'); // D887-2: sem hub em lugar nenhum, o padrão é o da Koema
-  assert.equal(decidir({ casa: '/casa', env: {}, existe: (p) => p.endsWith('/koema.py') || p === '/casa/.claude/koema-memory' }).hub, '/casa/.claude/koema-memory'); // só o antigo existe: compatibilidade
+  assert.equal(decidir({ plataforma: 'linux', casa: '/casa', env: {}, existe: (p) => p.endsWith('/koema.py') || p === '/casa/.claude/koema-memory' }).hub, '/casa/.claude/koema-memory'); // só o antigo existe: compatibilidade
   assert.ok(conferirPartida(dono, { aqui: '/copia/servidor', env: {} }));
-  const vazio = decidir({ casa: '/casa', env: {}, existe: () => false });
+  const vazio = decidir({ plataforma: 'linux', casa: '/casa', env: {}, existe: () => false });
   assert.match(conferirPartida(vazio, { aqui: '/copia/servidor', env: {}, doApp: false }), /não há pasta de dados de ensaio/);
   assert.equal(conferirPartida(vazio, { aqui: '/copia/servidor', env: {}, doApp: true }), null);
   assert.equal(conferirPartida(vazio, { aqui: '/copia/servidor', env: { KOEMA_UI_PORTATIL: '1' }, doApp: false }), null);
-  const ensaio = decidir({ casa: '/casa', env: { KOEMA_UI_DADOS: '/ensaio/dados' }, existe: () => false });
+  const ensaio = decidir({ plataforma: 'linux', casa: '/casa', env: { KOEMA_UI_DADOS: '/ensaio/dados' }, existe: () => false });
   assert.equal(ensaio.dados, '/ensaio/dados'); assert.equal(conferirPartida(ensaio, { aqui: '/copia/servidor', env: {}, doApp: false }), null);
 });
 

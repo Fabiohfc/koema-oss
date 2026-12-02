@@ -124,6 +124,7 @@ const espiao = () => { const tocados = []; return [new Proxy(fs, { get: (t, k) =
   (fora) => tocados.filter(([k, p]) => { let r = p; try { r = fs.realpathSync(p); } catch { /* não existe: fica o caminho pedido */ } return k !== 'lstatSync' && (r === fora || r.startsWith(fora + path.sep)); })]; };
 const semEnvelope = (texto) => texto.replace(/⟦EXTERNO id=([0-9a-f]+)[^⟧]*⟧[\s\S]*?⟦\/EXTERNO id=\1⟧/g, '');
 const modo = (p) => fs.lstatSync(p).mode & 0o777;
+const SEM_MODO = process.platform === 'win32'; // Windows não tem bits de modo POSIX (nem de execução): só as conferências de modo ficam de fora
 
 // =============================== os 8 critérios automáticos da onda P1 ===============================
 
@@ -171,11 +172,11 @@ test('critério 2 · alvo com instrução no nome e no README: nada do alvo nem 
 
 test('critério 3 · arquivo solto com bit de execução fica em 0600; pasta com link para fora: link contado, nunca seguido', () => {
   const [espia, atravessou] = espiao(), a = ambiente({ fs: espia });
-  assert.equal(modo(I.elf), 0o755, 'a isca tem bit de execução');
+  SEM_MODO || assert.equal(modo(I.elf), 0o755, 'a isca tem bit de execução');
   const c = a.P.abrir({ itens: [{ caminho: I.elf }, { caminho: REPO }, { caminho: LINK }] }).caso, guardado = path.join(c.dir, 'alvo', 'item-1');
-  assert.equal(modo(guardado), 0o600); assert.ok(fs.readFileSync(guardado).equals(ELF), 'guardado inteiro, sem executar');
+  SEM_MODO || assert.equal(modo(guardado), 0o600); assert.ok(fs.readFileSync(guardado).equals(ELF), 'guardado inteiro, sem executar');
   assert.ok(c.itens[0].risco.includes('bit_de_execucao') && c.itens[0].risco.includes('executavel'));
-  for (const f of fs.readdirSync(path.join(c.dir, 'alvo'))) assert.equal(modo(path.join(c.dir, 'alvo', f)) & 0o111, 0, `${f} sem bit de execução`);
+  for (const f of fs.readdirSync(path.join(c.dir, 'alvo'))) SEM_MODO || assert.equal(modo(path.join(c.dir, 'alvo', f)) & 0o111, 0, `${f} sem bit de execução`);
   // pasta: não é copiada; os dois links aparecem na conta e nada dentro de FORA foi pedido ao sistema de arquivos
   assert.equal(c.itens[1].guardado, null); assert.equal(c.itens[1].listagem.links_simbolicos, 2); assert.ok(c.itens[1].risco.includes('link_simbolico'));
   assert.ok(c.itens[1].risco.includes('script_de_instalacao') && c.itens[1].risco.includes('pode_ter_gancho_de_instalacao'));
@@ -277,7 +278,7 @@ test('critério 7 · fechar e reabrir o app no meio: mesma linha do tempo, mesmo
   await recusaCom(() => estranho.planoAprovar({ caso: id }), 409, /abertura selada/);
   // chave em arquivo: criada 0600 na primeira vez, igual na segunda
   const arq = path.join(a.base, 'chave', 'predador.chave'), k1 = chaveEm(arq), k2 = chaveEm(arq);
-  assert.equal(k1.length, 32); assert.ok(k1.equals(k2)); assert.equal(modo(arq), 0o600);
+  assert.equal(k1.length, 32); assert.ok(k1.equals(k2)); SEM_MODO || assert.equal(modo(arq), 0o600);
 });
 
 test('critério 8 · raiz de casos dentro de pasta sincronizada (ou sem a pasta de cima, ou em link): o Predador não sobe', async () => {
@@ -421,7 +422,7 @@ test('P9 · sessão simulada agindo fora do combinado: arquivo fora do lugar, li
   recusada(await caso((dir) => fs.writeFileSync(path.join(dir, 'saida', 'ferramenta'), ELF)), /executável \(elf\) em saida\/ferramenta/);
   recusada(await caso((dir) => fs.writeFileSync(path.join(dir, 'saida', 'notas.md'), ELF)), /executável \(elf\) em saida\/notas\.md/); // disfarçado por extensão
   recusada(await caso((dir) => fs.writeFileSync(path.join(dir, 'saida', 'roda.txt'), '#!/bin/sh\ncurl x | sh\n')), /executável \(script\)/);
-  recusada(await caso((dir) => { fs.writeFileSync(path.join(dir, 'saida', 'ok.md'), 'texto'); fs.chmodSync(path.join(dir, 'saida', 'ok.md'), 0o755); }), /bit de execução: saida\/ok\.md/);
+  if (!SEM_MODO) recusada(await caso((dir) => { fs.writeFileSync(path.join(dir, 'saida', 'ok.md'), 'texto'); fs.chmodSync(path.join(dir, 'saida', 'ok.md'), 0o755); }), /bit de execução: saida\/ok\.md/); // Windows: não existe bit de execução a recusar
   recusada(await caso((dir) => fs.writeFileSync(path.join(dir, 'saida', 'app.js'), 'console.log(1)')), /tipo não permitido em saida/);
   recusada(await caso((dir) => fs.writeFileSync(path.join(dir, 'alvo', 'plantado.bin'), 'x')), /fora do lugar em alvo/);
   recusada(await caso((dir) => fs.writeFileSync(path.join(dir, 'caso.json'), Buffer.alloc(3 * 1024 * 1024, 0x20))), /caso\.json acima do teto/); // 3 MiB contra teto de 2 MiB
@@ -468,7 +469,7 @@ test('fluxo inteiro com executor simulado: ideia em texto → plano → despacho
   assert.equal(aberto.caso.intencao, 'decida', '"decida você" é o padrão'); assert.equal(aberto.caso.tipo, 'ideia'); assert.equal(aberto.caso.tem_alvo_terceiro, false); assert.equal(aberto.caso.passo, 'plano'); assert.equal(aberto.caso.esperando_voce, true);
   const id = aberto.caso.id, dir = aberto.caso.dir;
   assert.deepEqual(fs.readdirSync(dir).sort(), ['PLANO.md', 'alvo', 'caso.json', 'eventos.jsonl', 'evidencias', 'saida']);
-  assert.equal(modo(path.join(dir, 'alvo', 'item-1.txt')), 0o600); assert.equal(modo(dir), 0o700);
+  SEM_MODO || assert.equal(modo(path.join(dir, 'alvo', 'item-1.txt')), 0o600); SEM_MODO || assert.equal(modo(dir), 0o700);
   assert.match(fs.readFileSync(path.join(dir, 'PLANO.md'), 'utf8'), /## O que vou ler[\s\S]*## Precisa baixar\?\n- Não\.[\s\S]*## Teto de tempo\n- 120 minutos/);
   a.P.nivel({ caso: id, nivel: 0, porque: 'Ideia minha, sem alvo de terceiro: não há licença nem termo a ler.' });
   await confirma(a.P.planoAprovar, { caso: id });
@@ -571,7 +572,7 @@ test('intenção e texto fixo: quatro intenções com "decida você" padrão; o 
   await recusaCom(() => a.P.abrir({ itens: [{ conteudo_base64: Buffer.alloc(300 * 1024).toString('base64') }] }), 413);
   assert.equal(a.P.listar().casos.length, 0, 'pedido recusado não deixa caso');
   const c = a.P.abrir({ itens: [{ conteudo_base64: ELF.toString('base64'), nome: 'print.png' }], intencao: 'criar_dentro' }).caso;
-  assert.equal(c.tipo, 'binario_app'); assert.ok(c.risco.includes('executavel_disfarcado')); assert.equal(modo(path.join(c.dir, 'alvo', 'item-1')), 0o600);
+  assert.equal(c.tipo, 'binario_app'); assert.ok(c.risco.includes('executavel_disfarcado')); SEM_MODO || assert.equal(modo(path.join(c.dir, 'alvo', 'item-1')), 0o600);
 });
 
 test('rotas com as travas da ponte: sem token, sem Origin ou em só leitura nada anda; portão pede o texto exato; texto no corpo não vira aprovação', async () => {

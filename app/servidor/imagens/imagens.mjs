@@ -8,6 +8,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { recusa, limpa, tenta } from '../onda2/comum.mjs';
+import { mataGrupo } from '../plataforma/processo.mjs';
+
 
 // Só 1:1 foi medida (13/11/2026); as outras são da especificação, com lados múltiplos de 64, e ainda não foram geradas.
 export const PROPORCOES = { '1:1': [1024, 1024], '16:9': [1344, 768], '9:16': [768, 1344], '4:3': [1152, 864], '3:2': [1216, 832] };
@@ -24,7 +26,7 @@ const PARADA_EXPLICITA = /^(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\s+)?PARADA\b/;
 export const executarPadrao = (cmd, args, { env, timeout = LIMITES.tempoMs, sinal, aoTexto } = {}) => new Promise((ok) => {
   let cauda = '', tempo = false, fim = false;
   const filho = spawn(cmd, args, { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  const mata = () => { tenta(() => process.kill(-filho.pid, 'SIGTERM')); setTimeout(() => { if (!fim) tenta(() => process.kill(-filho.pid, 'SIGKILL')); }, 3000).unref(); };
+  const mata = () => { mataGrupo(filho.pid, 'SIGTERM'); setTimeout(() => { if (!fim) mataGrupo(filho.pid, 'SIGKILL'); }, 3000).unref(); };
   const relogio = setTimeout(() => { tempo = true; mata(); }, timeout);
   sinal?.addEventListener('abort', mata, { once: true });
   const le = (d) => { const s = String(d); cauda = (cauda + s).slice(-4000); tenta(() => aoTexto?.(s)); };
@@ -54,7 +56,7 @@ export function portaoPadrao({ proc = '/proc', ambiente = process.env, filas } =
 
 export function criarImagens({ executar = executarPadrao, relogio = Date.now, dados, portao, ambiente = process.env, marcas = () => [],
   raiz = ambiente.KOEMA_IMAGEM_RAIZ || path.join(os.homedir(), '.koema/imagem'),
-  motor = ambiente.KOEMA_IMAGEM_MOTOR || path.join(raiz, 'motor/bin/sd-cli'),
+  motor = ambiente.KOEMA_IMAGEM_MOTOR || path.join(raiz, 'motor/bin', process.platform === 'win32' ? 'sd-cli.exe' : 'sd-cli'), // Windows: o stable-diffusion.cpp vem como .exe (sem shell, só .exe roda)
   modelos = ambiente.KOEMA_IMAGEM_MODELOS || path.join(raiz, 'modelos'),
   biblioteca = ambiente.KOEMA_IMAGENS_BIBLIOTECA || path.join(os.homedir(), 'Koema-area', 'imagens'),
   modelo = {}, limites = {}, espera = (ms) => new Promise((r) => setTimeout(r, ms)), sorteio = () => crypto.randomInt(2 ** 31) } = {}) {

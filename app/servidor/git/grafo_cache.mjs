@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { semLinkDoSistema } from '../onda2/comum.mjs';
+import { semLinkDoSistema, abreSemLink } from '../onda2/comum.mjs';
 
 const MAX_CACHE_BYTES = 3 * 1024 * 1024;
 const NOME_CACHE = /^[a-f0-9]{64}\.json$/;
@@ -21,7 +21,7 @@ export function criarCacheGrafo({ diretorio, somenteLeitura, limite }) {
             if (criar && fs.realpathSync(path.dirname(dest)) === path.dirname(dest)) {
                 try { fs.mkdirSync(dest, { mode: 0o700 }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
             }
-            fd = fs.openSync(dest, flags.O_RDONLY | flags.O_DIRECTORY | flags.O_NOFOLLOW);
+            fd = abreSemLink(dest, flags.O_RDONLY | flags.O_DIRECTORY);
             const dir = '/proc/self/fd/' + fd, st = fs.fstatSync(fd);
             if (dono(st) && (st.mode & 0o777) === 0o700 && fs.realpathSync(dir) === dest) return usa(dir, fd);
         } catch { /* cache é opcional; nunca quebra o rebuild */ }
@@ -30,7 +30,7 @@ export function criarCacheGrafo({ diretorio, somenteLeitura, limite }) {
     function carregar(chave) {
         if (!NOME_CACHE.test(chave + '.json')) return null;
         return comDir(false, (dir) => {
-            const fd = fs.openSync(path.join(dir, chave + '.json'), flags.O_RDONLY | flags.O_NOFOLLOW | flags.O_NONBLOCK);
+            const fd = abreSemLink(path.join(dir, chave + '.json'), flags.O_RDONLY | flags.O_NONBLOCK);
             try {
                 const st = fs.fstatSync(fd);
                 if (!arquivoPrivado(st) || st.size > MAX_CACHE_BYTES || st.size < 2) return null;

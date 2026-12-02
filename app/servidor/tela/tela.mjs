@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { exigeConfirmacao, recusa, tenta, limpa } from '../onda2/comum.mjs';
+import { exigeConfirmacao, recusa, tenta, limpa, abreSemLink } from '../onda2/comum.mjs';
 import { julgarPng } from './juiz.mjs';
 
 const NOME_PRINT = /^[A-Za-z0-9_-]{1,64}$/, TETO_PRINT = 12e6, JANELA_DEPOIS_MS = 15000;
@@ -33,7 +33,7 @@ export function criarTela({ dados, env = process.env, dir = dirTela(env), prints
   const lePrint = (id) => {
     const a = arqPrint(id); if (!a) return null;
     return tenta(() => {
-      const fd = fs.openSync(a, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+      const fd = abreSemLink(a, fs.constants.O_RDONLY);
       try { const s = fs.fstatSync(fd); return s.isFile() && s.size <= TETO_PRINT ? fs.readFileSync(fd) : null; }
       finally { fs.closeSync(fd); }
     }, null);

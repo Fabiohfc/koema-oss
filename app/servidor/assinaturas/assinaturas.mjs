@@ -10,6 +10,7 @@ import { spawn, execFile } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { LANCADORES } from '../onda2/terminal.mjs';
 import { recusa, limpa, tenta, semLinkDoSistema } from '../onda2/comum.mjs';
+import { mataGrupo } from '../plataforma/processo.mjs';
 import { detectar } from '../modelos/escolher.mjs';
 import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN } from './tabela.mjs';
 
@@ -146,7 +147,7 @@ export function criarAssinaturas({
   }
 
   const mata = (p) => {
-    const sinal = (s) => tenta(() => process.kill(-p.filho.pid, s)); // o grupo inteiro: netos vão junto
+    const sinal = (s) => mataGrupo(p.filho.pid, s, { plataforma }); // o grupo inteiro: netos vão junto (Windows: a árvore, pelo taskkill)
     sinal('SIGTERM'); setTimeout(() => sinal('SIGKILL'), graca).unref(); // sem cancelar: neto que ignora o primeiro sinal cai no segundo
   };
   const limpaVelhos = () => { for (const [id, p] of pedidos) if (p.fim != null && agora() - p.fim > guarda) pedidos.delete(id); };
@@ -239,7 +240,7 @@ export function criarAssinaturas({
         }
         p.fim = agora();
         if (idConta && p.estado === 'erro' && (p.precisa_entrar || pool.ehLimite(p.erro, p.texto.slice(-2000)))) tenta(() => pool.marcarLimite(idConta, p.precisa_entrar ? 'precisa de login' : 'perto do limite')); // a próxima vai para outra conta
-        tenta(() => process.kill(-filho.pid, 'SIGKILL')); // neto que ficou para trás no grupo depois de o programa sair
+        if (plataforma !== 'win32') mataGrupo(filho.pid, 'SIGKILL'); // neto que ficou para trás no grupo depois de o programa sair (Windows: pai morto, pid pode ser reusado; não se mata árvore de pid alheio)
         if (p.estado === 'fim' || p.precisa_entrar) { visto.set(a.id, { estado: p.estado === 'fim' ? 'conectado' : 'precisa_entrar', em: new Date(p.fim).toISOString() }); cacheEstado.delete(a.id); }
         tenta(() => fs.rmSync(cwd, { recursive: true, force: true }));
         // Registro: tamanhos e desfecho. Nunca o texto, a saída de erro, os argumentos ou o ambiente.

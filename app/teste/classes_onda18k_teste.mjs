@@ -20,7 +20,8 @@ const NOMES_SUB = ['a b', 'q"x', 'd.o.t', 'x/y', 'SuB', 't\tb', 'a=b', "o'k", 'z
 function repoComSubmodulo(nomeSub, i) {
   const d = path.join(TMP, `git-${i}`), marcas = path.join(d, 'M'), r = path.join(d, 'r'), s = path.join(r, 'sub');
   fs.mkdirSync(marcas, { recursive: true }); fs.mkdirSync(s, { recursive: true });
-  const sh = (n) => { const f = path.join(d, `${n}.sh`); fs.writeFileSync(f, `#!/bin/sh\ntouch "${marcas}/${n}"\ncat\n`); fs.chmodSync(f, 0o755); return f; };
+  const fw = (p) => p.replaceAll('\\', '/'); // barra normal: sh do git e arquivo de config do git tratam \ como escape (Windows)
+  const sh = (n) => { const f = path.join(d, `${n}.sh`); fs.writeFileSync(f, `#!/bin/sh\ntouch "${fw(marcas)}/${n}"\ncat\n`); fs.chmodSync(f, 0o755); return fw(f); };
   const g = (cwd, ...a) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'protocol.file.allow=always', ...a], { cwd, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }).toString();
   // submódulo: filtro e fsmonitor próprios, arquivo sujo com mtime velho
   g(s, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(s, 'f.txt'), 'um\n'); fs.writeFileSync(path.join(s, '.gitattributes'), '* filter=subf\n');
@@ -41,7 +42,7 @@ function repoComSubmodulo(nomeSub, i) {
   fs.writeFileSync(path.join(r, 'b.txt'), 'novo\n'); fs.appendFileSync(path.join(r, 'a.txt'), 'mudou\n');
   // global hostil: filtro e attributesFile próprios (o app não lê a config global nos comandos)
   const glob = path.join(d, 'global'); fs.writeFileSync(path.join(d, 'attrs'), '* filter=gf\n');
-  fs.writeFileSync(glob, `[core]\n\tattributesFile = ${path.join(d, 'attrs')}\n\tfsmonitor = ${sh('global_fsmonitor')}\n[filter "gf"]\n\tclean = ${sh('global_clean')}\n\trequired = true\n[user]\n\tname = t\n\temail = t@t\n`);
+  fs.writeFileSync(glob, `[core]\n\tattributesFile = ${fw(path.join(d, 'attrs'))}\n\tfsmonitor = ${sh('global_fsmonitor')}\n[filter "gf"]\n\tclean = ${sh('global_clean')}\n\trequired = true\n[user]\n\tname = t\n\temail = t@t\n`);
   return { r, glob, marcas: () => fs.readdirSync(marcas).sort() };
 }
 

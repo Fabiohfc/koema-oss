@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { limpa, sha, recusa, tenta, roda, HOME, semLinkDoSistema } from '../onda2/comum.mjs';
+import { limpa, sha, recusa, tenta, roda, HOME, semLinkDoSistema, abreSemLink } from '../onda2/comum.mjs';
 import { TETO } from '../onda2/quadro.mjs';
 import { caminhosKoema } from '../caminhos_koema.mjs';
 import { eSegredo, guardaFisicaDocumentos } from '../onda1/arquivos.mjs';
@@ -51,7 +51,7 @@ export function proibido(caminhoReal, home = os.homedir(), raizReal = null) {
   if (guardaFisicaDocumentos()(caminhoReal)) return 'pasta privada de Documentos';
   const casa = real(home) || home;
   for (const r of PROIBIDOS.casa) if (dentro(caminhoReal, path.join(casa, r))) return `caminho de controle (~/${r})`;
-  for (const a of PROIBIDOS.absolutos) if (dentro(caminhoReal, a)) return `caminho de controle (${a})`;
+  for (const a of PROIBIDOS.absolutos) if (dentro(caminhoReal, path.resolve(a))) return `caminho de controle (${a})`; // resolve: forma do sistema (Windows: unidade e \)
   const partes = (raizReal ? path.relative(raizReal, caminhoReal) : caminhoReal).split(path.sep).filter(Boolean);
   const ruim = partes.find((s) => PROIBIDOS.nomes.some((r) => r.test(s)) || eSegredo(s));
   return ruim ? `nome proibido (${ruim})` : null;
@@ -115,7 +115,7 @@ export function conferirRaiz(raiz, { home = os.homedir(), sincronizadas = pastas
   if (dentro(casa, r)) motivos.push('a pasta-raiz não pode ser a casa do usuário nem uma pasta acima dela');
   const p = proibido(r, home);
   if (p) motivos.push(`a pasta-raiz fica em ${p}`);
-  if (contem) for (const c of [...PROIBIDOS.casa.map((x) => path.join(casa, x)), ...PROIBIDOS.absolutos]) if (dentro(c, r)) { motivos.push(`a pasta-raiz contém caminho de controle (${c})`); break; }
+  if (contem) for (const c of [...PROIBIDOS.casa.map((x) => path.join(casa, x)), ...PROIBIDOS.absolutos.map((a) => path.resolve(a))]) if (dentro(c, r)) { motivos.push(`a pasta-raiz contém caminho de controle (${c})`); break; }
   if (r.split(path.sep).some((s) => /onedrive/i.test(s))) motivos.push('a pasta-raiz fica em pasta do OneDrive');
   for (const s of sincronizadas.pastas || []) {
     const sr = tenta(() => realAteOndeExiste(s.caminho), s.caminho);
@@ -177,7 +177,7 @@ export function gravar(prep) {
   const pasta = path.dirname(prep.real);
   fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
   if (real(pasta) !== pasta) return { ok: false, erro: 'o caminho mudou depois de criar a pasta: nada gravado' };
-  const fd = fs.openSync(prep.real, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW, 0o600);
+  const fd = abreSemLink(prep.real, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC, 0o600);
   try { fs.writeSync(fd, prep.texto); } finally { fs.closeSync(fd); }
   const onde = real(prep.real);
   if (onde !== prep.real || !dentro(onde, prep.raizReal)) return { ok: false, erro: 'o caminho real depois de gravar não é o aprovado' };

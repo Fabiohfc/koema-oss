@@ -229,7 +229,7 @@ test('cofre: fontes/cofre.mjs virou endereço antigo do módulo único; conector
   assert.ok(!/execFile|secret-tool'/.test(fonte.replace(/\/\/.*$/gm, '')), 'a cópia da lógica do cofre saiu de conectores.mjs');
 });
 
-test('cofre no Linux pelo secret-tool (falso no PATH): guarda pela entrada padrão, lê, apaga; serviço e atributo por escopo', async () => {
+test('cofre no Linux pelo secret-tool (falso no PATH): guarda pela entrada padrão, lê, apaga; serviço e atributo por escopo', { skip: process.platform === 'win32' && 'cofre do Windows (Gerenciador de Credenciais) não implementado: lá o app recusa guardar (ok:false), não há secret-tool' }, async () => {
   const casa = pasta('casa_st'), bin = pasta('bin_st'), guardado = pasta('casa_st/cofre_falso');
   fs.writeFileSync(path.join(bin, 'secret-tool'), `#!/bin/sh\nd="$HOME/cofre_falso"; op="$1"; shift\necho "$op $*" >> "$d/../args.log"\n[ "$op" = store ] && shift\nk=$(printf '%s_' "$@" | tr -c 'A-Za-z0-9_-' '_')\ncase "$op" in store) cat > "$d/$k";; lookup) [ -f "$d/$k" ] && cat "$d/$k" || exit 1;; clear) rm -f "$d/$k";; esac\n`, { mode: 0o755 });
   const ambiente = { PATH: `${bin}:${process.env.PATH}`, HOME: casa }, s1 = segredo(), s2 = segredo();
@@ -357,7 +357,7 @@ test('servidor MCP do app: tudo DESLIGADO de fábrica; ligar pede confirmação;
   assert.equal((await pega(() => S.alternar({ nome: 'apagar_tudo', ligada: true }))).status, 404);
 });
 
-test('servidor MCP do app por STDIO de verdade: outro processo roda stdio.mjs e fala JSON-RPC; sem capacidade ligada o soquete nem existe', async (t) => {
+test('servidor MCP do app por STDIO de verdade: outro processo roda stdio.mjs e fala JSON-RPC; sem capacidade ligada o soquete nem existe', { skip: process.platform === 'win32' && 'soquete Unix; o pipe nomeado do Windows ainda não foi feito (servidor/mcp/servidor.mjs): lá o servidor MCP do app não abre' }, async (t) => {
   const d = pasta('srv2'), soquete = soqueteDe(d), S = criarServidorMcp({ arquivo: path.join(d, 'mcp_servidor.json'), soquete, capacidades: capacidades() }); t.after(() => S.encerrar());
   assert.ok(Buffer.byteLength(soquete) <= 104);
   S.iniciar(); assert.equal(S.estado().escutando, false); assert.ok(!fs.existsSync(soquete));

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { execFile } from 'node:child_process';
 
 export const HOME = os.homedir();
@@ -75,14 +76,21 @@ function liberarPedido(id, roteador) {
  *  KOEMA_UI_CHAVE_FD). Ponte subida por outro caminho (unidade systemd, terminal) não tem chave e recusa liberar fora do ensaio. */
 export const novaChaveApp = () => crypto.randomBytes(32).toString('hex');
 /** Lê a chave do pipe herdado do pai (o app). null = sem pai que entregou chave (falha segura: liberar fica recusado). */
-export function chaveDoPai(fd) {
+// Só pipe herdado: o Socket recusa já na criação o fd que é arquivo, terminal ou inválido (mesmo critério nos três sistemas; no
+// Windows o fstat não distingue pipe de arquivo). Lê só até a primeira quebra de linha: no Windows o fim do pipe não chega
+// enquanto o pai mantém a outra ponta aberta.
+export async function chaveDoPai(fd, prazoMs = 5000) {
   if (!/^\d{1,3}$/.test(String(fd ?? ''))) return null;
-  const n = Number(fd);
-  try {
-    const st = fs.fstatSync(n); if (!st.isFIFO() && !st.isSocket()) return null; // só pipe (o 'pipe' do Node/Electron é um socketpair): arquivo ou terminal herdado não conta
-    const t = fs.readFileSync(n, 'utf8').trim(); fs.closeSync(n);
-    return /^[0-9a-f]{64}$/.test(t) ? t : null;
-  } catch { return null; }
+  let s;
+  try { s = new net.Socket({ fd: Number(fd), readable: true, writable: false }); } catch { return null; }
+  return new Promise((ok) => {
+    let t = '';
+    const fim = (v) => { clearTimeout(prazo); s.destroy(); ok(/^[0-9a-f]{64}$/.test(v) ? v : null); };
+    const prazo = setTimeout(() => fim(''), prazoMs);
+    s.setEncoding('utf8');
+    s.on('data', (d) => { t += d; const i = t.indexOf('\n'); if (i >= 0) fim(t.slice(0, i).trim()); else if (t.length > 128) fim(''); });
+    s.on('end', () => fim(t.trim())); s.on('error', () => fim(''));
+  });
 }
 const igual = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 export const PRECISA_APP = 'esta confirmação precisa do app Koema no computador: no navegador a ação não pode ser aprovada';
@@ -255,4 +263,28 @@ export function criarRoteador({ token, hosts, soLeitura = false, registro = () =
       }
     },
   };
+}
+
+// Abrir sem seguir link. POSIX: O_NOFOLLOW no próprio open (o kernel recusa com ELOOP). Windows não tem O_NOFOLLOW
+// (fs.constants.O_NOFOLLOW é undefined e `flags | undefined` abria SEGUINDO o link): lá recusa link/junction pelo lstat
+// antes de abrir e confere depois que o nome ainda é o arquivo do descritor (dev:ino), como capacidades.mjs já fazia.
+// Nada é destruído antes da conferência: O_TRUNC vira ftruncate depois dela, e criação vira O_EXCL (link que aparecer no meio dá EEXIST, não é seguido).
+
+const eloop = (caminho) => Object.assign(new Error(`ELOOP: too many symbolic links encountered, open '${caminho}'`), { code: 'ELOOP', errno: -40, syscall: 'open', path: caminho });
+
+export function abreSemLink(caminho, flags = fs.constants.O_RDONLY, modo, F = fs, nofollow = fs.constants.O_NOFOLLOW) {
+  if (nofollow) return F.openSync(caminho, flags | nofollow, modo);
+  let antes = null;
+  try { antes = F.lstatSync(caminho); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  if (antes?.isSymbolicLink()) throw eloop(caminho);
+  const { O_TRUNC, O_CREAT, O_EXCL } = fs.constants, trunca = (flags & O_TRUNC) !== 0;
+  let seguro = flags & ~O_TRUNC;
+  if (!antes && (flags & O_CREAT)) seguro |= O_EXCL;
+  const fd = F.openSync(caminho, seguro, modo);
+  try {
+    const a = F.lstatSync(caminho), f = F.fstatSync(fd);
+    if (a.isSymbolicLink() || a.ino !== f.ino || a.dev !== f.dev) throw eloop(caminho);
+    if (trunca) F.ftruncateSync(fd, 0);
+  } catch (e) { F.closeSync(fd); throw e; }
+  return fd;
 }

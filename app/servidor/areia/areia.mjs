@@ -20,7 +20,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { emDocumentosPrivados, guardaFisicaDocumentos, SEGMENTO_DOCUMENTOS_PRIVADO } from '../documentos/privacidade.mjs';
 import { aliasesFisicos, cruza, montagensAtuais } from '../documentos/montagens.mjs';
 import { realAteOndeExiste } from '../harness/ferramentas.mjs';
-import { Recusa } from '../onda2/comum.mjs';
+import { Recusa, abreSemLink } from '../onda2/comum.mjs';
 
 export const BWRAP = '/usr/bin/bwrap';
 export const LIMITES_AREIA = Object.freeze({ tempoMs: 20_000, saida: 64 * 1024, comando: 4000, pastas: 20_000,
@@ -172,7 +172,7 @@ export function rodarNaCaixa(texto, { pastas, cwd, home, segredo = null, somente
       // O bwrap recebe as identidades conferidas, por descritor. Uma troca
       // de link após o plano não pode escolher uma nova fonte para o bind.
       for (const { indice, caminho, dev, ino } of plano.fontes) {
-        const fd = fs.openSync(caminho, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+        const fd = abreSemLink(caminho, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
         const filho = stdio.length;
         stdio.push(fd);
         const st = fs.fstatSync(fd, { bigint: true });

@@ -11,10 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { fiarHub, planejarNota, acharGrafo, refrescarGrafo, criarServicoMemoria } from '../servidor/memoria_servico.mjs';
 import { clicaHttp } from './_confirmacao.mjs';
 
-const RAIZ = fileURLToPath(new URL('..', import.meta.url)), DIST = [path.join(fileURLToPath(new URL('..', import.meta.url)), 'dist-web'), path.join(process.env.HOME, 'work', 'koema_canvas_v2_onda20_junta', 'dist-web')].find((d) => fs.existsSync(path.join(d, 'index.html'))) ?? 'dist-web-ausente';
+const RAIZ = fileURLToPath(new URL('..', import.meta.url)), DIST = [path.join(fileURLToPath(new URL('..', import.meta.url)), 'dist-web'), path.join(os.homedir(), 'work', 'koema_canvas_v2_onda20_junta', 'dist-web')].find((d) => fs.existsSync(path.join(d, 'index.html'))) ?? 'dist-web-ausente';
 const T = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd887-4-'));
 process.on('exit', () => fs.rmSync(T, { recursive: true, force: true })); // não em `after`: o gancho raiz roda antes dos testes do servidor
-const ESC = path.join(process.env.HOME, '.claude', 'koema-index', 'obsidian_wire.py');
+const ESC = path.join(os.homedir(), '.claude', 'koema-index', 'obsidian_wire.py');
 const NOTAS = {
   'episode_2026-11-01_a.md': '---\ntitle: a\n---\n\ncorpo a\n',
   'feedback_x.md': '---\ntype: Feedback\n---\ncorpo x\n',
@@ -192,7 +192,7 @@ test('servidor: estado é leitura; fiar → 428 → confirmação → escreve s�
 
 test('servidor em ensaio sem KOEMA_GRAFO_SCRIPT: o gerador da casa REAL não é visto (casa fictícia)', async () => {
   const porta2 = await new Promise((ok) => { const x = net.createServer(); x.listen(0, '127.0.0.1', () => { const q = x.address().port; x.close(() => ok(q)); }); }), O2 = `http://127.0.0.1:${porta2}`;
-  const env = { ...process.env, KOEMA_GRAFO_SCRIPT: path.join(process.env.HOME, '.claude', 'koema-index', 'skills_graph_refresh.py') }; // herdada, apontando para o gerador REAL: o ensaio não pode usá-la
+  const env = { ...process.env, KOEMA_GRAFO_SCRIPT: path.join(os.homedir(), '.claude', 'koema-index', 'skills_graph_refresh.py') }; // herdada, apontando para o gerador REAL: o ensaio não pode usá-la
   const s2 = spawn(process.execPath, [path.join(RAIZ, 'servidor', 'koema-ui.mjs')], { env: { ...env, KOEMA_UI_DADOS: path.join(T, 'dados2'), KOEMA_UI_HUB: hubDe('srv2'), KOEMA_UI_DIST: DIST, KOEMA_UI_PORT: String(porta2), KOEMA_UI_SEM_GPU: '1', KOEMA_UI_SO_LEITURA: '0' }, stdio: 'ignore' });
   try {
     let tk = null; for (let i = 0; i < 200 && !tk; i++) { try { tk = /koema-token" content="([^"]+)/.exec(await (await fetch(O2)).text())?.[1] ?? null; } catch { await new Promise((r) => setTimeout(r, 50)); } }

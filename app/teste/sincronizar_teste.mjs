@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { criarSincronizar, motivoSegredo, semSegredos } from '../servidor/sincronizar.mjs';
 import { criarListaRepos } from '../servidor/onda2/repos_lista.mjs';
@@ -155,7 +156,7 @@ test('repositórios: adicionar pasta com .git (confirmação), recusar casa/sens
   await confirmaPelaTela((c) => L.adicionar(c, padrao), { caminho: '~/work/proj' });
   assert.deepEqual(L.lista(padrao).map((r) => r.nome), ['koema', 'proj']);
   assert.equal((await pega(() => L.adicionar({ url: 'ftp://x/y' }, padrao))).status, 400);
-  await confirmaPelaTela((c) => L.adicionar(c, padrao), { url: `file://${proj}` });
+  await confirmaPelaTela((c) => L.adicionar(c, padrao), { url: pathToFileURL(proj).href });
   assert.ok(fs.existsSync(path.join(casa, 'clones', 'proj', '.git')), 'clonou de verdade');
   assert.equal(L.lista(padrao).length, 3);
   await confirmaPelaTela((c) => L.remover(c, padrao), { nome: 'koema' });

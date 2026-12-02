@@ -16,6 +16,7 @@ import { registrar, P } from '../servidor/fontes/rotas.mjs';
 import { noPath, descobrir, estadoDasContas } from '../servidor/assinaturas/descoberta.mjs';
 import { criarAssinaturas } from '../servidor/assinaturas/assinaturas.mjs';
 import { criarRoteador } from '../servidor/onda2/comum.mjs';
+import { fabricaFalso } from './_programa_falso.mjs';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fontes-teste-'));
 const CHAVE = `sk-teste-${crypto.randomBytes(8).toString('hex')}`; // não é credencial de nada
@@ -282,22 +283,25 @@ test('rotas: escrita sem token é recusada; a chave não aparece no registro de 
 // ---- programas de conta pelo PATH -------------------------------------------------------------------------------------------
 test('descoberta pelo PATH: acha o programa fora do lugar de sempre, ignora entrada relativa, pasta e arquivo sem permissão; estado sem expor nada', async () => {
   const A = fs.mkdtempSync(path.join(TMP, 'pathA-')), B = fs.mkdtempSync(path.join(TMP, 'pathB-')), padrao = fs.mkdtempSync(path.join(TMP, 'padrao-'));
-  const falso = (dir, nome, logado) => { const p = path.join(dir, nome); fs.writeFileSync(p, `#!${process.execPath}\nconst a=process.argv.slice(2).join(' ');if(a==='auth status')process.stdout.write(JSON.stringify({loggedIn:${logado},email:'dono@exemplo.test'}));else if(a==='login status')process.stdout.write(${logado} ? 'Logged in using X\\n' : 'Not logged in\\n');\n`, { mode: 0o755 }); return p; };
-  falso(B, 'claude', true); falso(B, 'codex', false); falso(B, 'hermes', true); falso(padrao, 'gemini', true);
+  // POSIX: script #!node; Windows: .exe de verdade (lá o executável é o que tem extensão do PATHEXT; sem extensão é pulado como o "sem permissão")
+  const fab = { true: await fabricaFalso(`const a=process.argv.slice(2).join(' ');if(a==='auth status')process.stdout.write(JSON.stringify({loggedIn:true,email:'dono@exemplo.test'}));else if(a==='login status')process.stdout.write('Logged in using X\\n');\n`),
+    false: await fabricaFalso(`const a=process.argv.slice(2).join(' ');if(a==='auth status')process.stdout.write(JSON.stringify({loggedIn:false,email:'dono@exemplo.test'}));else if(a==='login status')process.stdout.write('Not logged in\\n');\n`) };
+  const falso = (dir, nome, logado) => fab[logado](path.join(dir, nome));
+  const bClaude = falso(B, 'claude', true), bCodex = falso(B, 'codex', false), bHermes = falso(B, 'hermes', true), pGemini = falso(padrao, 'gemini', true);
   fs.writeFileSync(path.join(A, 'claude'), 'sem permissão de execução', { mode: 0o644 }); fs.mkdirSync(path.join(A, 'codex'));
   const env = { PATH: ['relativa', '', A, B].join(path.delimiter) };
-  assert.equal(noPath('claude', { env }), path.join(B, 'claude'), 'pula o arquivo não executável da primeira pasta');
-  assert.equal(noPath('codex', { env }), path.join(B, 'codex'), 'pula a pasta de mesmo nome'); assert.equal(noPath('opencode', { env }), null);
+  assert.equal(noPath('claude', { env }), bClaude, 'pula o arquivo não executável da primeira pasta');
+  assert.equal(noPath('codex', { env }), bCodex, 'pula a pasta de mesmo nome'); assert.equal(noPath('opencode', { env }), null);
   for (const ruim of ['../claude', 'Claude', 'a/b', '', null, 'x'.repeat(40)]) assert.equal(noPath(ruim, { env }), null);
   assert.equal(noPath('claude', { env: { PATH: 'relativa' } }), null, 'entrada relativa do PATH não vale (dependeria da pasta atual)');
   const lanc = [{ id: 'shell', nome: 'Shell', bin: '/bin/sh' }, ...['claude', 'codex', 'gemini', 'hermes', 'opencode'].map((id) => ({ id, nome: `Programa ${id}`, bin: path.join(padrao, id) }))];
   const achados = descobrir(lanc, { env });
-  assert.deepEqual(achados.map((l) => [l.id, l.onde, l.bin]), [['shell', undefined, '/bin/sh'], ['claude', 'PATH', path.join(B, 'claude')], ['codex', 'PATH', path.join(B, 'codex')], ['gemini', 'padrão', path.join(padrao, 'gemini')],
-    ['hermes', 'PATH', path.join(B, 'hermes')], ['opencode', null, path.join(padrao, 'opencode')]], 'o lugar de sempre continua valendo primeiro');
+  assert.deepEqual(achados.map((l) => [l.id, l.onde, l.bin]), [['shell', undefined, '/bin/sh'], ['claude', 'PATH', bClaude], ['codex', 'PATH', bCodex], ['gemini', 'padrão', pGemini],
+    ['hermes', 'PATH', bHermes], ['opencode', null, path.join(padrao, 'opencode')]], 'o lugar de sempre continua valendo primeiro');
   const a = criarAssinaturas({ lancadores: achados, base: fs.mkdtempSync(path.join(TMP, 'base-')) }), contas = estadoDasContas(achados, await a.catalogo());
   assert.deepEqual(contas.map((c) => [c.id, c.instalado, c.onde, c.estado]), [['claude', true, 'PATH', 'logado'], ['codex', true, 'PATH', 'nao_logado'], ['gemini', true, 'padrão', 'desconhecido'], ['hermes', true, 'PATH', 'nao_suportado'], ['opencode', false, null, 'nao_instalado']]);
   assert.ok(!JSON.stringify(contas).includes('dono@exemplo.test'), 'o e-mail que o programa mostra no estado nunca é guardado');
-  assert.match(contas[2].motivo, /não tem subcomando de estado/); assert.equal(contas[0].caminho, path.join(B, 'claude'));
+  assert.match(contas[2].motivo, /não tem subcomando de estado/); assert.equal(contas[0].caminho, bClaude);
 });
 
 test('descoberta no Windows: Claude Code nativo em ~/.local/bin/claude.exe entra no catálogo (relato do time 24/11)', () => {

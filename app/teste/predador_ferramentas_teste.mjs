@@ -25,7 +25,7 @@ test('Craft sobe em clean-room e restrito, nunca com --allow-run nem --deep', ()
 test('ambiente: sem segredo nem NODE_OPTIONS; gravações na pasta da ferramenta', () => {
   const e = ambiente('/casa/.koema/predador/rea', { PATH: '/usr/bin', OPENAI_API_KEY: 'x', GH_TOKEN: 'y', NODE_OPTIONS: '--inspect', ELECTRON_RUN_AS_NODE: '1', LANG: 'C' });
   assert.equal(e.OPENAI_API_KEY, undefined); assert.equal(e.GH_TOKEN, undefined); assert.equal(e.NODE_OPTIONS, undefined); assert.equal(e.ELECTRON_RUN_AS_NODE, undefined);
-  assert.equal(e.LANG, 'C'); assert.equal(e.XDG_CACHE_HOME, '/casa/.koema/predador/rea/cache'); assert.equal(e.TMPDIR, '/casa/.koema/predador/rea/tmp');
+  assert.equal(e.LANG, 'C'); assert.equal(e.XDG_CACHE_HOME, path.join('/casa/.koema/predador/rea', 'cache')); assert.equal(e.TMPDIR, path.join('/casa/.koema/predador/rea', 'tmp'));
 });
 
 test('sem runtime no pacote: as três aparecem faltando, com o motivo', () => {

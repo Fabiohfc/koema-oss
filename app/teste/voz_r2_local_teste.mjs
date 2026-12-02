@@ -17,7 +17,7 @@ test('padrão standalone: venv whisper e módulo próprio, sem credenciais, mód
     const ambiente = {HOME:d, PATH:'/usr/bin', KOEMA_UI_TOKEN:'nao-vai', HF_TOKEN:'nao-vai'};
     assert.equal((await criarVoz({ambiente,executar}).estado()).transcrever.disponivel,true);
     assert.equal(chamadas[0].p,py);
-    assert.match(chamadas[0].env.KOEMA_VOZ_MODULO,/\/servidor\/voz\/voz_local\.py$/);
+    assert.match(chamadas[0].env.KOEMA_VOZ_MODULO,/[\\/]servidor[\\/]voz[\\/]voz_local\.py$/);
     assert.equal(chamadas[0].env.HF_HUB_OFFLINE,'1');
     assert.equal(chamadas[0].env.KOEMA_UI_TOKEN,undefined);
     assert.equal(chamadas[0].env.HF_TOKEN,undefined);

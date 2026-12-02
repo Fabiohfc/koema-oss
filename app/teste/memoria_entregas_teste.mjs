@@ -8,6 +8,7 @@ import { criarHarnessContinuo } from '../servidor/harness/contexto/contexto.mjs'
 import { criarTerminaisDoApp } from '../servidor/onda2/terminais_app.mjs';
 import { rotaDoComando } from '../servidor/harness/controle.mjs';
 import { clica } from './_confirmacao.mjs';
+const SEM_BIT_EXEC = process.platform === 'win32' && 'o inventário só conta em ~/.local/bin arquivo com bit de execução (POSIX); o Windows não tem esse bit';
 
 const pedido = 'arruma o app que você criou para acessar o SAP';
 const sentinela = 'CONTEUDO_INTERNO_NAO_ENTREGAR';
@@ -54,7 +55,7 @@ function instalar(m, nome) {
   return [desktop, bin, pasta];
 }
 for (const [nome, texto] of [['sap-b1', pedido], ['orquidea', 'conserte o atalho que montou para o Orquídea']]) {
-  test('primeiro pedido do harness recebe os três caminhos para ' + nome, async t => {
+  test('primeiro pedido do harness recebe os três caminhos para ' + nome, { skip: SEM_BIT_EXEC }, async t => {
     const m = mundo(t), caminhos = instalar(m, nome), entrada = await m.pedir(texto);
     for (const p of caminhos) assert.ok(entrada.includes(p), p);
     assert.ok(!entrada.includes(sentinela));
@@ -129,7 +130,7 @@ test('terminal aceita formato com espaços, vírgula e flags e mantém recusa de
   const r = await m.pedir();
   assert.match(r, /recusa de formato/i);
 });
-test('instalação vista de fora do harness deixa memória de nomes, inclusive quando a pasta nasce depois', async t => {
+test('instalação vista de fora do harness deixa memória de nomes, inclusive quando a pasta nasce depois', { skip: SEM_BIT_EXEC }, async t => {
   const m = mundo(t);
   const { observarInstalados } = await import('../servidor/memoria/entregas.mjs');
   const dados = m.em('dados');
@@ -148,7 +149,7 @@ test('instalação vista de fora do harness deixa memória de nomes, inclusive q
   }
 });
 
-test('pedido simples já identificado em leitura recebe síntese; colisão, outra tarefa e escrita mantêm ferramentas', async t => {
+test('pedido simples já identificado em leitura recebe síntese; colisão, outra tarefa e escrita mantêm ferramentas', { skip: SEM_BIT_EXEC }, async t => {
   const m = mundo(t);
   instalar(m, 'sap-b1');
   await m.pedir();
@@ -163,7 +164,7 @@ test('pedido simples já identificado em leitura recebe síntese; colisão, outr
   assert.ok(m.ofertas.at(-1).includes('sessao_ler'));
 });
 
-test('HOME com barra final conserva os três caminhos relativos', async t => {
+test('HOME com barra final conserva os três caminhos relativos', { skip: SEM_BIT_EXEC }, async t => {
   const m = mundo(t);
   const esperados = instalar(m, 'sap-b1').map(p => '~/' + p);
   const { buscarEntregas } = await import('../servidor/memoria/entregas.mjs');
@@ -172,7 +173,7 @@ test('HOME com barra final conserva os três caminhos relativos', async t => {
   assert.equal(identificado, true);
 });
 
-test('síntese do alvo único entrega a nota do executável e descarta uma menção genérica a outro sistema', async t => {
+test('síntese do alvo único entrega a nota do executável e descarta uma menção genérica a outro sistema', { skip: SEM_BIT_EXEC }, async t => {
   const m = mundo(t, false, [
     {titulo:'Manual genérico', texto:'Manual do SAP S/4 de outra equipe'},
     {titulo:'Aplicativo sap-b1', texto:'O SAP B1 tinha um lançador local.'},
@@ -186,7 +187,7 @@ test('síntese do alvo único entrega a nota do executável e descarta uma menç
   assert.ok(m.ofertas.at(-1).includes('sessao_ler'));
 });
 
-test('a pasta específica que justificou a síntese aparece mesmo com muitas pastas genéricas', async t => {
+test('a pasta específica que justificou a síntese aparece mesmo com muitas pastas genéricas', { skip: SEM_BIT_EXEC }, async t => {
   const m = mundo(t);
   const [, , pasta] = instalar(m, 'sap-b1');
   for (let i = 0; i < 6; i++) fs.mkdirSync(m.em('Documents/A' + i + ' SAP'));

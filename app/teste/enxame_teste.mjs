@@ -10,6 +10,7 @@ import { lancadoresDoEnxame } from '../servidor/assinaturas/enxame_lancadores.mj
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fabricaFalso } from './_programa_falso.mjs';
 
 const CONTAS = ['claude-8', 'codex-conta2', 'codex-kotas'];
 const listar = () => CONTAS.map(id => ({ id, nome: id, estado: 'desconhecido', modelo: 'modelo-de-ensaio' }));
@@ -187,7 +188,7 @@ test('executor compartilhado inicia três processos pelas contas dedicadas, sem 
   mkdirSync(bin);
   const programa = String.raw`
     const fs = require('node:fs'), path = require('node:path');
-    const id = path.basename(process.argv[1]), args = process.argv.slice(2);
+    const id = path.basename(__filename).replace(/\.exe$/i, ''), args = process.argv.slice(2);
     // Mesmo filtro do adaptador real. Pipe do spawn do Node é um socket no Linux.
     if (id === 'koema-kotas' && !fs.fstatSync(0).isFIFO() && !fs.fstatSync(0).isFile()) {
       console.log('Resposta sem briefing, pois stdin não foi lido.');
@@ -210,7 +211,8 @@ test('executor compartilhado inicia três processos pelas contas dedicadas, sem 
       }, 300);
     });
   `.replaceAll('RASTRO', JSON.stringify(rastro));
-  for (const id of ['claude', 'claude-8', 'codex', 'koema-kotas']) writeFileSync(path.join(bin, id), '#!' + process.execPath + '\n' + programa, { mode: 0o700 });
+  const grava = await fabricaFalso(programa, { mode: 0o700 }); // POSIX: #!node; Windows: .exe de verdade
+  for (const id of ['claude', 'claude-8', 'codex', 'koema-kotas']) grava(path.join(bin, id));
   const lancadoresEnxame = lancadoresDoEnxame({ home, binFalso: bin });
   const assinaturas = criarAssinaturas({ lancadores: [], lancadoresEnxame, home, base: path.join(dir, 'pedidos') });
   t.after(() => assinaturas.encerrarTudo());

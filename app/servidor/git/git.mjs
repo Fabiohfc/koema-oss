@@ -287,8 +287,9 @@ export async function exigeRepoDentro(raiz, { exec } = {}) {
         + 'Worktree e repositório separado não são suportados pelo app: use o terminal.', { repo_fora: true });
     exigeEstruturaDentro(raiz); // onda 18n (P2): antes do primeiro git (o rev-parse abaixo já leria os links)
     const r = await git(raiz, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { exec });
-    const reais = r.code ? [] : r.out.split('\n').filter(Boolean).map((p) => { try { return fs.realpathSync(p); } catch { return null; } });
-    const base = fs.realpathSync(raiz);
+    // forma canônica dos dois lados (no Windows: nome longo e caixa real; o git devolve C:/Users/longo, a pasta pode vir como RUNNER~1)
+    const reais = r.code ? [] : r.out.split('\n').filter(Boolean).map((p) => { try { return fs.realpathSync.native(p.trim()); } catch { return null; } });
+    const base = fs.realpathSync.native(raiz);
     if (reais.length !== 2 || reais.some((p) => !p || !(p === base || p.startsWith(base + path.sep))))
         recusa(409, 'o repositório deste projeto mora fora da pasta (git-dir ou common-dir apontam para outro lugar). Worktree não é suportado pelo app: use o terminal.', { repo_fora: true });
 }

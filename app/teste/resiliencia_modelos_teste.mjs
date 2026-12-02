@@ -150,7 +150,7 @@ test('terminal real do módulo abre após um cartão do harness, sem consumir co
   });
   let aberturas = 0;
   const terminal = criarTerminal({ token: 't'.repeat(64), hosts: new Set(), raizes: [raiz], estrangeiras: () => [],
-    lancadores: [{ id: 'shell', nome: 'Shell', bin: '/bin/bash' }],
+    lancadores: [{ id: 'shell', nome: 'Shell', bin: process.platform === 'win32' ? process.env.ComSpec : '/bin/bash' }], // o shell só precisa existir (tmux é falso)
     tmux: async args => { if (args[0] === 'new-session') aberturas++; return ''; },
   });
   const integracao = criarTerminaisDoApp({ tmux: async () => '', prepararAbrir: terminal.prepararAbrir });

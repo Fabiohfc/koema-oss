@@ -4,7 +4,7 @@
 import fsReal from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sha, limpa, tenta, roda } from '../onda2/comum.mjs';
+import { sha, limpa, tenta, roda, abreSemLink } from '../onda2/comum.mjs';
 import { EXTENSOES_TEXTO } from '../harness/ferramentas.mjs';
 import { assinatura, nomeLimpo } from './reconhecer.mjs';
 import { cleanroomCheck } from '../caminhos_koema.mjs';
@@ -48,7 +48,7 @@ export function candidatosMemoria(texto) {
 export function lerTexto(fs, arquivo, teto = TETOS_ENTREGA.leitura) {
   const st = tenta(() => fs.lstatSync(arquivo), null);
   if (!st?.isFile()) return null;
-  const fd = tenta(() => fs.openSync(arquivo, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW), null);
+  const fd = tenta(() => abreSemLink(arquivo, fs.constants.O_RDONLY), null);
   if (fd == null) return null;
   try { const b = Buffer.alloc(Math.min(st.size, teto)); return { texto: b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)).toString('utf8'), bytes: st.size, cortado: st.size > teto }; } finally { fs.closeSync(fd); }
 }
@@ -72,7 +72,7 @@ function varre(fs, dir) {
 // copia: interface injetada do portão de cópia, async ({ saida, referencias }) → { ok, resumo }. rodarCopia: false na leitura ao vivo.
 export async function conferirEntrega({ fs = fsReal, dir, referencias = [], copia = null, rodarCopia = true }) {
   const { itens, cortada } = varre(fs, dir), motivos = [], avisos = [], n = (s) => nomeLimpo(s);
-  const cabeca = (rel) => { const fd = tenta(() => fs.openSync(path.join(dir, rel), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW), null); if (fd == null) return Buffer.alloc(0); try { const b = Buffer.alloc(512); return b.subarray(0, fs.readSync(fd, b, 0, 512, 0)); } finally { fs.closeSync(fd); } };
+  const cabeca = (rel) => { const fd = tenta(() => abreSemLink(path.join(dir, rel), fs.constants.O_RDONLY), null); if (fd == null) return Buffer.alloc(0); try { const b = Buffer.alloc(512); return b.subarray(0, fs.readSync(fd, b, 0, 512, 0)); } finally { fs.closeSync(fd); } };
   if (cortada) motivos.push(`itens demais ou pastas fundas demais no caso (teto ${TETOS_ENTREGA.itens} itens, ${TETOS_ENTREGA.fundo} níveis)`);
   let saidaBytes = 0, saidaArquivos = 0;
   for (const it of itens) {

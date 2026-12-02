@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { eSegredo, resolver } from '../servidor/onda1/arquivos.mjs';
 import { conferirRaiz, nomeProibido, prepararGravacao } from '../servidor/harness/ferramentas.mjs';
 import { planoDaCaixa } from '../servidor/areia/areia.mjs';
+const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
 
 const ponte = fileURLToPath(new URL('../servidor/koema-ui.mjs', import.meta.url));
 const prefixo = '/api/k/docs/';
@@ -97,7 +98,7 @@ const consulta = async (b, id, rev) => {
   assert.equal(r.status,200,JSON.stringify(r.json)); return r.json;
 };
 
-test('I01: perfil vazio só ganha SQLite depois de iniciar documento válido', async t => {
+test('I01: perfil vazio só ganha SQLite depois de iniciar documento válido', { skip: SEM_COFRE }, async t => {
   const h=bancada(t), a=await h.abre();
   const lista=await a.req('listar');
   assert.equal(lista.status,200);
@@ -115,7 +116,7 @@ test('I01: perfil vazio só ganha SQLite depois de iniciar documento válido', a
   assert.equal(d.blocos.length,1); assert.equal(d.blocos[0].tipo,'paragrafo'); assert.equal(d.blocos[0].texto,'');
   assert.equal(existsSync(a.db),true);
 });
-test('I02/I05: ponte real reabre a mesma revisão, IDs e ordem após kill', async t => {
+test('I02/I05: ponte real reabre a mesma revisão, IDs e ordem após kill', { skip: SEM_COFRE }, async t => {
   const h=bancada(t), a=await h.abre(), {docId}=await cria(a);
   const {blocos:[antes]}=await consulta(a,docId);
   const blocos=[paragrafo('Segundo vê primeiro.'),paragrafo('Primeiro agora em segundo.',antes.blockId)];
@@ -131,7 +132,7 @@ test('I02/I05: ponte real reabre a mesma revisão, IDs e ordem após kill', asyn
   assert.equal((await consulta(b,docId,1)).blocos[0].blockId,antes.blockId);
   assert.deepEqual((await b.req('salvar',pedido)).json,{docId,rev:2});
 });
-test('I03: conflito sem sobrescrever, mesmo opId idêntico não grava segunda revisão', async t => {
+test('I03: conflito sem sobrescrever, mesmo opId idêntico não grava segunda revisão', { skip: SEM_COFRE }, async t => {
   const b=await bancada(t).abre(), {docId}=await cria(b,'Caixa Sintética');
   const {blocos:[primeiro]}=await consulta(b,docId);
   const a={opId:op(),docId,baseRev:1,titulo:'A',blocos:[paragrafo('Guardado na primeira.',primeiro.blockId)]};
@@ -145,7 +146,7 @@ test('I03: conflito sem sobrescrever, mesmo opId idêntico não grava segunda re
   assert.equal(diferente.status,409); assert.deepEqual(diferente.json,{erro:'op_id_reutilizado'});
   assert.deepEqual((await consulta(b,docId)).blocos,a.blocos);
 });
-test('I04: token de cabeçalho, origem, layout privado, perfis e modo só leitura', async t => {
+test('I04: token de cabeçalho, origem, layout privado, perfis e modo só leitura', { skip: SEM_COFRE }, async t => {
   const h=bancada(t), a=await h.abre(), outro=await h.abre('vizinho');
   const {docId}=await cria(a,'Título reservado da fixture');
   assert.equal((await a.req('listar',undefined,{},true)).status,403);
@@ -190,7 +191,7 @@ test('I04: token de cabeçalho, origem, layout privado, perfis e modo só leitur
   assert.equal((await linkado.req('criar',{opId:op()})).status,503);
   assert.equal(existsSync(join(fora,'.koema-documentos-v1')),false);
 });
-test('I05/I06: metadados paginados, sem corpo, sem efeito no legado ou rota de importação', async t => {
+test('I05/I06: metadados paginados, sem corpo, sem efeito no legado ou rota de importação', { skip: SEM_COFRE }, async t => {
   const h=bancada(t), base=join(h.pasta,'perfil');
   mkdirSync(base,0o700);
   const legados=['quadro.json','memoria-nota.md','artefato-fixture.html'].map(n=>join(base,n));

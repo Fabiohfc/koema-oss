@@ -148,7 +148,8 @@ test('Q03: SIGTERM aborta filho, preserva pendente/terminal e cancelamento expl�
   const outro = await posta(a, pedido([['cancela', 'NAO_SAIR']]));
   assert.equal((await a.req('cancelar', { lote: outro })).status, 200);
   await a.parar('SIGTERM');
-  assert.ok(e.eventos().some(x => x.e === 'filho-abortado'));
+  // Windows: SIGTERM é TerminateProcess (sem manipulador), o dono não chega a abortar o filho; o resto (retomada) vale igual
+  if (process.platform !== 'win32') assert.ok(e.eventos().some(x => x.e === 'filho-abortado'));
   const b = await e.abre({ LAB_CONTAS: '2', LAB_CAPACIDADE: '2' });
   await aguarda(async () => estados(await leLote(b, l))?.[2] === 'fim', 'pendente segue');
   assert.deepEqual(estados(await leLote(b, l)), ['fim', 'interrompido', 'fim']);
@@ -230,7 +231,8 @@ test('Q07: quota persiste sem saldo, relatório validado fica em RAM, 409 pré-e
 });
 
 test('Q08: commit de intenção falho impede executor e mutações, corrompido/futuro/symlink recusados', async t => {
-  {
+  // Windows: pasta só-leitura por modo (chmod 0500) não existe lá; o commit falho fica conferido no POSIX, as recusas abaixo valem nos dois
+  if (process.platform !== 'win32') {
     const e = ambiente(t); e.escreve('ocupa', '*');
     const a = await e.abre();
     await posta(a, pedido([['nao', 'COMMIT_FALHA']]));

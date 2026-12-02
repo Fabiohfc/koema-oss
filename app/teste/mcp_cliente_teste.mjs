@@ -11,6 +11,7 @@ import { criarClienteMcp, registrarClienteMcp } from '../servidor/mcp/cliente.mj
 import { criarHarness } from '../servidor/harness/harness.mjs';
 import { NIVEL } from '../servidor/harness/ferramentas.mjs';
 import { textoDeLigar } from '../servidor/harness/controle.mjs';
+import { protecaoPrograma } from '../servidor/conexoes/quarentena.mjs';
 
 const SIM = fileURLToPath(new URL('./mcp_simulado.mjs', import.meta.url)), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-cliente-')), vivos = [];
 after(() => { for (const c of vivos) c.encerrar(); });
@@ -33,7 +34,9 @@ test('nada liga sozinho; ligar pede o texto exato (com a auditoria) e só então
   const m = mundo();
   assert.deepEqual(m.C.estado().conexoes, []); assert.deepEqual(m.C.estado().disponiveis.map((d) => d.nome), ['sim', 'mudo', 'fantasma']); assert.deepEqual(m.C.estado().remotas, ['remota']);
   const { r, resumo } = await confirma((c) => m.C.ligar(c), { nome: 'sim' });
-  assert.match(resumo, /^Ligar a conexão MCP "sim" para a conversa do app: o app vai RODAR o programa /); assert.match(resumo, /Variáveis do ambiente entregues a ele, só estas: MCP_SIM_VAR/); assert.match(resumo, /pede cartão/); assert.match(resumo, /conteúdo de fora/);
+  if (protecaoPrograma().isolado) { assert.match(resumo, /^Ligar a conexão MCP "sim" para a conversa do app: o app vai RODAR o programa /); assert.match(resumo, /Variáveis do ambiente entregues a ele, só estas: MCP_SIM_VAR/); assert.match(resumo, /pede cartão/); assert.match(resumo, /conteúdo de fora/); }
+  // sem a caixa do sistema (Windows, macOS, Linux sem bwrap) o cartão é o REFORÇADO, com o programa e os argumentos exatos
+  else { assert.match(resumo, /^CONFIRMAÇÃO REFORÇADA: executar "sim" SEM PROTEÇÃO DO SISTEMA\./); assert.ok(resumo.includes(`Programa: ${process.execPath}`)); assert.ok(resumo.includes(`Argumentos exatos: ${JSON.stringify([SIM])}`)); }
   assert.equal(r.conexao.estado, 'conectado');
   assert.deepEqual(r.conexao.ferramentas.map((f) => [f.nome, f.so_leitura]), [['eco', false], ['nota_ler', false], ['lenta', false], ['gigante', false], ['cair', false]], 'nome fora do padrão é descartado; nada nasce só leitura');
   assert.equal((await pega(() => m.C.ligar({ nome: 'sim', confirmacao: resumo }))).status, 409, 'já ligada');

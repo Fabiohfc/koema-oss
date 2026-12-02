@@ -11,7 +11,8 @@ import { TIPOS } from '../servidor/fluxos/modelo.mjs';
 function repoComSubmodulo() {
   const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'git-sub-')), marcas = path.join(d, 'MARCAS'), r = path.join(d, 'sm'), sub = path.join(r, 'sub');
   fs.mkdirSync(marcas); fs.mkdirSync(sub, { recursive: true });
-  const sh = (nome, saida = '') => { const f = path.join(d, `${nome}.sh`); fs.writeFileSync(f, `#!/bin/sh\ntouch ${marcas}/${nome}\n${saida}\n`); fs.chmodSync(f, 0o755); return f; };
+  const fw = (p) => p.split(path.sep).join('/'); // git roda o programa da config pelo sh: no Windows a \\ é escape
+  const sh = (nome, saida = '') => { const f = path.join(d, `${nome}.sh`); fs.writeFileSync(f, `#!/bin/sh\ntouch ${fw(marcas)}/${nome}\n${saida}\n`); fs.chmodSync(f, 0o755); return fw(f); };
   const env = { ...process.env, HOME: '/nonexistent', GIT_CONFIG_NOSYSTEM: '1' };
   const g = (cwd, ...a) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgSign=false', '-c', 'protocol.file.allow=always', ...a], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   g(sub, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(sub, 'f.txt'), 'um\n'); fs.writeFileSync(path.join(sub, '.gitattributes'), '* filter=subf\n'); g(sub, 'add', '-A'); g(sub, 'commit', '-qm', 's');

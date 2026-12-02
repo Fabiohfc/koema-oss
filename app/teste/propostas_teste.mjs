@@ -22,7 +22,9 @@ function mundo(opc = {}) {
     'teste/soma_teste.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { soma } from '../servidor/soma.mjs';\ntest('soma', () => assert.equal(soma(2, 2), 4));\n",
     'src/tela.txt': 'linha 1\nlinha 2\nlinha 3\n', 'src/velha.txt': 'sai\n', 'src/distancia.txt': 'fica (o nome começa com dist, mas não é build)\n', 'package.json': '{ "dependencies": { "a": "1" } }\n',
     'node_modules/a/index.js': 'x', 'dist-web/index.html': 'build', 'antes_rodada1/servidor/koema-ui.mjs': 'velho', 'servidor.log': 'registro', 'servidor/x.bak-1': 'cópia', '.env': 'CHAVE=nao-copie' })) escreve(path.join(fonte, c), t);
-  fs.symlinkSync('/etc/hostname', path.join(fonte, 'src/atalho'));
+  const alvoFora = process.platform === 'win32' ? path.join(raiz, 'fora.txt') : '/etc/hostname'; // Windows não tem /etc/hostname: link para um arquivo fora da fonte
+  if (process.platform === 'win32') fs.writeFileSync(alvoFora, 'fora\n');
+  fs.symlinkSync(alvoFora, path.join(fonte, 'src/atalho'));
   const P = criarPropostas({ fonte, pasta, estado, agora: () => (rel.t += 1000), ...opc });
   return { raiz, fonte, pasta, estado, P };
 }

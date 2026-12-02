@@ -11,6 +11,7 @@ import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 import { clicaHttp } from './_confirmacao.mjs';
+const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
 
 const docs = '/api/k/docs/', h = '/api/k/h/', host = '127.0.0.1:0';
 const segmento = '.koema-documentos-v1', permissao = 'controle_total.json';
@@ -168,7 +169,7 @@ async function criar({ api }, titulo) {
 }
 
 function casoR4(povoado) {
-  test('R4 · DADOS inválido após a entrada no executor da ponte, cofre ' + (povoado ? 'com dois perfis' : 'ausente'), async t => {
+  test('R4 · DADOS inválido após a entrada no executor da ponte, cofre ' + (povoado ? 'com dois perfis' : 'ausente'), { skip: SEM_COFRE }, async t => {
     const f = bancada(t), guardado = join(f.base, 'A-original');
     json(join(f.dados, permissao), { pastas: ['~/Projeto'] });
     json(join(f.dados, 'caixa_de_areia.json'), { ligada: true });
@@ -238,7 +239,7 @@ function casoR4(povoado) {
 }
 
 function casoRestauracao() {
-  test('R3 · restauração lógica em outro HOME e DADOS, com os grants originais', async t => {
+  test('R3 · restauração lógica em outro HOME e DADOS, com os grants originais', { skip: SEM_COFRE }, async t => {
     const origem = bancada(t), destino = bancada(t);
     json(join(origem.dados, permissao), { pastas: ['~/Projeto'] });
     const bytesGrant = fs.readFileSync(join(origem.dados, permissao));

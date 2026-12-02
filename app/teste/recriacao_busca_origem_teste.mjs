@@ -6,6 +6,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import {criarRotasDocumentos} from '../servidor/documentos/rotas.mjs';
+const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
 
 async function base(t, carregarPagina) {
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'origem-')); const home=path.join(d,'casa'), dados=path.join(d,'dados');
@@ -30,7 +31,7 @@ test('página: localiza trecho com origem/seção, não usa texto de script',asy
  assert.equal(a.origem.rotulo,'Vidro');
  assert(!JSON.stringify(j).includes('TOKEN-SINTETICO-SCRIPT'));
 });
-test('documento: encontra revisão real do cofre, sem inventar citação quando não corresponde',async t=>{
+test('documento: encontra revisão real do cofre, sem inventar citação quando não corresponde',{skip:SEM_COFRE},async t=>{
  const post=await base(t,async()=>assert.fail('documento não usa rede'));
  const titulo='Caderno da origem';
  const criado=await post('criar',{titulo,opId:randomUUID()});
@@ -69,6 +70,7 @@ test('validadores do roteador recusam parâmetro de busca e JSON inválido antes
   assert.deepEqual(await r.json(),{erro:'entrada_invalida'});
  }
  assert.equal(n,0);
+ if(SEM_COFRE)return; // a criação de controle precisa do cofre (POSIX)
  const controle=await post('criar',{titulo:'Documento após validação',opId:randomUUID()});
  assert.equal(controle.status,201);
  assert.equal((await controle.json()).rev,1);

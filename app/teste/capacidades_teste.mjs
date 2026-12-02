@@ -12,9 +12,10 @@ import { createRequire } from 'node:module';
 import { criarCapacidades, mesmoCaminho } from '../servidor/capacidades/capacidades.mjs';
 import { threadsVivas, executoresIniciados as iniciados } from '../servidor/capacidades/executor.mjs';
 
-const RAIZ = fs.mkdtempSync(path.join(os.tmpdir(), 'capacidades-'));
+// forma canônica: no Windows o TEMP do CI vem em nome curto 8.3 (RUNNER~1) e o realpath nativo devolve o longo
+const RAIZ = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'capacidades-')));
 after(() => fs.rmSync(RAIZ, { recursive: true, force: true }));
-const NODE = execFileSync('sh', ['-c', 'command -v node'], { encoding: 'utf8' }).trim();
+const NODE = process.platform === 'win32' ? process.execPath : execFileSync('sh', ['-c', 'command -v node'], { encoding: 'utf8' }).trim(); // no Windows o sh do Git devolve /c/..., que o spawn não abre
 
 // A casa (pasta de dados) já existe; `capacidades/` dentro dela nasce no autoteste.
 let k = 0, T = 'filho';
@@ -22,7 +23,7 @@ const pasta = () => { const d = path.join(RAIZ, `casa${++k}`); fs.mkdirSync(d); 
 const SEM_CGROUP = path.join(RAIZ, 'sem-cgroup');
 const base = (op = {}) => ({ execPath: NODE, memoriaLivre: () => 1e12, raizCgroup: SEM_CGROUP, transporte: T, ...op });
 // Teste que depende do executor: roda uma vez em cada transporte.
-const emAmbos = (nome, fn) => { for (const t of ['filho', 'thread']) test(`[${t}] ${nome}`, async () => { T = t; try { await fn(); } finally { T = 'filho'; } }); };
+const emAmbos = (nome, fn, op = {}) => { for (const t of ['filho', 'thread']) test(`[${t}] ${nome}`, op, async () => { T = t; try { await fn(); } finally { T = 'filho'; } }); };
 async function nova(op = {}) {
   const c = criarCapacidades({ dir: pasta(), ...base(op) });
   if (op.semAutoteste !== true) assert.deepEqual(await c.autoteste(), { ok: true, motivo: null });
@@ -613,7 +614,7 @@ emAmbos('FIFO no lugar do diário ou do código: recusado já no lstat, sem trav
   await assert.rejects(async () => c.publicar(p.pacote), (e) => e.status === 409 && /reservas\.log/.test(e.motivo));
   assert.ok(Date.now() - t0 < 5000);
   assert.ok(!fs.existsSync(path.join(dir, 'outra')));
-});
+}, { skip: process.platform === 'win32' && 'Windows não tem FIFO no sistema de arquivos (mkfifo)' });
 
 emAmbos('causa tipada: fila, tempo, memória, saída, código e início', async () => {
   let livre = 1e12;

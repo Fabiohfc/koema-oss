@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { lerZip, ZipInvalido } from '../personalizar/zip.mjs';
 
+import { abreSemLink } from '../onda2/comum.mjs';
 // conselho 4 (R1): orçamento AGREGADO por chamada (`chamada` bytes descomprimidos, `tempoMs`), teto de abas LISTADAS (`listadas`, com "há mais") e cache do último arquivo.
 export const LIMITES_PLANILHA = Object.freeze({ arquivo: 8 * 1024 * 1024, xml: 48 * 1024 * 1024, celulas: 2000, saida: 3000, abas: 200, chamada: 64 * 1024 * 1024, tempoMs: 4000, listadas: 30 });
 class Ruim extends Error {}
@@ -101,7 +102,7 @@ function acha(arquivo, meus) {
 // Conselho 4 (B3b) · abre SEM seguir link, exige arquivo comum e confere o tamanho ANTES de ler um byte (no descritor já aberto: sem corrida).
 function leSeguro(pasta, id) {
   let fd;
-  try { fd = fs.openSync(path.join(pasta, id), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); } catch (e) { ruim(e.code === 'ELOOP' ? 'o anexo é um link: não leio' : 'o anexo não está mais guardado: anexe o arquivo de novo'); }
+  try { fd = abreSemLink(path.join(pasta, id), fs.constants.O_RDONLY | fs.constants.O_NONBLOCK); } catch (e) { ruim(e.code === 'ELOOP' ? 'o anexo é um link: não leio' : 'o anexo não está mais guardado: anexe o arquivo de novo'); }
   try {
     const st = fs.fstatSync(fd);
     if (!st.isFile()) ruim('o anexo não é um arquivo comum: não leio');

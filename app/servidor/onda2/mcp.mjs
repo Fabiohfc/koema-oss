@@ -25,7 +25,9 @@ export function entrada(corpo) {
     return { nome, linha: `na internet, em ${semSegredo(u.href, 'o endereço')}`, valor: { type: 'http', url: u.href } };
   }
   const comando = texto(corpo.comando, 'programa', 200);
-  if (!/^[\w.@+/-]+$/.test(comando) || comando.startsWith('-')) recusa(400, 'programa: um nome ou caminho só (sem espaço, aspas ou opção); os argumentos vão no campo próprio');
+  // Windows: caminho absoluto com unidade e barra invertida (C:\...\node.exe); espaço, aspas e opção seguem recusados igual
+  const forma = process.platform === 'win32' ? /^(?:[A-Za-z]:)?[\w.@+\\/-]+$/ : /^[\w.@+/-]+$/;
+  if (!forma.test(comando) || comando.startsWith('-')) recusa(400, 'programa: um nome ou caminho só (sem espaço, aspas ou opção); os argumentos vão no campo próprio');
   const args = corpo.args ?? [], vars = corpo.variaveis ?? [];
   if (!Array.isArray(args) || args.length > 24) recusa(400, 'argumentos: lista de até 24 itens');
   for (const a of args) semSegredo(texto(a, 'argumento', 300), 'um argumento');

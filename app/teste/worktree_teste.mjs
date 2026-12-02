@@ -20,7 +20,7 @@ const respondeAprov = (h, id, corpo = {}, ...resto) => { try { return h.responde
 // A raiz de escrita NÃO pode cair dentro do código do Canvas (PROIBIDOS.absolutos em ferramentas.mjs).
 // TMPDIR do ambiente aponta para .tmp_testes dentro do projeto; usar /tmp direto para a raiz de escrita.
 // Arquivos de estado do teste ficam em .tmp_testes (via KOEMA_TESTE_TMP), mas a raiz de escrita vai para /tmp.
-const RAIZ_BASE = '/tmp';
+const RAIZ_BASE = process.platform === 'win32' ? fs.realpathSync.native(os.tmpdir()) : '/tmp'; // Windows: fora do código do app é o TEMP do usuário
 const BASE = fs.mkdtempSync(path.join(RAIZ_BASE, 'wt-'));
 after(() => fs.rmSync(BASE, { recursive: true, force: true }));
 

@@ -83,7 +83,7 @@ test('leitor limitado não usa readFileSync mesmo se fstat subestima', async t =
 test('crescimento após fstat fica limitado a teto + sentinela e fecha', async t => {
   const m = mundo(t, { notaBytes: 18 }), abrir = fs.openSync, stat = fs.fstatSync, ler = fs.readSync;
   let alvo, cresceu = false, bytes = 0;
-  t.mock.method(fs, 'openSync', function(p, ...args) { const fd = abrir.call(fs, p, ...args); if (String(p).endsWith('/a.md')) alvo = fd; return fd; });
+  t.mock.method(fs, 'openSync', function(p, ...args) { const fd = abrir.call(fs, p, ...args); if (path.basename(String(p)) === 'a.md') alvo = fd; return fd; });
   t.mock.method(fs, 'fstatSync', function(fd, ...args) {
     const st = stat.call(fs, fd, ...args);
     if (fd === alvo && !cresceu) { cresceu = true; fs.appendFileSync(path.join(m.dir, 'a.md'), 'extra'); }

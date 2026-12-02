@@ -9,6 +9,7 @@ import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { fabricaFalso } from './_programa_falso.mjs';
 import { criarAssinaturas, trava, montar, RECUSA_CONFIDENCIAL } from '../servidor/assinaturas/assinaturas.mjs';
 import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, SISTEMA } from '../servidor/assinaturas/tabela.mjs';
 import { proporAssinatura } from '../servidor/assinaturas/automatico.mjs';
@@ -22,9 +23,10 @@ after(() => console.log(`# pasta temporária deste teste (não apagada): ${TMP}`
 
 // ---- o programa falso -------------------------------------------------------------------------------------------------
 // Lê `<ele>.modo` (JSON) para saber o que fazer e grava em `<ele>.visto.json` o que recebeu: argumentos, ambiente, pasta, entrada.
-const FALSO = `#!${process.execPath}
-const fs = require('fs'), cp = require('child_process');
-const eu = __filename, modo = JSON.parse(fs.readFileSync(eu + '.modo', 'utf8')), args = process.argv.slice(2);
+const FALSO = `const fs = require('fs'), cp = require('child_process');
+const eu = __filename, args = process.argv.slice(2);
+if (args[0] === '--neto-dorme') setTimeout(() => {}, 60000); else {
+const modo = JSON.parse(fs.readFileSync(eu + '.modo', 'utf8'));
 if (['auth status', 'login status'].includes(args.join(' '))) {
   fs.appendFileSync(eu + '.estado.log', JSON.stringify({ env: Object.keys(process.env), cwd: process.cwd() }) + '\\n');
   if (args[0] === 'auth') process.stdout.write(JSON.stringify({ loggedIn: modo.logado !== false, email: 'dono@exemplo.test' }));
@@ -36,7 +38,7 @@ process.stdin.on('data', (d) => { entrada += d; });
 process.stdin.on('end', async () => {
   const visto = { args, env: process.env, cwd: process.cwd(), na_pasta: fs.readdirSync('.'), entrada, pid: process.pid };
   const iArq = args.indexOf('--system-prompt-file'); if (iArq >= 0) visto.sistema_arquivo = fs.readFileSync(args[iArq + 1], 'utf8');
-  if (modo.neto) { const neto = cp.spawn('sleep', ['60'], { stdio: modo.herda ? ['ignore', 'inherit', 'inherit'] : 'ignore' }); neto.unref(); visto.neto = neto.pid; } // unref: o falso pode sair e deixar o neto para trás
+  if (modo.neto) { const neto = cp.spawn(...(process.platform === 'win32' ? [process.execPath, ['--neto-dorme']] : ['sleep', ['60']]), { stdio: modo.herda ? ['ignore', 'inherit', 'inherit'] : 'ignore' }); neto.unref(); visto.neto = neto.pid; } // unref: o falso pode sair e deixar o neto para trás
   if (modo.teimoso) process.on('SIGTERM', () => {});
   fs.writeFileSync(eu + '.visto.json', JSON.stringify(visto));
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,16 +48,18 @@ process.stdin.on('end', async () => {
   if (modo.dorme) await espera(60000);
   process.exitCode = modo.codigo || 0;
 });
+}
 `;
 let n = 0;
+const gravaFalso = await fabricaFalso(FALSO); // POSIX: script com #!node; Windows: .exe de verdade (o app só roda .exe, sem shell)
 function falso(modo = {}) {
-  const bin = path.join(TMP, `falso-${++n}`);
-  fs.writeFileSync(bin, FALSO, { mode: 0o755 }); fs.writeFileSync(`${bin}.modo`, JSON.stringify(modo));
+  const bin = gravaFalso(path.join(TMP, `falso-${++n}`));
+  fs.writeFileSync(`${bin}.modo`, JSON.stringify(modo));
   return bin;
 }
 const visto = (bin) => JSON.parse(fs.readFileSync(`${bin}.visto.json`, 'utf8'));
 const rodou = (bin) => fs.existsSync(`${bin}.visto.json`);
-const vivo = (pid) => { try { process.kill(pid, 0); } catch { return false; } try { return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
+const vivo = (pid) => { try { process.kill(pid, 0); } catch { return false; } if (process.platform === 'win32') return true; /* Windows: sem zumbi nem /proc */ try { return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1][0] !== 'Z'; } catch { return false; } };
 const ate = async (fn, ms = 4000) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 20)); } return false; };
 const recusada = async (fn, status, re) => { await assert.rejects(async () => fn(), (e) => { assert.equal(e.status, status, e.message); if (re) assert.match(e.message, re); return true; }); };
 const linhaJson = (...ev) => ev.map((e) => JSON.stringify(e) + '\n').join('');
@@ -264,7 +268,10 @@ test('pasta de trabalho: própria, vazia, só do usuário, fora da home; base de
   assert.ok(!v.cwd.startsWith(os.homedir() + path.sep) && v.cwd !== os.homedir());
   assert.equal(fs.existsSync(v.cwd), false, 'a pasta é removida no fim');
   const n = mundo({ codex: { saida: ['ok'], neto: true } }); await (await n.a.conversar({ assinatura: 'codex', mensagens: fala('oi') })).terminou;
-  assert.ok(await ate(() => !vivo(visto(n.bins.codex).neto), 2000), 'neto deixado para trás por programa que saiu normalmente');
+  // Windows: sem grupo de processo, o neto de um pai que já saiu fica fora da árvore do taskkill (precisaria de Job Object; limite
+  // declarado em plataforma/processo.mjs). Lá o teste só limpa o neto; o corte com o pai VIVO (cancelar, tempo, teto) segue conferido.
+  if (process.platform === 'win32') { try { process.kill(visto(n.bins.codex).neto); } catch { /* já saiu */ } }
+  else assert.ok(await ate(() => !vivo(visto(n.bins.codex).neto), 2000), 'neto deixado para trás por programa que saiu normalmente');
   const casa = fs.mkdtempSync(path.join(TMP, 'casa-'));
   for (const b of [path.join(casa, 'dentro'), casa]) {
     const m = mundo({}, { home: casa, base: b });

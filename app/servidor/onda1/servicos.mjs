@@ -46,7 +46,7 @@ export async function timers({ exec } = {}) {
 
 // Sondas de dependência: existe o binário no PATH? existe o caminho? Não executa nada.
 export function sondas(lista, { pathEnv = process.env.PATH || '' } = {}) {
-  const dirs = pathEnv.split(':').filter(Boolean);
+  const dirs = pathEnv.split(path.delimiter).filter(Boolean); // Windows: ';' (C:\... tem ':')
   return lista.map(({ nome, tipo, alvo, para }) => {
     const existe = tipo === 'bin'
       ? /^[\w.+-]{1,60}$/.test(alvo) && dirs.some((d) => tenta(() => (fs.accessSync(path.join(d, alvo), fs.constants.X_OK), true), false))

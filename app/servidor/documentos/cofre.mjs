@@ -5,6 +5,7 @@ import { realAteOndeExiste } from '../harness/ferramentas.mjs';
 import { SEGMENTO_DOCUMENTOS_PRIVADO, caminhoDocumentosPrivados } from './privacidade.mjs';
 import { aliasesFisicos, cruza, dentro, montagensAtuais } from './montagens.mjs';
 
+import { abreSemLink } from '../onda2/comum.mjs';
 const erro = codigo => Object.assign(new Error(codigo), { codigo, status: 503 });
 const invalido = () => erro('documentos_caminho_invalido');
 const stat = p => fs.lstatSync(p, { bigint: true, throwIfNoEntry: false });
@@ -44,7 +45,7 @@ export function criarCofreDocumentos({ home, dados }) {
   let fdEstado;
   if (estado && process.platform === 'linux') {
     try {
-      fdEstado = fs.openSync(estado.real, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW);
+      fdEstado = abreSemLink(estado.real, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
       if (!igual(fs.fstatSync(fdEstado, { bigint: true }), estado.st)) fechar();
     } catch { fechar(); }
   }

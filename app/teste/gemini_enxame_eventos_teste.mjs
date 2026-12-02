@@ -3,7 +3,9 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { test } from 'node:test';
 
-test('Gemini: notification error_message é seguida de diagnóstico terminal seguro, nunca sucesso parcial', {timeout: 8000}, () => {
+const SO_LINUX = process.platform === 'win32' && 'o canal Gemini do enxame só existe no Linux (wrapper koema-gemini em Python com bwrap; lancadoresDoEnxame não o oferece fora do Linux)';
+
+test('Gemini: notification error_message é seguida de diagnóstico terminal seguro, nunca sucesso parcial', {timeout: 8000, skip: SO_LINUX}, () => {
   const wrapper = path.join(import.meta.dirname, '..', 'servidor', 'assinaturas', 'koema-gemini');
   const runner = String.raw`
 from time import monotonic

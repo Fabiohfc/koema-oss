@@ -23,7 +23,8 @@ export function comandoPredador(texto, { home = os.homedir() } = {}) {
   if (!m) return null;
   const alvo = (m[1] ?? '').trim().replace(/^(["'])(.*)\1$/s, '$2').trim();
   if (!alvo) recusa(400, 'diga o alvo: /predador <texto, link ou caminho de arquivo ou pasta>');
-  const caminho = alvo.startsWith('~/') ? path.join(home, alvo.slice(2)) : alvo.startsWith('/') && !alvo.includes('\n') ? alvo : null;
+  // absoluto do sistema (no Windows também C:\... e ~\...); várias linhas é sempre texto
+  const caminho = alvo.includes('\n') ? null : /^~[\\/]/.test(alvo) && (alvo[1] === '/' || path.sep === '\\') ? path.join(home, alvo.slice(2)) : path.isAbsolute(alvo) ? alvo : null;
   return { itens: [caminho ? { caminho } : { texto: alvo }] };
 }
 

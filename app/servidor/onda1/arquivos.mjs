@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { emDocumentosPrivados, eSegmentoDocumentosPrivado, guardaFisicaDocumentos } from '../documentos/privacidade.mjs';
 import { limpa as limpaPadrao, inteiro, tenta, Recusa } from './comum.mjs';
 
+import { abreSemLink } from '../onda2/comum.mjs';
 export { emDocumentosPrivados, guardaFisicaDocumentos };
 
 export const MAX_LER = 512 * 1024;
@@ -61,7 +62,7 @@ export function lerBruto(raizes, raiz, caminho) {
   const st = fs.statSync(real);
   if (!st.isFile()) throw new Recusa(400, 'não é arquivo');
   if (st.size > MAX_BRUTO) throw new Recusa(413, 'arquivo grande demais para a prévia (passa de 8 MB)');
-  const fd = fs.openSync(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  const fd = abreSemLink(real, fs.constants.O_RDONLY);
   try { return { raiz, caminho: relativo, tipo, tamanho: st.size, base64: fs.readFileSync(fd).toString('base64') }; } finally { fs.closeSync(fd); }
 }
 
@@ -70,7 +71,7 @@ export function ler(raizes, raiz, caminho, { limite, limpa = limpaPadrao } = {})
   const { real, relativo } = resolver(raizes, raiz, caminho);
   const st = fs.statSync(real);
   if (!st.isFile()) throw new Recusa(400, 'não é arquivo');
-  const n = Math.min(inteiro(limite, MAX_LER, 1, MAX_LER), st.size), buf = Buffer.alloc(n), fd = fs.openSync(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  const n = Math.min(inteiro(limite, MAX_LER, 1, MAX_LER), st.size), buf = Buffer.alloc(n), fd = abreSemLink(real, fs.constants.O_RDONLY);
   try { fs.readSync(fd, buf, 0, n, 0); } finally { fs.closeSync(fd); }
   const base = { raiz, caminho: relativo, absoluto: real, tamanho: st.size, modificado: st.mtimeMs };
   if (binario(buf)) return { ...base, binario: true, texto: null }; // binário não é renderizado

@@ -13,10 +13,10 @@ const NOME_SEGREDO = /^(\.env(\..*)?|.*\.(pem|key|pass|p12|pfx|kdbx|token|jks|ke
 const PASTA_VEDADA = /^(\.ssh|\.gnupg|\.azure|\.aws|\.kube|\.git|secrets?|\.koema-lixeira)$/i; // .git: gancho gravado ali vira execução
 const MAX = 1 << 20;
 
-// Raízes vêm da configuração da ponte (KOEMA_UI_RAIZES_ESCRITA, separadas por ":"). Sem nenhuma, toda escrita é recusada.
+// Raízes vêm da configuração da ponte (KOEMA_UI_RAIZES_ESCRITA, separadas por path.delimiter: ":" no POSIX, ";" no Windows). Sem nenhuma, toda escrita é recusada.
 export function raizesDe(texto = process.env.KOEMA_UI_RAIZES_ESCRITA || '') {
-  return texto.split(':').filter(Boolean).map((r) => tenta(() => fs.realpathSync(r.replace(/^~(?=\/|$)/, HOME)), null))
-    .filter((r) => r && path.isAbsolute(r) && r !== '/' && r !== HOME && tenta(() => fs.statSync(r).isDirectory(), false));
+  return texto.split(path.delimiter).filter(Boolean).map((r) => tenta(() => fs.realpathSync(r.replace(/^~(?=\/|$)/, HOME)), null))
+    .filter((r) => r && path.isAbsolute(r) && r !== path.parse(r).root && r !== HOME && tenta(() => fs.statSync(r).isDirectory(), false));
 }
 
 // Resolve contra o disco: o ancestral que existe é resolvido de verdade (link que aponta para fora cai aqui).

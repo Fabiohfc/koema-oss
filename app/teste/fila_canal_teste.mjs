@@ -9,7 +9,7 @@ import path from 'node:path';
 import * as F from '../servidor/fila_canal.mjs';
 
 const AGORA = Date.parse('2026-11-16T12:00:00Z');
-const dirBase = () => fs.mkdtempSync(path.join(process.env.HOME || '/tmp', 'fila-canal-teste-'));
+const dirBase = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fila-canal-teste-'));
 
 test('enfileirar: valida campos obrigatórios e cria item pendente com payload em disco', () => {
   const dir = dirBase();

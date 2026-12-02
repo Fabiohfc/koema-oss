@@ -56,7 +56,7 @@ export function criarCapacidades({ dir, soLeitura = false, plataforma = process.
   const syncDir = (d) => {
     let fd;
     try { fd = fs.openSync(d, 'r'); fs.fsyncSync(fd); }
-    catch (e) { if (!(plataforma === 'win32' && ['EPERM', 'EISDIR'].includes(e.code))) throw e; }
+    catch (e) { if (!(process.platform === 'win32' && ['EPERM', 'EISDIR'].includes(e.code))) throw e; } // semântica do disco real, não da plataforma simulada
     finally { if (fd !== undefined) fs.closeSync(fd); }
   };
   // O nome ainda é o arquivo do descritor (dev:ino)? Sem O_NOFOLLOW (Windows) é o que prova que lemos/gravamos o conferido.

@@ -13,11 +13,11 @@ const ITENS = {
   indice: { env: 'KOEMA_INDICE', novo: ['.koema', 'indice', 'KOEMA_INDEX.tsv'], antigo: ['.claude', 'koema-index', 'KOEMA_INDEX.tsv'] },
 };
 
-export function caminhosKoema({ casa = os.homedir(), env = process.env, existe = fs.existsSync } = {}) {
+export function caminhosKoema({ casa = os.homedir(), env = process.env, existe = fs.existsSync, p = path } = {}) { // p: path.win32/posix da plataforma pedida (partida.decidir)
   const saida = { origem: {} };
   for (const [k, c] of Object.entries(ITENS)) {
-    const forcado = env[c.env], novo = path.join(casa, ...c.novo), antigo = path.join(casa, ...c.antigo);
-    if (typeof forcado === 'string' && path.isAbsolute(forcado)) { saida[k] = path.normalize(forcado); saida.origem[k] = 'ambiente'; }
+    const forcado = env[c.env], novo = p.join(casa, ...c.novo), antigo = p.join(casa, ...c.antigo);
+    if (typeof forcado === 'string' && p.isAbsolute(forcado)) { saida[k] = p.normalize(forcado); saida.origem[k] = 'ambiente'; }
     else if (existe(novo)) { saida[k] = novo; saida.origem[k] = 'koema'; }
     else if (existe(antigo)) { saida[k] = antigo; saida.origem[k] = 'legado'; }
     else { saida[k] = novo; saida.origem[k] = 'novo'; }
@@ -40,8 +40,11 @@ export function migrarParaKoema({ casa = os.homedir(), hub = false, _antesDePubl
       if (k === 'hub') {
         fs.mkdirSync(tmp, { mode: 0o700 }); fs.chmodSync(tmp, 0o700); fs.cpSync(antigo, tmp, { recursive: true, force: false, errorOnExist: false, filter: (o) => path.basename(o) !== '.git' }); fs.chmodSync(tmp, 0o700);
         _antesDePublicar?.(k, novo);
-        try { fs.mkdirSync(novo, { mode: 0o700 }); } catch (e) { if (e.code === 'EEXIST') perdeu = true; else throw e; } // reserva atômica do nome: quem criou antes vence, nada é substituído
-        if (!perdeu) { try { fs.renameSync(tmp, novo); } catch (e) { fs.rmSync(novo, { recursive: true, force: true }); throw e; } }
+        if (WIN) perdeu = !publicaSemReserva(tmp, novo); // Windows: rename de pasta nunca substitui pasta existente; a própria troca é a reserva
+        else {
+          try { fs.mkdirSync(novo, { mode: 0o700 }); } catch (e) { if (e.code === 'EEXIST') perdeu = true; else throw e; } // reserva atômica do nome: quem criou antes vence, nada é substituído
+          if (!perdeu) { try { fs.renameSync(tmp, novo); } catch (e) { fs.rmSync(novo, { recursive: true, force: true }); throw e; } }
+        }
       } else {
         fs.writeFileSync(tmp, fs.readFileSync(antigo), { mode: 0o600, flag: 'wx' }); _antesDePublicar?.(k, novo);
         try { fs.linkSync(tmp, novo); } catch (e) { if (e.code === 'EEXIST') perdeu = true; else throw e; }
@@ -71,6 +74,14 @@ export function caminhoSkill({ nome, arquivo = 'SKILL.md', casa = os.homedir(), 
 // O verificador de cópia (cleanroom): UM resolvedor para o Predador e para a Forja.
 export const cleanroomCheck = (opcoes = {}) => caminhoSkill({ nome: 'koema-cleanroom', arquivo: 'cleanroom_check.py', ...opcoes });
 
+// Windows: o rename de pasta não substitui destino existente (nem pasta vazia: EPERM), então a reserva por mkdir + rename por cima,
+// que é o caminho POSIX, não funciona lá. A troca direta já garante "quem criou antes vence": destino existente = perdeu, nada substituído.
+const WIN = process.platform === 'win32';
+export function publicaSemReserva(tmp, novo) {
+  try { fs.renameSync(tmp, novo); return true; }
+  catch (e) { try { fs.lstatSync(novo); } catch { throw e; } return false; } // o destino existe (de quem for): perdeu; senão, a falha é outra
+}
+
 export function migrarSkillParaKoema({ nome, casa = os.homedir(), _antesDePublicar = null, _depoisDeReservar = null } = {}) {
   if (!NOME_SKILL.test(nome ?? '')) throw new Error('nome de skill inválido');
   const antigo = path.join(casa, '.claude', 'skills', nome), novo = path.join(casa, '.koema', 'skills', nome);
@@ -83,8 +94,9 @@ export function migrarSkillParaKoema({ nome, casa = os.homedir(), _antesDePublic
     fs.mkdirSync(tmp, { mode: 0o700 }); fs.chmodSync(tmp, 0o700);
     fs.cpSync(antigo, tmp, { recursive: true, force: false, errorOnExist: false, filter: (o) => path.basename(o) !== '.git' && !fs.lstatSync(o).isSymbolicLink() });
     fs.chmodSync(tmp, 0o700); _antesDePublicar?.(nome, novo);
-    try { fs.mkdirSync(novo, { mode: 0o700 }); } catch (e) { if (e.code === 'EEXIST') perdeu = true; else throw e; }
-    if (!perdeu) {
+    if (WIN) { _depoisDeReservar?.(nome, novo); perdeu = !publicaSemReserva(tmp, novo); } // ver publicaSemReserva
+    else try { fs.mkdirSync(novo, { mode: 0o700 }); } catch (e) { if (e.code === 'EEXIST') perdeu = true; else throw e; }
+    if (!perdeu && !WIN) {
       const reserva = fs.lstatSync(novo), nossa = () => { try { const a = fs.lstatSync(novo); return a.isDirectory() && a.ino === reserva.ino && a.dev === reserva.dev; } catch { return false; } }; // identidade da reserva: o nome pode ter sido trocado por OUTRO diretório
       _depoisDeReservar?.(nome, novo);
       if (!nossa()) perdeu = true; // outro ocupou o nome: não se publica por cima nem se apaga o que não é nosso

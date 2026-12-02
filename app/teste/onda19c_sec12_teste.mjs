@@ -113,11 +113,11 @@ function pastaDeTela() {
 }
 
 test('uso do computador: as pastas vêm de variável de ambiente, com padrão na casa', () => {
-  assert.equal(dirTela({ KOEMA_TELA_DIR: '/x/tela' }), '/x/tela');
+  assert.equal(dirTela({ KOEMA_TELA_DIR: '/x/tela' }), path.resolve('/x/tela'));
   assert.equal(dirTela({}), path.join(os.homedir(), '.koema/tela'));
   const t = criarTela({ dados: TMP, env: { KOEMA_TELA_DIR: '/x/tela', KOEMA_TELA_PRINTS: '/y/prints' } });
-  assert.equal(t.dir, '/x/tela'); assert.equal(t.prints, '/y/prints');
-  assert.equal(criarTela({ dados: TMP, env: { KOEMA_TELA_DIR: '/x/tela' } }).prints, '/x/tela/prints');
+  assert.equal(t.dir, path.resolve('/x/tela')); assert.equal(t.prints, path.resolve('/y/prints'));
+  assert.equal(criarTela({ dados: TMP, env: { KOEMA_TELA_DIR: '/x/tela' } }).prints, path.resolve('/x/tela/prints'));
   const vazio = criarTela({ dados: TMP, env: { KOEMA_TELA_DIR: path.join(TMP, 'nao-existe') } }).estado();
   assert.equal(vazio.instalado, false); assert.deepEqual(vazio.acoes, []); assert.equal(vazio.ultimo_print, null); assert.equal(vazio.pausado, false);
 });

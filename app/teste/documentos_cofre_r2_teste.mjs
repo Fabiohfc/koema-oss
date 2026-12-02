@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { conferirCaixa, planoDaCaixa } from '../servidor/areia/areia.mjs';
 import { criarRepositorioDocumentos } from '../servidor/documentos/repositorio.mjs';
 import { clicaHttp } from './_confirmacao.mjs';
+const SEM_COFRE = process.platform === 'win32' && 'o cofre de Documentos confere dono e modo POSIX (uid, 0700/0600); no Windows ele recusa fechado (503) até haver conferência por ACL';
 
 const arquivo = fileURLToPath(import.meta.url);
 const segmento = '.koema-documentos-v1';
@@ -238,7 +239,7 @@ function exigeMigracao(r) {
 }
 
 function casos() {
-  test('incremental · primeira criação pela rota usa o cofre do HOME efetivo', t => {
+  test('incremental · primeira criação pela rota usa o cofre do HOME efetivo', { skip: SEM_COFRE }, t => {
     const f = bancada(t);
     sucesso(componente(f, 'listar'));
     assert.ok(!ocupado(f.cofre) && !ocupado(f.antigo));

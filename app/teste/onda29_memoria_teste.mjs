@@ -286,7 +286,7 @@ test('29b · Gemini: GEMINI.md é achado em ~/.gemini/, não solto na raiz da ca
   const casa = temporaria();
   fs.mkdirSync(path.join(casa, '.gemini'));
   fs.writeFileSync(path.join(casa, '.gemini', 'GEMINI.md'), '# Gemini\nregra do projeto');
-  const fonte = descobrirFontesMemoria({ casa, plataforma: 'linux' }).find((f) => f.id === 'gemini_md');
+  const fonte = descobrirFontesMemoria({ casa, plataforma: process.platform }).find((f) => f.id === 'gemini_md');
   assert.equal(fonte.existe, true);
   assert.equal(fonte.caminho, path.join(casa, '.gemini', 'GEMINI.md'));
 });
@@ -297,7 +297,7 @@ test('29b · acha AGENTS.md/CLAUDE.md na raiz de Documentos (pasta de trabalho),
   fs.mkdirSync(path.join(casa, 'Documents'));
   fs.writeFileSync(path.join(casa, 'Documents', 'AGENTS.md'), '# regra do projeto X');
   fs.writeFileSync(path.join(casa, 'Documents', 'CLAUDE.md'), '# outra regra');
-  const fontes = descobrirFontesMemoria({ casa, plataforma: 'linux' });
+  const fontes = descobrirFontesMemoria({ casa, plataforma: process.platform });
   assert.ok(fontes.some((f) => f.tipo === 'arquivo_unico' && f.caminho === path.join(casa, 'Documents', 'AGENTS.md')));
   assert.ok(fontes.some((f) => f.tipo === 'arquivo_unico' && f.caminho === path.join(casa, 'Documents', 'CLAUDE.md')));
 });

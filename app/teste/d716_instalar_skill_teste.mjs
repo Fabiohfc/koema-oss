@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -55,7 +56,7 @@ describe('D716 · handler instalar_skill (integração)', () => {
   fs.mkdirSync(origemFora, { recursive: true });
 
   // Mock mínimo do handler para testar a lógica isoladamente
-  const CANVAS_LOCAL = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+  const CANVAS_LOCAL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   const dentro = (p, base) => p === base || p.startsWith(base + path.sep);
   const motivoDoCaminho = (p) => (p.startsWith(origemPermitida) ? 'permitido' : 'fora');
   const recusa = (status, msg) => { const e = new Error(msg); e.status = status; throw e; };

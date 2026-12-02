@@ -10,7 +10,7 @@ import { criarRuntimePrivado } from '../servidor/plataforma/runtime_privado.mjs'
 import { trava } from '../servidor/assinaturas/assinaturas.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), SRC = (p) => fs.readFileSync(path.resolve(AQUI, '..', p), 'utf8');
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/var/tmp', 'r22-d917-'));
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || (process.platform === 'win32' ? os.tmpdir() : '/var/tmp'), 'r22-d917-'));
 const real = (p) => fs.realpathSync(p);
 function cenario(nome, { incluido = false } = {}) {
   const base = real(fs.mkdtempSync(path.join(tmp, nome + '-'))), casa = path.join(base, 'casa'), area = path.join(casa, 'Koema-area'), fora = path.join(base, 'fora');

@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sha, recusa, tenta, exigeConfirmacao } from '../onda2/comum.mjs';
+import { sha, recusa, tenta, exigeConfirmacao, abreSemLink } from '../onda2/comum.mjs';
 import { verificarMod, exigeModVerificado } from './verificacao.mjs';
 import { exigeArvoreSemLinks } from './armazenamento.mjs';
 
@@ -119,7 +119,7 @@ export function criarMods({ dir, ligada = false, propostas = null, daCasa = DA_C
   const exige = () => { if (!ligadaAgora()) recusa(403, 'os mods estão desligados nesta instalação (desligados de fábrica)'); };
   // Lê UM manifesto do disco sem seguir link, com teto de tamanho, e valida de novo (o que está no disco pode ter sido trocado por fora)
   const leArquivo = (arq) => { let fd; try {
-    exigeArvoreSemLinks(arq); fd = fs.openSync(arq, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    exigeArvoreSemLinks(arq); fd = abreSemLink(arq, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd); if (!st.isFile() || st.size > LIMITES_MODS.manifesto) return null;
     const b = Buffer.alloc(LIMITES_MODS.manifesto + 1); let n = 0, l;
     while (n < b.length && (l = fs.readSync(fd, b, n, b.length - n, null)) > 0) n += l;

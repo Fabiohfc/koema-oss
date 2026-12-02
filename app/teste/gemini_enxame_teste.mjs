@@ -12,6 +12,7 @@ const MODELO = 'gemini-4-hydrogen-high';
 const IDs = ['gemini-ga', 'gemini-fc'];
 const CANARIO = 'KOEMA_GEM_TEST_515e2a36d6';
 const CLI = path.join(import.meta.dirname, '..', 'servidor', 'assinaturas', 'koema-gemini');
+const SO_LINUX = process.platform === 'win32' && 'o canal Gemini do enxame só existe no Linux (wrapper koema-gemini em Python com bwrap; lancadoresDoEnxame não o oferece fora do Linux)';
 const FIXTURE = path.join(import.meta.dirname, 'gemini_enxame_fixture.py');
 
 test('Gemini: ambos os IDs usam só o wrapper dedicado e stdin estático', t => {
@@ -31,7 +32,7 @@ test('Gemini: ambos os IDs usam só o wrapper dedicado e stdin estático', t => 
   assert.ok(host.filter(a => a.familia === 'gemini').every(a => !a.bin || a.bin === CLI));
 });
 
-test('Gemini: fila real e executor compartilham dois canais, quota só na conta atingida, sem reenvio', { timeout: 7000 }, async t => {
+test('Gemini: fila real e executor compartilham dois canais, quota só na conta atingida, sem reenvio', { timeout: 7000, skip: SO_LINUX }, async t => {
   const raiz = mkdtempSync(path.join(tmpdir(), 'enx-gem-fila-'));
   const casa = path.join(raiz, 'casa');
   const bin = path.join(raiz, 'bin');
@@ -83,7 +84,7 @@ process.stdin.on("data",d=>text+=d).on("end",()=>{
   assert.ok(!JSON.stringify({estado:fila.estado(),historico}).includes(CANARIO));
 });
 
-test('Gemini: transporte, supervisão, higiene de subprocesso e falhas determinísticas', {timeout: 15000}, () => {
+test('Gemini: transporte, supervisão, higiene de subprocesso e falhas determinísticas', {timeout: 15000, skip: SO_LINUX}, () => {
   const msg = execFileSync('/usr/bin/python3', ['-I', FIXTURE, 'suite', CLI], {
     env: {PATH:'/usr/bin:/bin', LANG:'C.UTF-8'}, timeout: 12000, encoding:'utf8',
   });

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {Recusa,recusa} from '../onda2/comum.mjs';
+import {Recusa,recusa, abreSemLink } from '../onda2/comum.mjs';
 
 const ARQ='corpus-txt-v1.json', MAX_DOCS=24, MAX_TXT=65536, MAX_ESTADO=4*1024*1024, PAGINA=8;
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -67,14 +67,14 @@ function acessar(cofre,criar,fn){
    if(cofre.perfil()!==slot)return indisponivel();
   }
   if(!fs.lstatSync(slot,{throwIfNoEntry:false}))return fn(estadoNovo(),null);
-  fd=fs.openSync(slot,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);
+  fd=abreSemLink(slot,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);
   const raiz='/proc/self/fd/'+fd;
   if(!dirPriv(fs.fstatSync(fd))||fs.realpathSync(raiz)!==slot)return indisponivel();
   const nome=path.join(raiz,ARQ);
   let s=estadoNovo();
   const anterior=fs.lstatSync(nome,{throwIfNoEntry:false});
   if(anterior){
-   const f=fs.openSync(nome,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+   const f=abreSemLink(nome,fs.constants.O_RDONLY|fs.constants.O_NONBLOCK);
    try{
     const st=fs.fstatSync(f);
     if(!privada(st)||st.size<2||st.size>MAX_ESTADO)return indisponivel();

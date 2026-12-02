@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { caminhosKoema, migrarParaKoema } from '../servidor/caminhos_koema.mjs';
 import { padroes } from '../servidor/onda1/rotas.mjs';
 import { decidir } from '../servidor/plataforma/partida.mjs';
@@ -28,7 +28,8 @@ test('só o lugar antigo existe: usa o antigo (compatibilidade, nada quebra); os
   const b = caminhosKoema({ casa: c, env: {} }); assert.equal(b.quadro, path.join(c, '.koema/estado/quadro.json')); assert.equal(b.hub, path.join(c, '.koema/memoria')); assert.equal(b.origem.quadro, 'koema'); assert.equal(b.politica, path.join(c, ...LEG.politica));
 });
 test('variável de ambiente vence, mas só caminho ABSOLUTO (relativo e vazio são ignorados)', () => {
-  const c = casa(); assert.equal(caminhosKoema({ casa: c, env: { KOEMA_QUADRO: '/tmp/q.json' } }).quadro, '/tmp/q.json'); assert.equal(caminhosKoema({ casa: c, env: { KOEMA_QUADRO: '/tmp/q.json' } }).origem.quadro, 'ambiente');
+  const c = casa(), q = path.resolve('/tmp/q.json'); // absoluto no sistema (no Windows ganha a unidade)
+  assert.equal(caminhosKoema({ casa: c, env: { KOEMA_QUADRO: q } }).quadro, q); assert.equal(caminhosKoema({ casa: c, env: { KOEMA_QUADRO: q } }).origem.quadro, 'ambiente');
   for (const ruim of ['rel/q.json', '', '../q.json']) assert.equal(caminhosKoema({ casa: c, env: { KOEMA_QUADRO: ruim } }).quadro, path.join(c, '.koema/estado/quadro.json'));
 });
 test('migração: COPIA o que falta (0600), não sobrescreve o que já existe no novo, não apaga o antigo, e diz o que fez', () => {
@@ -53,8 +54,8 @@ test('LIGAÇÃO · padroes() (onda 1) e decidir() (partida) usam o hub e o índi
 test('LIGAÇÃO · quadro, política e lerQuadroReal leem do lugar resolvido (processo com HOME fictício)', () => {
   const c = casa(); grava(c, '.koema', 'estado', 'quadro.json'); fs.writeFileSync(path.join(c, '.koema/estado/quadro.json'), '{"origem":"koema"}');
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
-    const q = await import(${JSON.stringify(path.join(RAIZ, 'servidor/harness/ferramentas.mjs'))}); const i = await import(${JSON.stringify(path.join(RAIZ, 'servidor/inbox.mjs'))}); const o = await import(${JSON.stringify(path.join(RAIZ, 'servidor/onda2/quadro.mjs'))});
-    console.log(JSON.stringify({ q: q.lerQuadroReal(), p: i.POLITICA_PADRAO, o: o.QUADRO_ARQ }));`], { env: { PATH: process.env.PATH, HOME: c }, encoding: 'utf8' });
+    const q = await import(${JSON.stringify(pathToFileURL(path.join(RAIZ, 'servidor/harness/ferramentas.mjs')).href)}); const i = await import(${JSON.stringify(pathToFileURL(path.join(RAIZ, 'servidor/inbox.mjs')).href)}); const o = await import(${JSON.stringify(pathToFileURL(path.join(RAIZ, 'servidor/onda2/quadro.mjs')).href)});
+    console.log(JSON.stringify({ q: q.lerQuadroReal(), p: i.POLITICA_PADRAO, o: o.QUADRO_ARQ }));`], { env: { PATH: process.env.PATH, HOME: c, USERPROFILE: c }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr); const j = JSON.parse(r.stdout.trim().split('\n').at(-1));
   assert.deepEqual(j.q, { origem: 'koema' }); assert.equal(j.p, path.join(c, '.koema/estado/whatsapp_politica_contatos.json')); assert.equal(j.o, path.join(c, '.koema/estado/quadro.json'));
 });

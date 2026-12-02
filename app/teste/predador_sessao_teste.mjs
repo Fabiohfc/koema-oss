@@ -43,7 +43,7 @@ test('comando /predador: reconhece texto, link e caminho (absoluto e ~/); o rest
   assert.equal(comandoPredador('predador isto', { home }), null); assert.equal(comandoPredador('fale do /predador', { home }), null); assert.equal(comandoPredador('/predadores', { home }), null);
   assert.deepEqual(comandoPredador('/predador uma fila com teto', { home }), { itens: [{ texto: 'uma fila com teto' }] });
   assert.deepEqual(comandoPredador('  /predador https://exemplo.test/repo ', { home }), { itens: [{ texto: 'https://exemplo.test/repo' }] });
-  assert.deepEqual(comandoPredador('/predador ~/soltos/ata.md', { home }), { itens: [{ caminho: '/casa/de/teste/soltos/ata.md' }] });
+  assert.deepEqual(comandoPredador('/predador ~/soltos/ata.md', { home }), { itens: [{ caminho: path.join(home, 'soltos', 'ata.md') }] });
   assert.deepEqual(comandoPredador('/predador "/tmp/pasta com espaço"', { home }), { itens: [{ caminho: '/tmp/pasta com espaço' }] });
   assert.deepEqual(comandoPredador('/predador linha um\n/etc/passwd', { home }), { itens: [{ texto: 'linha um\n/etc/passwd' }] }, 'várias linhas é texto, nunca caminho');
   assert.throws(() => comandoPredador('/predador', { home }), (e) => e.status === 400); assert.throws(() => comandoPredador('/predador   ', { home }), (e) => e.status === 400);

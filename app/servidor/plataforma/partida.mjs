@@ -30,7 +30,7 @@ export function decidir({ env = process.env, casa = os.homedir(), plataforma = p
     dados: env.KOEMA_UI_DADOS || (portatil ? pastas.dados : p.join(casaKoema, 'canvas-v2')),
     casaKoema: portatil ? pastas.dados : casaKoema, // onde moram módulos, forja, melhorias e pareamento
     kernel: portatil ? null : p.join(casaKoema, 'koema.py'),
-    hub: portatil ? p.join(pastas.dados, 'memoria') : caminhosKoema({ casa, env, existe }).hub,
+    hub: portatil ? p.join(pastas.dados, 'memoria') : caminhosKoema({ casa, env, existe, p }).hub,
     decisoes: portatil ? [p.join(pastas.dados, 'decisoes.json')] : null }; // null = os dois lugares de sempre do dono
 }
 

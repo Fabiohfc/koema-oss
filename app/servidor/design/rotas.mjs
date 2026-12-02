@@ -4,7 +4,7 @@ import path from 'node:path';
 import { lerImagem } from '../fontes/visao.mjs';
 import { montarFontes, decidirMotorDeck } from '../criar/gerar_deck.mjs';
 import { buscarUltimo, lerFonteDaRaiz } from '../criar/fontes_raizes.mjs';
-import { recusa } from '../onda2/comum.mjs';
+import { recusa, abreSemLink } from '../onda2/comum.mjs';
 
 export const P = '/api/k/d';
 const MIME_IMAGEM = /\.(png|jpe?g|webp|gif)$/i;
@@ -15,7 +15,7 @@ const ID_ANEXO = /^[a-f0-9]{16}-[^/\\]{1,120}$/;
 function lerAnexoPorId(dir, id) {
   if (!dir || typeof id !== 'string' || !ID_ANEXO.test(id)) return null;
   let fd;
-  try { fd = fs.openSync(path.join(dir, id), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW); } catch { return null; }
+  try { fd = abreSemLink(path.join(dir, id), fs.constants.O_RDONLY); } catch { return null; }
   try {
     const st = fs.fstatSync(fd);
     if (!st.isFile() || st.size > 8 * 1024 * 1024) return null;

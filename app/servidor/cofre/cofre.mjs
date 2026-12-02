@@ -122,7 +122,7 @@ const SERVICO_PELO_NOME = [[/openai/i, 'OpenAI'], [/anthropic|claude/i, 'Claude 
   [/\bxai\b|grok/i, 'xAI'], [/telegram/i, 'Telegram'], [/whatsapp/i, 'WhatsApp'], [/github/i, 'GitHub'], [/\baws\b/i, 'AWS'], [/slack/i, 'Slack'], [/discord/i, 'Discord']];
 const servicoPeloNome = (nomeArquivo, motivo) => SERVICO_PELO_NOME.find(([re]) => re.test(nomeArquivo))?.[1] ?? (/whatsapp/i.test(motivo) ? 'WhatsApp' : 'não identificado pelo nome do arquivo');
 export function relatorioSoltos({ casa, dados } = {}) {
-  const achados = new Map(), til = (p) => (casa && p.startsWith(casa + path.sep) ? `~${p.slice(casa.length)}` : p);
+  const achados = new Map(), til = (p) => (casa && p.startsWith(casa + path.sep) ? `~${p.slice(casa.length).split(path.sep).join('/')}` : p); // ~/ é notação POSIX: barra também no Windows
   const ve = (p, motivo) => { const st = tenta(() => fs.lstatSync(p), null); if (st?.isFile() && !achados.has(p)) achados.set(p, { caminho: til(p), servico: servicoPeloNome(path.basename(p), motivo), motivo, bytes: st.size, permissao: (st.mode & 0o777).toString(8).padStart(3, '0'), outros_leem: (st.mode & 0o077) !== 0, mudado: st.mtime.toISOString() }); };
   const nomes = (d) => tenta(() => fs.readdirSync(d), []);
   const lugares = [];

@@ -58,7 +58,7 @@ async function servidor(opcoes) {
 test('18h P1-3: a chave só chega pelo pipe herdado do pai; arquivo, terminal ou fd inválido = sem chave (falha segura)', async () => {
   const chave = novaChaveApp();
   const filho = (stdio3, env = { KOEMA_UI_CHAVE_FD: '3' }) => new Promise((ok) => {
-    const f = spawn(process.execPath, ['--input-type=module', '-e', `import { chaveDoPai } from ${JSON.stringify(new URL('../servidor/onda2/comum.mjs', import.meta.url).href)}; process.stdout.write(String(chaveDoPai(process.env.KOEMA_UI_CHAVE_FD)))`],
+    const f = spawn(process.execPath, ['--input-type=module', '-e', `import { chaveDoPai } from ${JSON.stringify(new URL('../servidor/onda2/comum.mjs', import.meta.url).href)}; process.stdout.write(String(await chaveDoPai(process.env.KOEMA_UI_CHAVE_FD)))`],
       { env: { PATH: process.env.PATH, ...env }, stdio: ['ignore', 'pipe', 'inherit', stdio3] });
     if (stdio3 === 'pipe') f.stdio[3].on('error', () => {}).end(chave + '\n');
     let t = ''; f.stdout.on('data', (x) => { t += x; }); f.on('close', () => ok(t));

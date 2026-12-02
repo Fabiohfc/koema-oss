@@ -13,7 +13,7 @@ import { padroes } from '../servidor/onda1/rotas.mjs';
 import { criarCargaMcp } from '../servidor/personalizar/mcp_massa.mjs';
 import { criarSala } from '../servidor/sala/sala.mjs';
 
-const RAIZ = fileURLToPath(new URL('..', import.meta.url)), DIST = [path.join(fileURLToPath(new URL('..', import.meta.url)), 'dist-web'), path.join(process.env.HOME, 'work', 'koema_canvas_v2_onda20_junta', 'dist-web')].find((d) => fs.existsSync(path.join(d, 'index.html'))) ?? 'dist-web-ausente';
+const RAIZ = fileURLToPath(new URL('..', import.meta.url)), DIST = [path.join(fileURLToPath(new URL('..', import.meta.url)), 'dist-web'), path.join(os.homedir(), 'work', 'koema_canvas_v2_onda20_junta', 'dist-web')].find((d) => fs.existsSync(path.join(d, 'index.html'))) ?? 'dist-web-ausente';
 const T = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'd887-7-'));
 process.on('exit', () => fs.rmSync(T, { recursive: true, force: true }));
 const koema = path.join(T, 'mcp.json');

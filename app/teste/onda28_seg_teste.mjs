@@ -4,6 +4,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
@@ -25,7 +26,7 @@ import { criarCatalogo } from '../servidor/personalizar/catalogo.mjs';
 import { caminho as caminhoDePacote } from '../servidor/mods/pacotes.mjs';
 
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda28-seg-')));
-after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+after(() => fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })); // Windows: o shell encerrado solta a pasta (cwd) com atraso (EBUSY)
 const pasta = (n) => { const d = path.join(TMP, n); fs.mkdirSync(d, { recursive: true }); return d; };
 const pega = async (fn) => { try { await fn(); } catch (e) { return e; } return assert.fail('devia ter recusado'); };
 
@@ -52,7 +53,7 @@ test('B1 · GET com nome/descrição de efeito também pede cartão (classeDaOpe
 });
 
 // ───────────────────────────── B2 · servidor/mcp/cliente.mjs ─────────────────────────────
-const SIM = path.join(path.dirname(new URL(import.meta.url).pathname), 'mcp_simulado.mjs');
+const SIM = fileURLToPath(new URL('mcp_simulado.mjs', import.meta.url));
 test('B2 (cliente.mjs) · o cartão mostra os argumentos inteiros: campo decisivo depois de um campo grande não some', async (t) => {
   const dir = pasta('b2-cliente');
   const g = { sim: { pedido: { tipo: 'local', comando: process.execPath, args: [SIM], variaveis: [] } } };
@@ -190,9 +191,9 @@ test('A3 · criarAssinaturas().catalogo() não quebra com process.getuid ausente
     // @ts-ignore: simula Windows, onde process.getuid nem existe (não é um valor, é ausência da função)
     process.getuid = undefined;
     const base = pasta('a3-assinaturas');
-    const familias = { fam: { estado: { args: [], le: () => true }, args: () => [], le: () => ({ texto: '' }), porLinha: false, entrada: 'stdin' } };
+    const familias = { fam: { estado: { args: ['-e', ''], le: () => true }, args: () => [], le: () => ({ texto: '' }), porLinha: false, entrada: 'stdin' } };
     const mapa = { fake: { familia: 'fam', local: false } }; // nuvem (não local): força estadoDe a chamar raiz()
-    const A = criarAssinaturas({ base, lancadores: [{ id: 'fake', nome: 'Fake', bin: '/bin/true' }], instalado: () => true, familias, mapa, registro: () => {} });
+    const A = criarAssinaturas({ base, lancadores: [{ id: 'fake', nome: 'Fake', bin: process.execPath }], instalado: () => true, familias, mapa, registro: () => {} });
     const r = await A.catalogo();
     assert.equal(r.assinaturas[0]?.estado, 'conectado', 'raiz() tinha de rodar sem lançar TypeError para chegar até aqui');
   } finally { process.getuid = real; }
