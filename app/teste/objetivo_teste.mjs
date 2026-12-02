@@ -79,7 +79,7 @@ test('juiz não cumprido retoma com motivo e exige cartão novo apesar da conces
   assert.ok(msg); assert.match(msg.payload.text, /falta revisão/);
   const segundo = m.pendente(); assert.ok(segundo); assert.notEqual(segundo.id, primeiro.id);
   assert.equal(fs.existsSync(path.join(m.raiz, 'segundo.txt')), false);
-  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === msg.turn && e.payload.cliente?.id === 'retomada_auto'));
+  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === msg.turn && e.payload.cliente?.id === 'continua_auto'));
 });
 
 test('juiz cumprido fecha objetivo sem retomada', async t => {
@@ -89,14 +89,14 @@ test('juiz cumprido fecha objetivo sem retomada', async t => {
   assert.deepEqual(r, { cumprido: true, motivo: 'pronto' });
   assert.ok(m.eventos().some(e => e.type === 'task.closed' && /pronto/.test(e.payload.nota)));
   assert.equal(tarefaDe(m.eventos()).estado, 'concluida');
-  assert.equal(m.eventos().filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'retomada_auto').length, 0);
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'continua_auto').length, 0);
 });
 
 test('teto de retomadas sem progresso para e registra motivo', async t => {
   const m = mundo(t, { limites: { retomadasMax: 2 }, roteiro: n => [texto(n % 2 ? 'Sem progresso.' : '{\"cumprido\":false,\"motivo\":\"falta revisão\"}')] });
   m.objetivo(); await m.aguarda();
   const ev = m.eventos();
-  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'retomada_auto').length, 2);
+  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'continua_auto').length, 2);
   assert.ok(ev.some(e => e.type === 'task.updated' && e.payload.estado === 'parou' && /teto/i.test(e.payload.motivo)));
   assert.equal(tarefaDe(ev).estado, 'parou');
 });
@@ -123,7 +123,7 @@ test('guarda de retomada automática exige cartão novo após concessão de sess
   assert.notEqual(segundo.id, primeiro.id);
   assert.equal(fs.existsSync(path.join(m.raiz, 'segundo.txt')), false);
   const ask = m.eventos().find(e => e.type === 'approval.ask' && e.payload.id === segundo.id);
-  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === ask.turn && e.payload.cliente?.id === 'retomada_auto'));
+  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === ask.turn && e.payload.cliente?.id === 'continua_auto'));
   m.responde(segundo.id, 'uma_vez'); await m.aguarda();
   assert.equal(fs.readFileSync(path.join(m.raiz, 'segundo.txt'), 'utf8'), 'feito\n');
 });
@@ -144,3 +144,20 @@ test('juiz aceita JSON dentro de texto e não registra mensagem extra', async t 
   assert.equal(m.eventos().filter(e => e.type === 'turn.start').length, 1);
   assert.ok(m.eventos().some(e => e.type === 'objetivo.juiz' && e.payload.cumprido));
 });
+
+ test('plano proposto suspende julgamento e continuação até decisão e turno seguinte', async t => {
+  const m = mundo(t, { roteiro: n => n === 1 ? [{ tipo: 'chamada', nome: 'propor_plano', args: JSON.stringify({ titulo: 'Plano', passos: [{ texto: 'Executar' }] }) }] : [texto(n === 2 ? 'Executado' : '{"cumprido":true,"motivo":"pronto"}')] });
+  m.h.planejar(m.s, true); m.objetivo(); await m.aguarda();
+  assert.equal(m.eventos().filter(e => e.type === 'plan.proposed').length, 1);
+  assert.equal(m.h.desde(m.s).projecoes.objetivo.estado, 'esperando');
+  assert.equal(m.eventos().filter(e => e.type === 'objetivo.juiz').length, 0);
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start').length, 1);
+  const plano = m.h.desde(m.s).projecoes.plano.atual;
+  let confirmacao;
+  try { m.h.decidirPlano(m.s, { plano: plano.id, decisao: 'aprovar' }); } catch (e) { if (e.status !== 428 || !e.extra?.pedido) throw e; confirmacao = clica(e.extra); }
+  assert.ok(confirmacao);
+  m.h.decidirPlano(m.s, { plano: plano.id, decisao: 'aprovar', texto: confirmacao });
+  assert.equal(m.h.desde(m.s).projecoes.objetivo.estado, 'andando');
+  m.h.enviar(m.s, 'Continue'); await m.aguarda();
+  assert.ok(m.eventos().some(e => e.type === 'objetivo.juiz'));
+ });

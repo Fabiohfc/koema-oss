@@ -57,7 +57,7 @@ test('negação explícita não executa a escrita', async t => {
 test('completed com tarefa aberta retoma cinco vezes e para sem progresso', async t => {
   const m = mundo(t); m.abrir(); await inicia(m);
   const inicios = m.eventos().filter(e => e.type === 'turn.start');
-  assert.equal(inicios.filter(e => e.payload.cliente?.id === 'retomada_auto').length, 5);
+  assert.equal(inicios.filter(e => e.payload.cliente?.id === 'continua_auto').length, 5);
   assert.equal(m.pedidos.length, 6);
   assert.equal(m.eventos().filter(e => e.type === 'turn.end' && e.payload.reason === 'completed').length, 6);
 });
@@ -71,7 +71,7 @@ test('completed sem tarefa aberta não retoma', async t => {
 test('limite de passos com tarefa aberta retoma cinco vezes e então para no teto', async t => {
   const m = mundo(t, { limites: { passos: 1 }, roteiro: () => [chamada('quadro')] });
   m.abrir(); await inicia(m); const ev = m.eventos();
-  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'retomada_auto').length, 5);
+  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'continua_auto').length, 5);
   assert.equal(m.pedidos.length, 6);
   assert.equal(ev.filter(e => e.type === 'turn.end' && e.payload.reason === 'passos_excedidos_retomada').length, 5);
   assert.equal(ev.findLast(e => e.type === 'turn.end').payload.reason, 'error');
@@ -85,7 +85,7 @@ test('escrita em retomada automática pede cartão novo mesmo com concessão de 
   const segundo = pendente(m); assert.ok(segundo, 'retomada deve solicitar outro cartão');
   assert.notEqual(segundo.id, primeiro.id); assert.equal(fs.existsSync(path.join(m.raiz, 'segundo.txt')), false);
   const ask = m.eventos().find(e => e.type === 'approval.ask' && e.payload.id === segundo.id);
-  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === ask.turn && e.payload.cliente?.id === 'retomada_auto'));
+  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === ask.turn && e.payload.cliente?.id === 'continua_auto'));
   m.resposta(segundo.id, 'uma_vez'); await m.aguarda();
   assert.equal(fs.readFileSync(path.join(m.raiz, 'segundo.txt'), 'utf8'), 'conteúdo\n');
 });

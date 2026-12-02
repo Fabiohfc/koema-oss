@@ -412,8 +412,9 @@ export function projetar(eventos) {
     if (grupos.length === 1) p.custo = grupos[0].custo;
   }
   p.arquivos_alterados = p.turnos.at(-1)?.arquivos || [];
-  if (p.objetivo?.estado === 'andando' && p.status === 'waiting_approval') p.objetivo.estado = 'esperando';
-  return Object.assign(p, projetarOnda3(eventos)); // onda 3: planejar, plano, tarefas, fila
+  Object.assign(p, projetarOnda3(eventos));
+  if (p.objetivo?.estado === 'andando' && (p.plano.atual?.estado === 'proposto' || p.aprovacoes.some(a => a.estado === 'pendente') || p.perguntas.some(q => q.estado === 'pendente'))) p.objetivo.estado = 'esperando';
+  return p; // onda 3: planejar, plano, tarefas, fila
 }
 
 export const custoInformado = valor => Number.isFinite(valor) && valor >= 0;
