@@ -887,8 +887,8 @@ ${trecho}` : trecho); area.current?.focus(); }} />
                 <button disabled={!pode} onClick={() => arquivo.current?.click()} className="-ml-1.5 w-8 h-8 rounded-full flex items-center justify-center text-koema-muted hover:text-koema-text hover:bg-koema-line/[0.07] disabled:opacity-40 touch-manipulation" aria-label="Anexar arquivo" title="Anexar arquivo (texto e PDF são lidos; imagem vai ao modelo, se ele lê imagem; planilha .xlsx é lida por aba e intervalo quando você pedir)"><Plus size={18} /></button>
                 <VozArquivo key={loja.id} voz={voz.dado} inserir={(t) => { setTexto(a => anexaTranscricao(a, t)); area.current?.focus(); }} />
                 <Ditado key={loja.id} voz={voz} poe={(t) => { setTexto((a) => (a.trim() ? `${a.trimEnd()} ${t}` : t)); area.current?.focus(); }} avisaLinha={setDitado} />
-                <Modo h={h} estado={estado} temRascunho={!!texto || !!loja.anexos.length} />
                 <Modelos atual={a?.id} />
+                <Modo h={h} estado={estado} temRascunho={!!texto || !!loja.anexos.length} />
                 {ocupada && texto.trim() && <span className="ml-auto flex items-center gap-1">
                     <button data-por-na-fila className="k-btn k-btn-sm" title="Guarda na fila; sai quando a resposta em curso terminar" onClick={() => void manda(texto)}>Pôr na fila</button>
                     <button data-enviar-ja className="k-btn k-btn-sm k-btn-primary" title="Interrompe a resposta em curso e envia esta agora" onClick={() => void manda(texto, true)}>Enviar já</button>
