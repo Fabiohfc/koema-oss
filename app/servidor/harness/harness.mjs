@@ -317,7 +317,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     const log = logExistente(id) ?? recusa(404, 'sessão não existe');
     logsDaAgenda.delete(id);
     const s = { id, log, fila: [], passos: 0, t0: 0, ctl: null, timer: null };
-    const p = proj(s), aberto = p.turnos.find((t) => t.estado === 'rodando');
+    const p = proj(s), aberto = p.turnos.find((t) => t.estado === 'rodando' || t.estado === 'waiting_approval');
     if (aberto) {
       for (const a of p.aprovacoes.filter((x) => x.estado === 'pendente')) {
         const ped = aprov.ver(a.id);
@@ -800,17 +800,6 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       }
     } else {
       if (c.aprovacao.escolha === 'negar') return termina(false, { negado: true, por: c.aprovacao.por, resumo: c.aprovacao.por === 'prazo' ? 'negado por prazo' : 'negado', saida: JSON.stringify({ ok: false, erro: c.aprovacao.por === 'prazo' ? 'negado: o prazo de aprovação venceu' : 'negado pela pessoa' }) });
-      // Item 1: prazo vencido não vira "negar". O turno encerra como "aguardando", a fila pausa e o cartão segue pendente até o dono responder.
-      if (c.aprovacao.por === 'prazo') {
-        s.log.acrescenta('approval.waiting_prazo', { id: c.pedido, call_id: c.id }, { turno });
-        clearTimeout(s.timer);
-        fechaPendentes(s, turno, { pulada: true, resumo: 'aguardando aprovação do dono (prazo vencido)' });
-        s.fila = [];
-        encerraTurno(s, turno, { reason: 'waiting_approval', aguardando: c.pedido, retomada: true }, 'servidor');
-        const p = proj(s);
-        if (p.fila.itens.length && !p.fila.pausada) s.log.acrescenta('inbox.paused', { motivo: 'aprovacao_pendente' });
-        return undefined;
-      }
       // O texto é recalculado agora, do pedido e do estado real: se mudou desde o que o Fábio leu, a aprovação não vale.
       try { aprov.consumir(c.pedido, prep.resumo); } catch (e) { if (!(e instanceof Recusa)) throw e; return nega(e.message, e.status); }
     }
@@ -892,7 +881,6 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           if (temTarefa && !tarefaConcluida) {
             const retomadas = (s.retomadasAuto || 0) + 1;
             if (retomadas <= (L.retomadasMax ?? 5)) {
-              s.retomadasAuto = retomadas;
               s.log.acrescenta('turn.end', { reason: 'passos_excedidos_retomada', retomada: true, tentativa: retomadas }, { turno });
               depoisDoTurno(s, 'completed');
               return undefined;
@@ -1080,7 +1068,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     const p = (vigente(s), proj(s)), motivo = ocupado ? 'motor ocupado com outro turno' : p.tokens >= L.tokensSessao ? 'teto de tokens da sessão' : null;
     if (motivo) { if (!p.fila.pausada) s.log.acrescenta('inbox.paused', { motivo }); return null; }
     const turno = p.turnos.length + 1;
-    s.fila = []; s.passos = 0;
+    s.fila = []; s.passos = 0; s.retomadasAuto = 0;
     const quemPos = s.log.eventos().find((e) => e.type === 'inbox.add' && e.payload.id === it.id)?.payload.cliente; // A8: a janela que pôs a mensagem na fila
     s.log.acrescenta('turn.start', { modo: p.modo, da_fila: it.id, ...(como === 'guiar' ? { guiado: true } : {}), ...(quemPos ? { cliente: quemPos } : {}) }, { turno, origem: 'tela' });
     s.log.acrescenta('inbox.taken', { id: it.id, como }, { turno });
@@ -1113,13 +1101,18 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         if (retomadas <= (L.retomadasMax ?? 5)) {
           s.retomadasAuto = retomadas;
           const texto = `Retomando de onde parei: ${objetivo}`;
-          s.log.acrescenta('turn.start', { modo: proj(s).modo, cliente: { id: 'retomada_auto', tipo: 'automação' }, tentativa: retomadas }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
-          s.log.acrescenta('message.user', { text: texto, entrega: 'fila' }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
-          roda(s, proj(s).turnos.length + 1);
+          iniciaRetomada(s, texto, retomadas);
           return;
         }
       }
     }
+  }
+  function iniciaRetomada(s, texto, tentativa) {
+    const turno = proj(s).turnos.length + 1;
+    s.passos = 0;
+    s.log.acrescenta('turn.start', { modo: proj(s).modo, cliente: { id: 'retomada_auto', tipo: 'automação' }, tentativa }, { turno, origem: 'servidor' });
+    s.log.acrescenta('message.user', { text: texto, entrega: 'fila' }, { turno, origem: 'servidor' });
+    s.tarefa = roda(s, turno);
   }
   // Turno parado num pedido de aprovação e o Fábio parou ou guiou: o pedido fecha negado e as chamadas ficam como não executadas.
   function encerraEsperando(s, p, turno, por) {
@@ -1157,7 +1150,17 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   }
   function venceAprovacoes() {
     vencePerguntas();
-    for (const p of aprov.vencidos()) { const r = aprov.fechar(p.id, 'prazo'); if (r) resolve(p.id, r); }
+    for (const p of aprov.vencidos()) {
+      const s = sessoes.get(p.sessao), c = s?.fila[0];
+      if (!c || c.pedido !== p.id || c.prazoAvisado) continue;
+      c.prazoAvisado = true;
+      clearTimeout(s.timer);
+      s.log.acrescenta('approval.waiting_prazo', { id: p.id, call_id: c.id }, { turno: p.turno });
+      encerraTurno(s, p.turno, { reason: 'waiting_approval', aguardando: p.id, retomada: true });
+      if (ocupado === s.id) ocupado = null;
+      const fila = proj(s).fila;
+      if (fila.itens.length && !fila.pausada) s.log.acrescenta('inbox.paused', { motivo: 'aprovacao_pendente' });
+    }
   }
 
   return {
@@ -1309,6 +1312,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       if (p.tokens >= L.tokensSessao) recusa(429, 'teto de tokens da sessão atingido; abra outra sessão');
       const turno = p.turnos.length + 1;
       s.fila = []; s.passos = 0;
+      if (cliente?.id !== 'juiz' && cliente?.id !== 'retomada_auto') s.retomadasAuto = 0;
       s.log.acrescenta('turn.start', { modo: p.modo, ...(cliente?.id ? { cliente: { id: String(cliente.id), tipo: String(cliente.tipo || '') } } : {}) }, { turno, origem: 'tela' });
       s.log.acrescenta('message.user', { text: texto, ...(cliente?.id === 'retomada_auto' ? { origem: 'retomada_auto' } : {}) }, { turno, origem: 'tela' }); // TIME-PORTATIL 1.1.4 (R3-B)
       s.tarefa = roda(s, turno);
@@ -1328,7 +1332,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           conversa: curto(proj(s).mensagens.find((m) => m.papel === 'user')?.texto || '', 80), sessao: s.id });
       }
       let prop = null;
-      if (escolha === 'sempre' && regras && ped && !ped.resposta && agora() < ped.expira && ped.escolhas.includes('sempre')) {
+      if (escolha === 'sempre' && regras && ped && !ped.resposta && ped.escolhas.includes('sempre')) {
         if (!c || c.pedido !== id) recusa(409, 'esse pedido não está mais aberto');
         exigeConfirmacao({ confirmacao: texto }, ped.texto, { consome: false }); // onda 18e: o token do cartão é consumido em aprov.responder
         if (proj(s).contaminada) recusa(409, 'esta sessão leu conteúdo externo: regra "Sempre" não pode nascer dela');
@@ -1471,9 +1475,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           if (retomadas <= (L.retomadasMax ?? 5)) {
             s.retomadasAuto = retomadas;
             const texto = `Continue o objetivo: ${objetivo}. Falta: ${resultado.motivo}`;
-            s.log.acrescenta('turn.start', { modo: proj(s).modo, cliente: { id: 'retomada_auto', tipo: 'automação' }, tentativa: retomadas }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
-            s.log.acrescenta('message.user', { text: texto, entrega: 'fila' }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
-            roda(s, proj(s).turnos.length + 1);
+            iniciaRetomada(s, texto, retomadas);
           } else {
             s.log.acrescenta('task.updated', { estado: 'parou', motivo: `Teto de retomadas atingido: ${resultado.motivo}` }, { origem: 'servidor' });
           }

@@ -320,7 +320,7 @@ export function projetar(eventos) {
       case 'model.private_route': if(t) t.rotaPrivada = {motivo:d.motivo,modelo:d.modelo}; break;
       case 'model.carga': if (t) t.carga = d; break;
       case 'step.empty': if (t) t.vazio = { tentativa: d.tentativa, tokens: d.tokens ?? null, fim: d.fim ?? null, raciocinio: d.raciocinio ?? 0, causa: d.causa }; break;
-      case 'turn.end': if (t) { t.estado = d.reason; if (d.recibo_local) t.recibo_local = d.recibo_local; t.erro = d.erro || null; if (d.falha) t.falha = d.falha; t.fim = e.ts; } p.status = 'idle'; break;
+      case 'turn.end': if (t) { t.estado = d.reason; if (d.recibo_local) t.recibo_local = d.recibo_local; t.erro = d.erro || null; if (d.falha) t.falha = d.falha; t.fim = e.ts; } p.status = d.reason === 'waiting_approval' ? 'waiting_approval' : 'idle'; break;
       case 'model.context_retained': if (t) t.leiturasRetidas = (t.leiturasRetidas || 0) + (d.retidos?.length || 0); break;
       case 'model.context_prepared': if (t) t.contextoPreventivo = { antesBytes: d.antesBytes, depoisBytes: d.depoisBytes, maxBytes: d.maxBytes }; break;
       case 'model.context_recovery': if (t) t.recuperacoesContexto = (t.recuperacoesContexto || 0) + 1; break;
