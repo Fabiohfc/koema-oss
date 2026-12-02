@@ -94,6 +94,7 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
     if (!chrome || !fs.existsSync(chrome)) throw new NaoDisponivel('não achei o Chrome nem o Chromium nesta máquina (aponte em KOEMA_DESIGN_CHROME)');
     fs.mkdirSync(perfil, { recursive: true, mode: 0o700 });
     const tmp = fs.mkdtempSync(path.join(perfil, 'peca-')), arq = path.join(tmp, 'peca.html'), saida = path.join(tmp, 'peca.pdf');
+    let medido = !habilitarMedicao; // medição pedida e não feita vira aviso explícito, nunca aprovação silenciosa
     try {
       fs.writeFileSync(arq, html);
       // D578: abre com remote-debugging-port para medição via CDP antes de gerar PDF
@@ -108,11 +109,11 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
         const fechado = new Promise((r) => filho.once('close', r));
         let falha = null; filho.on('error', (e) => { falha = e; });
         try {
-          const ate = Date.now() + Math.min(timeout, 8000), arquivoPorta = path.join(pastaPerfil, 'DevToolsActivePort');
+          const ate = Date.now() + timeout, arquivoPorta = path.join(pastaPerfil, 'DevToolsActivePort');
           while (!fs.existsSync(arquivoPorta) && !falha && filho.exitCode === null && filho.signalCode === null && Date.now() < ate) await new Promise((r) => setTimeout(r, 50));
           if (fs.existsSync(arquivoPorta)) {
             const portaDebug = Number(fs.readFileSync(arquivoPorta, 'utf8').split('\n')[0]);
-            const errosMedicao = await medir(`file://${arq}`, portaDebug);
+            const errosMedicao = await medir(`file://${arq}`, portaDebug); medido = true;
             if (errosMedicao.length) return { arquivo: null, erros: errosMedicao };
           }
         } finally {
@@ -125,7 +126,7 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
       if (!fs.existsSync(saida) || fs.statSync(saida).size < 200) throw new Error(`o Chrome não gerou o PDF${r.ok ? '' : ' (saiu com erro ou passou do tempo)'}`);
       fs.mkdirSync(path.dirname(destino), { recursive: true });
       fs.copyFileSync(saida, destino);
-      return { arquivo: destino, bytes: fs.statSync(destino).size };
+      return { arquivo: destino, bytes: fs.statSync(destino).size, ...(medido ? {} : { medicao: 'nao_feita' }) };
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
 

@@ -267,13 +267,13 @@ export function exigeEstruturaDentro(raiz, limite = LIMITE_ESTRUTURA) {
     let vistas = 0;
     const anda = (rel, fundo) => {
         let dir;
-        try { dir = fs.opendirSync(path.join(gd, rel)); } catch { fora(rel || '.', 'não pôde ser lida'); }
+        try { dir = fs.opendirSync(path.join(gd, rel)); } catch (e) { if (rel && e.code === 'ENOENT') return; fora(rel || '.', 'não pôde ser lida'); } // sumiu no meio (lock de manutenção do git): nada a conferir
         try { for (let d; (d = dir.readSync());) {
             const nome = rel ? `${rel}/${d.name}` : d.name;
             if (++vistas >= limite.entradas) fora(nome, `atingiu o teto de ${limite.entradas} entradas que o app confere`);
             if (d.isSymbolicLink()) fora(nome, 'é um link simbólico');
             let r;
-            try { r = fs.realpathSync(path.join(gd, nome)); } catch { fora(nome, 'não pôde ser resolvida'); }
+            try { r = fs.realpathSync(path.join(gd, nome)); } catch (e) { if (e.code === 'ENOENT') continue; fora(nome, 'não pôde ser resolvida'); }
             if (!r.startsWith(base + path.sep)) fora(nome, 'aponta para fora da pasta .git deste repositório');
             if (nome === 'objects/info/alternates' || nome === 'objects/info/http-alternates') fora(nome, 'empresta objetos de outro repositório');
             if (d.isDirectory()) { if (fundo + 1 >= limite.fundo) fora(nome, `atingiu a profundidade ${limite.fundo} que o app confere`); anda(nome, fundo + 1); }

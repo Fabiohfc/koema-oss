@@ -1,4 +1,4 @@
-#!/usr/bin/node
+#!/usr/bin/env node
 // CLI falso: só registra a chamada e a entrada INTEIRA (para ver o que "saiu" para a assinatura de nuvem). Nunca fala com rede.
 const fs = require('fs'); fs.mkdirSync(process.env.HOME + '/.fake-evid', { recursive: true }); const args = process.argv.slice(2);
 if (args.join(' ') === 'auth status') { process.stdout.write(JSON.stringify({ loggedIn: true, email: 'ficticio@exemplo.test' })); process.exit(0); }

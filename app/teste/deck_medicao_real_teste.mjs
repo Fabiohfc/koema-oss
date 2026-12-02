@@ -7,6 +7,7 @@ test('Chrome real reprova contraste e corte no HTML do próprio renderizador e a
  const render=(e,antes=[])=>renderizar({formato:1,tipo:'lamina',sistema:'koema',quadro:{largura:1920,altura:1080},paginas:[{id:'p',elementos:[...antes,e]}]},KOEMA);
  const base={id:'t',tipo:'texto',texto:'Uma frase que precisa ficar visível e legível no slide.',estilo:'corpo',caixa:[80,80,1000,120],cor:'texto'};
  const ruim=await exp.pdf(render({...base,cor:'fundo'}),path.join(pasta,'ruim.pdf'));
+ assert.notEqual(ruim.medicao,'nao_feita','o Chrome não chegou a medir: o teste não prova nada');
  assert.ok(ruim.erros?.some(e=>e.tipo==='contraste'&&e.id==='t'),JSON.stringify(ruim));
  const corte=await exp.pdf(render({...base,caixa:[80,80,120,10]}),path.join(pasta,'corte.pdf'));
  assert.ok(corte.erros?.some(e=>e.tipo==='transbordo'&&e.id==='t'),JSON.stringify(corte));
