@@ -32,6 +32,7 @@ import { htmlDe } from './criar/publicarHtml';
 import { loja, useLoja, enviar, para, guiaItem, tiraDaFila, retoma, enfileiraA, tiraDaFilaA, retomaA, proximaA, anexa, tiraAnexo, comAnexos, refaz, semAnexos, nomesAnexos, mudaModo, ligaControle, desligaControle, relerConversa, mudaPlanejar, respondeAprovacao, respondePergunta, desfazTurno,
     decidePlano, encerraPlano, comentaPlano, marcaTarefa, reinicia, compacta, cancelaNestaSessao, enviaCandidato, mostraVersao, sessaoGarantida, enviarAssinatura, responderCom, escolheAssinatura, conferindoAssinatura, respondeLocal, causaDaMarca, recusaDaImagem, repoeAnexos, ramifica, novaConversa, trocaModelo, modeloPendente, avisoModeloPendente } from './conversas';
 import type { No, NoTurno, Chamada, Aprovacao, Pergunta, LinhaUso, Turno, Plano, Proj, Contexto, EstadoH, TurnoA, AcaoAviso } from './conversas';
+import { loja, mandaObjetivo as _mandaObjetivo, atualiza } from './conversas';
 import { usePrefs } from './prefs';
 // onda 19b (seção 11): terminal acoplado, diferença em duas vistas, aceitar/rejeitar por arquivo e diff da sessão
 import { ComTerminal, BotaoTerminal, abreTerminal } from './sec11/acoplado';
@@ -702,6 +703,10 @@ export default function Conversa() {
     const predador = /^\s*\/predador(\s|$)/.test(texto); // conselho 2 (6): este comando não chama modelo; vale sem motor
     const ocupadaH = !!h && h.status !== 'idle', ocupada = ocupadaH || respondendoA, fila = h?.fila.itens || [], tetoFila = estado?.limites.fila ?? 5;
     const pedido = h?.aprovacoes.find((x) => x.estado === 'pendente'), pergunta = h?.perguntas?.find((x) => x.estado === 'pendente'), plano = h?.plano.atual, tarefas = plano?.estado === 'encerrado' ? [] : h?.tarefas || []; // plano encerrado leva a lista dele junto
+    // Objetivo ativo: lê da projeção da tarefa (se houver tarefa aberta com objetivo registrado)
+    const tarefaObjetivo = h?.tarefas?.length ? h.tarefas.find(t => t.estado !== 'feita') : null;
+    const objetivoTexto = tarefaObjetivo?.texto || null;
+    const objetivoEstado = tarefaObjetivo ? (tarefaObjetivo.estado === 'em_andamento' ? 'andando' : tarefaObjetivo.estado === 'parou' ? 'parou' : tarefaObjetivo.estado) : null;
     // Cartão pendente fora de foco: o app pisca na barra e avisa pelo sistema (minimizada, a janela não desenha o cartão).
     useEffect(() => { api?.send('janela', pedido ? 'cartao:pendente' : 'cartao:livre'); }, [pedido?.call_id, pedido?.turno]);
     // Esc para a resposta em curso (cartão, diálogo, menu e campo de busca abertos tratam o próprio Esc antes)
@@ -728,6 +733,8 @@ export default function Conversa() {
         if (doMod) base = doMod.texto;
         // `/predador <alvo>`: nada vai a modelo nenhum. O servidor só reconhece o alvo; o caso nasce no clique de "Abrir caso" do cartão.
         if (/^\s*\/predador(\s|$)/.test(base)) { try { setCmd(await mandaApi<ComandoP>('p/comando', { texto: base })); limpaCampo(); } catch (x) { avisa(`Não deu: ${erroLegivel(x)}.`, true); } return; }
+        // `/objetivo <texto>`: cria/atualiza a tarefa-objetivo e inicia o turno.
+        if (/^\/objetivo\s+/.test(base)) { const objetivo = base.slice(10).trim(); if (!objetivo) return avisa('Use /objetivo seguido do texto do objetivo.', true); await mandaObjetivo(objetivo); limpaCampo(); return; }
         if (!base && !prontos.length) return;
         if (modeloPendente(loja.id)) return avisoModeloPendente();
         if (ef !== 'ok') return avisa(ef === 'erro' ? `A mensagem não saiu: não deu para saber quem responde esta conversa (${erroDaFonte(cf)}).` : 'Espere: conferindo quem responde esta conversa.', true);
@@ -850,6 +857,14 @@ export default function Conversa() {
             <p className="min-w-0 flex-1 basis-[220px] text-k-sm text-koema-text">Abrir como caso do Predador? <span className="text-koema-muted">O texto vai para a caixa do alvo; nenhum caso é aberto sozinho.</span></p>
             <button className="k-btn k-btn-sm" onClick={() => { pedidoPredador.texto = texto; window.location.assign('#/predador'); }}>Levar ao Predador</button>
         </section>}
+        {/* Objetivo ativo: barra fixa acima do compositor */}
+        {objetivoTexto && <div data-objetivo-ativo className="mb-2 rounded-k-md border border-koema-line/20 bg-koema-surface px-3 py-2 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+                <p className="text-k-xs font-medium text-koema-text truncate">{objetivoTexto}</p>
+                <p className="text-k-xs text-koema-muted">{objetivoEstado === 'andando' ? 'Andando' : objetivoEstado === 'parou' ? 'Parou' : objetivoEstado === 'esperando' ? 'Esperando você' : objetivoEstado}</p>
+            </div>
+            <button className="k-btn k-btn-sm" onClick={async () => { if (await confirma({ titulo: 'Encerrar objetivo?', linhas: ['A tarefa vai para "Concluídas". A conversa continua normal.'], rotulo: 'Encerrar' })) { await _mandaObjetivo(objetivoTexto, 'concluido'); } }}>Encerrar objetivo</button>
+        </div>}
         {/* onda 19b: soltar aqui um arquivo do computador anexa; um arquivo arrastado da tela Arquivos entra citado pelo caminho */}
         <div data-compositor className="rounded-[16px] border border-koema-line/[0.14] bg-koema-surface px-3.5 pt-3 pb-2 focus-within:border-koema-line/30 text-left"
             onDragOver={(ev) => { if (ev.dataTransfer.types.includes('Files') || ev.dataTransfer.types.includes('application/x-koema-arquivo')) ev.preventDefault(); }}

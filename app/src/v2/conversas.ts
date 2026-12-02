@@ -153,6 +153,13 @@ async function age(rota: string, corpo: Record<string, unknown> = {}) {
     void atualiza();
     return r;
 }
+// Objetivo: cria/atualiza a tarefa-objetivo da sessão e inicia o turno.
+export async function mandaObjetivo(texto: string, criterio?: string) {
+    const r = await pede('objetivo', { sessao: loja.id, texto, criterio });
+    if (!r.ok) { avisa(frase(r), true); return null; }
+    void atualiza();
+    return r.d;
+}
 
 // ── Ligação com a sessão: lê a projeção, a árvore e o contexto; o fluxo (SSE) avisa quando reler e traz o texto parcial.
 let fluxo: EventSource | null = null, relendo = 0, lidaEm = 0;

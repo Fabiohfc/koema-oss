@@ -36,11 +36,18 @@ export function registrar(roteador, harness, { herdaMarca = null } = {}) {
   roteador.leitura(`${P}/plano/evidencias`, q => harness.revisaoDoPlano(q.get('id'), q.get('plano')));
   roteador.escrita(`${P}/plano/evidencias`, c => harness.vincularEvidenciaDoPlano(c.sessao, c), { limiteCorpo: 1024 });
   roteador.escrita(`${P}/tarefa/marcar`, (c) => ({ feito: `harness: tarefa ${Number(c.n)} = ${String(c.estado)}`, ...harness.marcarTarefa(c.sessao, c) }));
+  // Objetivo: cria/atualiza a tarefa-objetivo da sessão e inicia o turno.
+  roteador.escrita(`${P}/objetivo`, (c, x) => ({ feito: 'harness: objetivo definido', ...harness.definirObjetivo(c.sessao, c.texto, c.criterio, x?.origem) }));
   roteador.escrita(`${P}/fila/adicionar`, (c, x) => ({ feito: 'harness: mensagem na fila', ...harness.enfileirar(c.sessao, c.texto, x?.origem) }));
   roteador.escrita(`${P}/fila/editar`, (c) => ({ feito: 'harness: item da fila editado', ...harness.editarFila(c.sessao, c) }));
   roteador.escrita(`${P}/fila/remover`, (c) => ({ feito: 'harness: item da fila removido', ...harness.removerFila(c.sessao, c) }));
   roteador.escrita(`${P}/fila/guiar`, (c, x) => ({ feito: 'harness: guiar (enviar já)', ...harness.guiar(c.sessao, c, x?.origem) }));
   roteador.escrita(`${P}/fila/retomar`, (c) => ({ feito: 'harness: fila retomada', ...harness.retomarFila(c.sessao) }));
+  // Juiz: processa a pendência registrada no fim do turno anterior (agnóstico de motor).
+  roteador.leitura(`${P}/juiz`, (q) => {
+    const sessao = q.get('id'); if (!sessao) recusa(400, 'falta a sessão');
+    return harness.processarJuiz(sessao);
+  });
   // Ondas 2 e 4 (D492). Criar regra é a resposta "sempre" do cartão (rota `aprovacao/responder`, com `regra` e `confirmacao_regra`); não há rota que edite regra.
   const sessaoDe = (q) => q.get('id') ?? recusa(400, 'falta a sessão');
   roteador.leitura(`${P}/regras`, () => harness.regras());

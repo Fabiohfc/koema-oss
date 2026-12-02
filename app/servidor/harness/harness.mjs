@@ -838,6 +838,13 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
 
   async function roda(s, turno) {
     ocupado = s.id; s.ctl = new AbortController(); s.t0 = agora(); s.turno = turno;
+    // Frente nova trabalha: no primeiro turno sem tarefa/plano, executa o primeiro passo concreto antes de perguntar.
+    if (proj(s).turnos.length === 1 && !s.log.eventos().some((e) => e.type === 'task.marked' || e.type === 'plan.proposed')) {
+      const ultimoPedido = s.log.eventos().findLast((e) => e.type === 'message.user' && e.origin === 'tela');
+      if (!ultimoPedido || !/\/objetivo\s+/.test(ultimoPedido.payload?.text || '')) {
+        s.frenteNova = true;
+      }
+    }
     // Núcleo 2 (item 2) · gancho de mod no PEDIDO: uma vez por turno (a retomada depois do cartão não repete), antes de o modelo ver o pedido
     if (ef.mods && !s.log.eventos().some((e) => e.turn === turno && e.type === 'mod.pedido')) {
       const pedido = s.log.eventos().findLast((e) => e.turn === turno && e.type === 'message.user')?.payload.text ?? '', g = tenta(() => ef.mods.pedido({ texto: pedido }), null);
@@ -1093,7 +1100,15 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     else if (reason === 'completed' && !f.pausada) {
       const ev = s.log.eventos(), temTarefa = ev.some(e => e.type === 'task.marked' || e.type === 'plan.proposed'), tarefaConcluida = ev.some(e => e.type === 'task.closed');
       if (temTarefa && !tarefaConcluida) {
-        const objetivo = ev.findLast(e => e.type === 'task.marked')?.payload?.proximo || '(tarefa em andamento)';
+        const objetivoEv = ev.findLast(e => e.type === 'task.marked');
+        const objetivo = objetivoEv?.payload?.proximo || '(tarefa em andamento)';
+        const criterio = objetivoEv?.payload?.criterio || objetivo;
+        // Juiz: registra pendência para ser resolvida por rota assíncrona (agnóstico de motor).
+        const ultimoTurno = proj(s).turnos.at(-1);
+        if (ultimoTurno && ultimoTurno.estado === 'completed') {
+          s.log.acrescenta('ui.juiz_pendente', { turno: ultimoTurno.turno, objetivo, criterio, resumo: s.textoResumo || '' }, { origem: 'servidor' });
+        }
+        // Retomada normal (juiz será chamado via /h/juiz)
         const retomadas = (s.retomadasAuto || 0) + 1;
         if (retomadas <= (L.retomadasMax ?? 5)) {
           s.retomadasAuto = retomadas;
@@ -1417,6 +1432,57 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       if (!proj(s).tarefas[n - 1] || !['pendente', 'feita', 'pulada'].includes(estado)) recusa(400, 'tarefa inexistente ou estado inválido (pendente, feita, pulada)');
       s.log.acrescenta('todo.mark', { n, estado }, { origem: 'tela' });
       return { sessao: id, tarefas: proj(s).tarefas };
+    },
+    // Objetivo: cria/atualiza a tarefa-objetivo da sessão e inicia o turno.
+    definirObjetivo(id, texto, criterio = null, cliente = null) {
+      const s = abre(id);
+      mensagemValida(texto);
+      const p = proj(s);
+      const temTarefaAberta = p.tarefas.length && !p.tarefas.every(t => t.estado === 'feita');
+      if (temTarefaAberta) {
+        s.log.acrescenta('task.marked', { proximo: texto, criterio: criterio || texto, atualizacao: true }, { origem: 'tela' });
+      } else {
+        s.log.acrescenta('task.marked', { proximo: texto, criterio: criterio || texto }, { origem: 'tela' });
+      }
+      if (p.status === 'idle' && !p.fila.itens.length) {
+        return this.enviar(id, texto, cliente);
+      }
+      return { sessao: id, objetivo: texto, criterio: criterio || texto, tarefas: proj(s).tarefas };
+    },
+    // Juiz: processa a pendência registrada no fim do turno anterior (agnóstico de motor).
+    async processarJuiz(id) {
+      const s = abre(id);
+      const ev = s.log.eventos();
+      const pendente = ev.findLast(e => e.type === 'ui.juiz_pendente');
+      if (!pendente) return { erro: 'sem pendencia de juiz' };
+      const { objetivo, criterio, resumo, turno } = pendente.payload;
+      const promptJuiz = `Objetivo: ${objetivo}\nCritério: ${criterio}\n\nO que foi feito neste turno:\n${resumo}\n\nO critério foi cumprido? Responda apenas com JSON: {"cumprido": true/false, "motivo": "string"}`;
+      try {
+        // Chamada agnóstica ao motor da sessão via enviar() com flag semFerramentas.
+        const r = await this.enviar(id, promptJuiz, { id: 'juiz', tipo: 'automação', semFerramentas: true });
+        const respostaTexto = r?.texto || '';
+        const resultado = JSON.parse(respostaTexto);
+        s.log.acrescenta('ui.juiz', { turno, ...resultado }, { origem: 'servidor' });
+        if (resultado.cumprido) {
+          s.log.acrescenta('task.closed', { nota: `Objetivo cumprido: ${resultado.motivo}` }, { origem: 'servidor' });
+        } else {
+          // Retomada com motivo
+          const retomadas = (s.retomadasAuto || 0) + 1;
+          if (retomadas <= (L.retomadasMax ?? 5)) {
+            s.retomadasAuto = retomadas;
+            const texto = `Continue o objetivo: ${objetivo}. Falta: ${resultado.motivo}`;
+            s.log.acrescenta('turn.start', { modo: proj(s).modo, cliente: { id: 'retomada_auto', tipo: 'automação' }, tentativa: retomadas }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
+            s.log.acrescenta('message.user', { text: texto, entrega: 'fila' }, { turno: proj(s).turnos.length + 1, origem: 'servidor' });
+            roda(s, proj(s).turnos.length + 1);
+          } else {
+            s.log.acrescenta('task.updated', { estado: 'parou', motivo: `Teto de retomadas atingido: ${resultado.motivo}` }, { origem: 'servidor' });
+          }
+        }
+        return { cumprido: resultado.cumprido, motivo: resultado.motivo };
+      } catch (e) {
+        s.log.acrescenta('ui.juiz', { turno, erro: String(e) }, { origem: 'servidor' });
+        return { erro: String(e) };
+      }
     },
     // Mensagem enviada com o turno em curso: vira item de fila (teto `limites.fila`). Sem turno em curso e sem fila parada, vai direto.
     enfileirar(id, texto, cliente = null) {
