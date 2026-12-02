@@ -35,3 +35,6 @@ Koema Canvas (8 tipos de elemento, caixa absoluta `[x,y,w,h]`, tokens nomeados
 sem valores no prompt). As regras numéricas (contraste ≥ 4.5:1, corpo ≥ 24px
 no quadro 1920×1080, ritmo de 8px, área segura 70–80%) foram preservadas e
 convertidas para as unidades do Canvas.
+## Origem anterior: Refero
+
+Os arquivos `craft/anti-ai-slop.md`, `craft/typography.md` e `craft/color.md` do Open Design indicam que foram adaptados de [refero_skill](https://github.com/referodesign/refero_skill), sob a licença MIT. Uma cópia da licença e do aviso de copyright publicado pelo projeto Refero acompanha estas regras em [LICENSE-Refero.txt](LICENSE-Refero.txt). A versão exata de Refero usada pelo Open Design não foi identificada.
