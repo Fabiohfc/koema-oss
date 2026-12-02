@@ -324,7 +324,7 @@ test('C1 · a caixa junta cada tipo de item, por sessão e no total: aprovaçõe
   assert.deepEqual(m.h.precisaDeMim().por_tipo, { aprovacao: 1, pergunta: 0, plano: 0, ajuda: 0, fila: 0, regra_criada: 0, memoria: 1 }, 'turno novo e fila retomada resolvem os itens');
 });
 
-test('C2 · adiar não resolve: o item sai da contagem e volta na hora marcada; o prazo da aprovação continua correndo (vence negado mesmo adiada); marca de adiar ou de lida que não veio da tela não conta', async () => {
+test('C2 · adiar não resolve: o item sai da contagem e volta na hora marcada; prazo vencido mantém aprovação pendente; marca de adiar ou de lida que não veio da tela não conta', async () => {
   const m = mundo(), sA = m.sessao(), sP = m.sessao();
   await m.turno(sA, 'grave', [m.grava('a.md')], [diz('feito')]);
   m.h.planejar(sP, true); await m.turno(sP, 'planeje', [chama('propor_plano', PLANO)]);
@@ -341,10 +341,10 @@ test('C2 · adiar não resolve: o item sai da contagem e volta na hora marcada; 
   assert.deepEqual([m.pendente(sA)?.id, m.p(sP).plano.atual.estado], [ap.ref, 'proposto'], 'nada foi resolvido');
   m.relogio.t += 6 * MIN; // passa o prazo de 5 min da aprovação, ainda dentro do adiamento
   c = m.h.precisaDeMim(); await m.h.espera(sA);
-  assert.deepEqual([c.por_tipo.aprovacao, c.adiados, m.p(sA).aprovacoes[0].estado, m.p(sA).aprovacoes[0].por, fs.existsSync(path.join(m.raiz, 'a.md'))], [0, 1, 'negar', 'prazo', false], 'adiar não segura o prazo: venceu, fechou negado');
+  assert.deepEqual([c.por_tipo.aprovacao, c.adiados, m.p(sA).aprovacoes[0].estado, m.p(sA).aprovacoes[0].por, fs.existsSync(path.join(m.raiz, 'a.md'))], [0, 2, 'pendente', null, false], 'prazo vencido mantém o cartão pendente e adiado');
   m.relogio.t += 5 * MIN;
   c = m.h.precisaDeMim();
-  assert.deepEqual([c.total, c.adiados, c.itens[0].id, c.itens[0].adiado_ate], [1, 0, pl.id, null], 'na hora marcada o plano volta à caixa');
+  assert.deepEqual([c.total, c.adiados, c.itens[0].id, c.itens[0].adiado_ate], [2, 0, ap.id, null], 'na hora marcada os dois itens voltam à caixa');
 });
 
 // ============ ONDA 4 · árvore de subchamadas ============

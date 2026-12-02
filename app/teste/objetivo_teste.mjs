@@ -1,0 +1,126 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { tarefaDe } from '../servidor/tarefas/tarefa.mjs';
+import { criarHarness } from '../servidor/harness/harness.mjs';
+import { registrar, P } from '../servidor/harness/rotas.mjs';
+import { clica } from './_confirmacao.mjs';
+
+const texto = delta => ({ tipo: 'texto', delta });
+const grava = caminho => ({ tipo: 'chamada', nome: 'gravar_arquivo', args: JSON.stringify({ caminho, conteudo: 'feito\n' }) });
+function mundo(t, { limites = {}, roteiro = () => [texto('Etapa concluída.')], nome = 'motor-a' } = {}) {
+  const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'objetivo-teste-'));
+  t.after(() => fs.rmSync(casa, { recursive: true, force: true }));
+  const raiz = path.join(casa, 'area'); fs.mkdirSync(raiz);
+  const pedidos = [];
+  const motor = { [nome]: async function* (entrada) {
+    pedidos.push(entrada);
+    for (const parte of roteiro(pedidos.length, entrada)) yield parte;
+  } }[nome];
+  const h = criarHarness({ dir: path.join(casa, 'estado'), raiz, home: casa, motor,
+    sincronizadas: { pastas: [], falhas: [] }, limites: { prazoAprovacaoMs: 40, ...limites } });
+  const s = h.novaSessao().sessao; h.definirModo(s, 'escrita_aprovada');
+  const leituras = new Map(), escritas = new Map();
+  registrar({ leitura: (p, f) => leituras.set(p, f), escrita: (p, f) => escritas.set(p, f) }, h);
+  const eventos = () => h.desde(s).eventos;
+  const aguarda = async () => { await h.espera(s); for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
+  const objetivo = () => escritas.get(`${P}/objetivo`)({ sessao: s, texto: 'Entregar relatório', criterio: 'Relatório pronto' }, { origem: { id: 'janela', tipo: 'tela' } });
+  const juiz = () => leituras.get(`${P}/juiz`)(new URLSearchParams({ id: s }));
+  const pendente = () => h.desde(s).projecoes.aprovacoes.find(a => a.estado === 'pendente');
+  const responde = (id, escolha) => {
+    try { return h.responderAprovacao(id, { escolha }); }
+    catch (e) { if (e.status !== 428 || !e.extra?.pedido) throw e; return h.responderAprovacao(id, { escolha, texto: clica(e.extra) }); }
+  };
+  return { h, s, raiz, pedidos, eventos, aguarda, objetivo, juiz, pendente, responde };
+}
+
+test('rota objetivo registra tarefa e inicia turno', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 0 } });
+  const r = m.objetivo(); await m.aguarda();
+  assert.equal(r.turno, 1);
+  const tarefa = m.eventos().find(e => e.type === 'task.marked');
+  assert.equal(tarefa.payload.proximo, 'Entregar relatório');
+  assert.equal(tarefa.payload.criterio, 'Relatório pronto');
+  assert.equal(m.eventos().find(e => e.type === 'message.user').payload.text, 'Entregar relatório');
+  assert.equal(m.pedidos.length, 2);
+  assert.equal(m.pedidos[1].ferramentas.length, 0);
+});
+
+test('juiz não cumprido retoma com motivo e exige cartão novo apesar da concessão de sessão', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 1 }, roteiro: n => n === 1 ? [grava('primeiro.txt')] : n === 2 ? [texto('Etapa concluída.')] : n === 3 ? [texto('{"cumprido":false,"motivo":"falta revisão"}')] : [grava('segundo.txt')] });
+  m.objetivo(); await m.aguarda();
+  const primeiro = m.pendente(); assert.ok(primeiro);
+  m.responde(primeiro.id, 'sessao'); await m.aguarda();
+  const r = await m.juiz(); await m.aguarda();
+  assert.deepEqual(r, { cumprido: false, motivo: 'falta revisão' });
+  const msg = m.eventos().find(e => e.type === 'message.user' && e.payload.text.startsWith('Continue o objetivo'));
+  assert.ok(msg); assert.match(msg.payload.text, /falta revisão/);
+  const segundo = m.pendente(); assert.ok(segundo); assert.notEqual(segundo.id, primeiro.id);
+  assert.equal(fs.existsSync(path.join(m.raiz, 'segundo.txt')), false);
+  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === msg.turn && e.payload.cliente?.id === 'retomada_auto'));
+});
+
+test('juiz cumprido fecha objetivo sem retomada', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: n => [texto(n === 1 ? 'Relatório pronto.' : '{"cumprido":true,"motivo":"pronto"}')] });
+  m.objetivo(); await m.aguarda();
+  const r = await m.juiz(); await m.aguarda();
+  assert.deepEqual(r, { cumprido: true, motivo: 'pronto' });
+  assert.ok(m.eventos().some(e => e.type === 'task.closed' && /pronto/.test(e.payload.nota)));
+  assert.equal(tarefaDe(m.eventos()).estado, 'concluida');
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'retomada_auto').length, 0);
+});
+
+test('teto de retomadas sem progresso para e registra motivo', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 2 }, roteiro: n => [texto(n % 2 ? 'Sem progresso.' : '{\"cumprido\":false,\"motivo\":\"falta revisão\"}')] });
+  m.objetivo(); await m.aguarda();
+  const ev = m.eventos();
+  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'retomada_auto').length, 2);
+  assert.ok(ev.some(e => e.type === 'task.updated' && e.payload.estado === 'parou' && /teto/i.test(e.payload.motivo)));
+  assert.equal(tarefaDe(ev).estado, 'parou');
+});
+
+for (const nome of ['motor-alfa', 'motor-beta']) {
+  test(`juiz usa ${nome} e interpreta resultado sem ferramentas`, async t => {
+    const m = mundo(t, { nome, limites: { retomadasMax: 0 }, roteiro: n => [texto(n === 1 ? 'Trabalho concluído.' : '{"cumprido":true,"motivo":"pronto"}')] });
+    m.objetivo(); await m.aguarda();
+    const r = await m.juiz(); await m.aguarda();
+    assert.deepEqual(r, { cumprido: true, motivo: 'pronto' });
+    assert.equal(m.pedidos.length, 2);
+    assert.equal(m.pedidos[1].ferramentas.length, 0);
+    assert.ok(m.eventos().some(e => e.type === 'task.closed'));
+  });
+}
+
+test('guarda de retomada automática exige cartão novo após concessão de sessão', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 1 }, roteiro: n => n === 1 ? [grava('primeiro.txt')] : n === 2 ? [texto('Primeira etapa concluída.')] : n === 3 ? [texto('{\"cumprido\":false,\"motivo\":\"falta etapa\"}')] : [grava('segundo.txt')] });
+  m.objetivo(); await m.aguarda();
+  const primeiro = m.pendente(); assert.ok(primeiro);
+  m.responde(primeiro.id, 'sessao'); await m.aguarda();
+  assert.equal(fs.readFileSync(path.join(m.raiz, 'primeiro.txt'), 'utf8'), 'feito\n');
+  const segundo = m.pendente(); assert.ok(segundo);
+  assert.notEqual(segundo.id, primeiro.id);
+  assert.equal(fs.existsSync(path.join(m.raiz, 'segundo.txt')), false);
+  const ask = m.eventos().find(e => e.type === 'approval.ask' && e.payload.id === segundo.id);
+  assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === ask.turn && e.payload.cliente?.id === 'retomada_auto'));
+  m.responde(segundo.id, 'uma_vez'); await m.aguarda();
+  assert.equal(fs.readFileSync(path.join(m.raiz, 'segundo.txt'), 'utf8'), 'feito\n');
+});
+
+
+test('erro do juiz não cria laço nem turno adicional', async t => {
+  const m = mundo(t, { roteiro: n => [texto(n === 1 ? 'Resultado' : 'JSON inválido')] });
+  m.objetivo(); await m.aguarda();
+  assert.equal(m.pedidos.length, 2);
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start').length, 1);
+  assert.ok(m.eventos().some(e => e.type === 'objetivo.juiz' && e.payload.erro));
+});
+
+test('juiz aceita JSON dentro de texto e não registra mensagem extra', async t => {
+  const m = mundo(t, { roteiro: n => [texto(n === 1 ? 'Resultado' : 'Avaliação: {"cumprido":true,"motivo":"pronto"} fim')] });
+  m.objetivo(); await m.aguarda();
+  assert.equal(m.eventos().filter(e => e.type === 'message.user').length, 1);
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start').length, 1);
+  assert.ok(m.eventos().some(e => e.type === 'objetivo.juiz' && e.payload.cumprido));
+});
