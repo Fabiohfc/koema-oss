@@ -2,6 +2,8 @@
   <img src="assets/banner.svg" alt="Koema" width="100%">
 </p>
 
+<p align="center"><strong>Just ask. I’ll do it.</strong></p>
+
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge" alt="MIT"></a>
   <img src="https://img.shields.io/badge/Electron-40-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron 40">
