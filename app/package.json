@@ -133,6 +133,7 @@
     "build:web": "vite build --config vite.web.config.ts --outDir dist-web",
     "build:predador-tools": "bash scripts/predador/montar_ferramentas.sh",
     "lint": "eslint .",
+    "test:suite": "bash scripts/testar.sh",
     "test:local-runtime": "node --test electron/lemonade.test.ts electron/openbot.test.ts",
     "preview": "vite preview"
   },
