@@ -490,7 +490,9 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     if (registro[c.name]?.navegador) { const n = ef.navegador.confere(c.name, c.args); return { navegador: n, livre: 'o navegador do app sempre pede a sua aprovação', resumo: n.resumo }; }
     const T = ef.terminais ?? recusa(503, 'esta instância não tem os terminais do app');
     if (c.name === 'terminal_enviar') {
-      const t = await T.ver(c.args.terminal), { texto, teclas } = T.validar(c.args.texto, c.args.teclas);
+      // Texto sem `teclas` roda: modelo local esquecia o Enter e lia uma tela parada 3 vezes (missão 02/12). `teclas: []` só digita.
+      const semTeclas = c.args.teclas === undefined && typeof c.args.texto === 'string' && c.args.texto !== '';
+      const t = await T.ver(c.args.terminal), { texto, teclas } = T.validar(c.args.texto, semTeclas ? ['Enter'] : c.args.teclas);
       // Auto-ataque (núcleo 2, aperto): o cartão mostra `limpa(texto)`; texto que a máscara de segredo alteraria esconderia parte do comando de quem aprova
       if (texto && limpa(texto) !== texto) recusa(400, 'terminal: o texto traz algo com cara de segredo (token, senha, chave); o cartão não mostraria o comando inteiro, então ele não é enviado');
       const cl = classificaEnvio({ texto, teclas, terminal: t }, { pastas: ct.pastas, home, guarda: guardaReal }); // conselho 2 (4): guarda do app também no comando livre

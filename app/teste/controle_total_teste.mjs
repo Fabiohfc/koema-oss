@@ -373,3 +373,17 @@ test('conselho 3 (1): opção que grava em arquivo ou roda outro programa nunca 
     'mkdir -p sub/outra', 'cp -n nota.md copia2.md', 'rm -f copia2.md', 'echo -n pronto'])
     assert.equal(classificaComando(c, o).livre, true, `${c} → ${classificaComando(c, o).motivo}`);
 });
+
+test('terminal_enviar: texto sem `teclas` roda (Enter vai junto e aparece no cartão); `teclas: []` só digita', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', texto: 'ls' })], [diz('ok')]);
+  const a = m.pendente(s); assert.ok(a);
+  const ask = m.h.logDe(s).eventos().find((e) => e.type === 'approval.ask');
+  respondeAprov(m.h, a.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.deepEqual(m.enviados().map((x) => x.at(-1)), ['ls', 'Enter']);
+  m.term.tmux.length = 0;
+  await m.turno(s, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', texto: 'cd /tmp', teclas: [] })], [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.deepEqual(m.enviados().map((x) => x.at(-1)), ['cd /tmp'], 'teclas vazias explícitas: só digita');
+  assert.ok(ask);
+});

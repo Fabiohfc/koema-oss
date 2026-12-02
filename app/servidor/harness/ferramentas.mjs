@@ -261,7 +261,7 @@ const ESCRITAS = Object.freeze({
     parametros: { caminho: { type: 'string', description: 'caminho do arquivo' }, de: { type: 'string', description: 'trecho exato a trocar' }, para: { type: 'string', description: 'texto novo' } }, obrigatorios: ['caminho', 'de', 'para'] },
   mover_arquivo: { arquivo: true, descricao: 'Move ou renomeia um arquivo de texto dentro da pasta de trabalho. Não sobrescreve: o destino não pode existir.',
     parametros: { de: { type: 'string', description: 'caminho atual' }, para: { type: 'string', description: 'caminho novo' } }, obrigatorios: ['de', 'para'] },
-  terminal_enviar: { terminal: true, descricao: 'Manda texto e teclas a um terminal aberto pelo dono no app. Para rodar um comando: o texto e a tecla Enter. Tecla enviada não se desfaz.',
+  terminal_enviar: { terminal: true, descricao: 'Manda texto e teclas a um terminal aberto pelo dono no app. Texto sem `teclas` roda o comando (o Enter vai junto); para só digitar sem rodar, mande `teclas: []`. Tecla enviada não se desfaz.',
     parametros: { terminal: { type: 'string', description: 'nome do terminal, como veio de terminal_listar' }, texto: { type: 'string', description: 'uma linha' }, teclas: { type: 'array', items: { type: 'string' }, description: 'Enter, Escape, Tab, Up, Down, Left, Right, BSpace, C-c' } }, obrigatorios: ['terminal'] },
   terminal_abrir: { terminal: true, descricao: 'Abre um terminal novo (shell) do app numa pasta.',
     parametros: { pasta: { type: 'string', description: 'caminho absoluto da pasta' } }, obrigatorios: ['pasta'] },
