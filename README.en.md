@@ -60,7 +60,7 @@ They are five ways of looking at a piece of work, and they ship in the quality f
 
 ## Quick start
 
-Runs on **Linux and macOS**; **Windows is being validated** (CI runs all three on every push, and Windows still has failing tests). Needs **Node.js 22+** and git.
+Runs on **Linux**; **macOS and Windows are being validated** (CI runs all three on every push, and both still have failing tests). Needs **Node.js 22+** and git.
 
 ```bash
 # macOS / Linux

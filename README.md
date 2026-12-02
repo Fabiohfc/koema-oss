@@ -85,7 +85,7 @@ São os cinco jeitos de olhar um trabalho, e vão no piso de qualidade que ela c
 
 ## Começo rápido
 
-Roda em **Linux e macOS**; **Windows está em validação** (a CI roda os três a cada push, e o Windows ainda tem testes falhando). Requisito: **Node.js 22+** e git.
+Roda em **Linux**; **macOS e Windows estão em validação** (a CI roda os três a cada push, e os dois ainda têm testes falhando). Requisito: **Node.js 22+** e git.
 
 **macOS / Linux**
 ```bash
@@ -109,7 +109,7 @@ npm start          # gera a interface na primeira vez, sobe em http://127.0.0.1:
 
 O instalador não usa sudo nem instala nada no sistema: confere Node e git e diz como instalar o que faltar. Os seus dados ficam na pasta de app do sistema (`~/.local/share/koema-canvas`, `~/Library/Application Support/koema-canvas` ou `%APPDATA%\koema-canvas`), nunca dentro do repositório.
 
-| Recurso | Linux | macOS | Windows (em validação) |
+| Recurso | Linux | macOS (em validação) | Windows (em validação) |
 |---|:-:|:-:|:-:|
 | Servidor, interface e conversa | ✅ | ✅ | ✅ |
 | Terminal completo | ✅ tmux ou PTY | ✅ PTY | ✅ ConPTY |
