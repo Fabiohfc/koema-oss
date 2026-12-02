@@ -1,7 +1,7 @@
 # NOTICE — Atribuição Open Design (Apache-2.0)
 
 Este diretório contém regras de produção adaptadas do projeto **Open Design**
-(https://github.com/nichochar/open-design, commit `ac47678`, 22/10/2026),
+(https://github.com/nexu-io/open-design, commit `ac47678`, 22/10/2026),
 licenciado sob **Apache License 2.0**.
 
 ## Arquivos copiados ou adaptados
@@ -17,7 +17,8 @@ licenciado sob **Apache License 2.0**.
 
 ## Licença original
 
-Copyright 2024–2026 Open Design contributors. Licensed under the Apache License, Version 2.0.
+Copyright 2026 Open Design contributors. Licensed under the Apache License, Version 2.0.
+A cópia integral da licença acompanha estas regras em [LICENSE-OpenDesign.txt](LICENSE-OpenDesign.txt).
 You may obtain a copy at https://www.apache.org/licenses/LICENSE-2.0
 
 ## O que NÃO foi copiado
