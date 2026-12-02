@@ -143,6 +143,16 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       ...itensDaSessao({ eventos: s.log.eventos(), p, agora: t, regras: conf.filter((r) => r.origem?.sessao === id) }) }; }));
   }
   const sessoes = new Map(); // id → { id, log, fila, passos, t0, ctl, timer }
+  // Modelo local costuma mandar número como texto ("20000"): campo declarado inteiro/número recebe o número, para qualquer modelo seguir.
+  const numeros = (nome, args) => {
+    const decl = registro[nome]?.parametros ?? INTERNAS[nome]?.parametros, props = decl?.properties ?? decl;
+    if (!args || typeof args !== 'object' || !props) return args;
+    for (const [k, v] of Object.entries(args)) {
+      const t = props[k]?.type;
+      if ((t === 'integer' || t === 'number') && typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) args[k] = Number(v);
+    }
+    return args;
+  };
   let ocupado = null; // um turno por vez no motor (a GPU atende um pedido de cada vez)
   const arquivoDe = (id) => path.join(dir, 'sessoes', `${id}.jsonl`);
   // Uma leitura física da Agenda pode aquecer o prefixo sem retomar o turno.
@@ -736,7 +746,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         s.log.acrescenta('session.private_area',{rota:s.rotaArea.chave,fonte:s.motorArea?.fonte},{turno});
       }
       invoca();
-      try { saida = await f.roda(c.args, onde); } catch (erro) { return falhaObservada(erro, privada && f.area && erro instanceof AlvoAreaEPasta ? GUIA_ALVO_E_PASTA : 'a ferramenta falhou'); }
+      try { saida = await f.roda(c.args, onde); } catch (erro) { return falhaObservada(erro, privada && f.area && erro instanceof AlvoAreaEPasta ? GUIA_ALVO_E_PASTA : erro instanceof Recusa ? `a ferramenta recusou: ${curto(erro.message, 300)}` : 'a ferramenta falhou'); } // recusa nossa diz o motivo: sem ele o modelo repete a mesma chamada
       try { integral = typeof saida === 'string' ? saida : JSON.stringify(saida ?? null); texto = curto(integral, 3500); } catch { return falhaObservada(null, 'a ferramenta falhou'); }
       if (f.externo) { // conteúdo externo: marca a sessão e entra no contexto dentro do envelope (A1)
         if (!proj(s).fontes_externas.includes(c.name)) s.log.acrescenta('session.tainted', { fonte: c.name, call_id: c.id }, { turno });
@@ -1031,7 +1041,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           continue;
         }
         // O id da chamada é do servidor; o que o modelo mandou como id não é usado.
-        const chamadas = pedidas.slice(0, 8).map((c, i) => ({ id: `c_${turno}_${s.passos}_${i + 1}`, name: String(c.nome ?? ''), args: typeof c.args === 'string' ? tenta(() => JSON.parse(c.args || '{}'), null) : (c.args ?? null) }));
+        const chamadas = pedidas.slice(0, 8).map((c, i) => ({ id: `c_${turno}_${s.passos}_${i + 1}`, name: String(c.nome ?? ''), args: numeros(String(c.nome ?? ''), typeof c.args === 'string' ? tenta(() => JSON.parse(c.args || '{}'), null) : (c.args ?? null)) }));
         s.log.acrescenta('message.end', { text: texto, tool_calls: chamadas.map((c) => ({ id: c.id, name: curto(c.name, 60), args: argsLog(c.name, c.args) })) }, { turno });
         s.texto = '';
         s.log.acrescenta('step.end', { passo: s.passos, tokens, ...medida, ...(esforco ? { esforco } : {}) }, { turno });
@@ -1260,9 +1270,15 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         const s = abre(sessao), p = proj(s), obj = objetivoAtivo(s);
         if (!obj || p.status !== 'idle' || decisaoPendente(p)) continue;
         const ev = s.log.eventos(), aprovado = ev.findLast((e) => e.type === 'plan.decided' && e.payload?.decision === 'approved');
-        if (!aprovado || ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start')) continue;
+        const fins = ev.filter((e) => e.type === 'turn.end'), ultimo = fins.at(-1);
+        // Queda no meio do turno (app reiniciou): retoma uma vez; duas quedas seguidas param, para não virar laço de reinício.
+        const caiu = ultimo?.payload?.reason === 'interrupted' && ultimo.payload.retomada === true && fins.at(-2)?.payload?.reason !== 'interrupted'
+          && !ev.some((e) => e.seq > ultimo.seq && e.type === 'turn.start');
+        const semExecutar = aprovado && !ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start');
+        if (!caiu && !semExecutar) continue;
         s.retomadasAuto = 0;
-        iniciaRetomada(s, `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
+        iniciaRetomada(s, caiu ? `O app reiniciou no meio do turno anterior; o que estava em andamento pode não ter terminado. Confira e continue o objetivo: ${obj.proximo}`
+          : `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
         return [{ sessao, turno: proj(s).turnos.length }];
       }
       return [];

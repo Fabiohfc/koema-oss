@@ -191,3 +191,18 @@ test('partida: objetivo com plano aprovado e sem turno depois volta a andar; sem
   assert.equal(m.eventos().filter(e => e.type === 'turn.start').at(-1).payload.cliente.id, 'continua_auto');
   assert.deepEqual(m.h.retomarObjetivos(), [], 'já houve turno depois da aprovação: não repete');
 });
+
+test('partida: turno do objetivo interrompido por reinício retoma uma vez; duas quedas seguidas não', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: () => [texto('Etapa.')] });
+  m.objetivo(); await m.aguarda();
+  const log = m.h.logDe(m.s);
+  const queda = () => { const turno = m.h.desde(m.s).projecoes.turnos.length + 1;
+    log.acrescenta('turn.start', { modo: 'escrita_aprovada' }, { turno, origem: 'tela' });
+    log.acrescenta('turn.end', { reason: 'interrupted', retomada: true }, { turno }); };
+  queda();
+  const r = m.h.retomarObjetivos(); await m.aguarda();
+  assert.equal(r.length, 1);
+  assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /reiniciou no meio do turno/);
+  queda(); queda();
+  assert.deepEqual(m.h.retomarObjetivos(), [], 'duas quedas seguidas: não insiste');
+});
