@@ -17,6 +17,7 @@ import { criarArquivos, LIXEIRA } from '../servidor/onda2/arquivos.mjs';
 import { criarTerminal, LANCADORES, CAMINHO_WS, desescapa } from '../servidor/onda2/terminal.mjs';
 import { filasVivas } from '../servidor/onda2/modelo.mjs';
 import { criarMcp } from '../servidor/onda2/mcp.mjs';
+import { TETO } from '../servidor/onda2/quadro.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda2-'));
@@ -173,7 +174,7 @@ test('missão: grava frente e pendências pelo kernel; recusa quando passaria do
   assert.equal(r.status, 200); assert.equal(r.id, 'missao-fechar-o-mes');
   assert.deepEqual(feito.kernel.slice(-3).map((c) => c.acao), ['frente', 'pendencia', 'pendencia']);
   assert.equal(feito.kernel.at(-1).texto, '[missao-fechar-o-mes] 2/2: Revisar provisões');
-  const cheio = { ...efeitos.quadro, lerQuadro: () => ({ frentes: [], pendencias: Array.from({ length: 11 }, (_x, i) => ({ texto: `p${i}` })) }) };
+  const cheio = { ...efeitos.quadro, lerQuadro: () => ({ frentes: [], pendencias: Array.from({ length: TETO.pendencias - 1 }, (_x, i) => ({ texto: `p${i}` })) }) };
   const { decomporMissao } = await import('../servidor/onda2/quadro.mjs');
   await assert.rejects(() => decomporMissao(VALIDOS['/api/k/o2/missao/decompor'], cheio), (e) => e.status === 409 && /apagaria/.test(e.message));
   await assert.rejects(() => decomporMissao({ assunto: 'x'.repeat(5), tarefas: [] }, cheio), (e) => e.status === 400);

@@ -1292,10 +1292,10 @@ export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSes
     const tetoResumos = Math.min(cfg.tetoResumos, Math.floor(maxBytes * 0.35)), listas = Math.min(cfg.listas, 6);
     const politica = { maxBytes, tetoResumos, listas, origem: reduzir ? 'rejeicao_do_provedor' : 'orcamento_preventivo' };
     let mensagens = original, escolhidos = null;
-    // D959: a compactação nunca resume resultados de ferramenta do turno atual. O corte é limitado à fronteira do turno corrente;
-    // se mesmo com esse limite o pedido não couber, o erro explícito já existente é mantido (linha ~1287).
+    // D959: no orçamento preventivo o turno atual nunca é resumido (o modelo precisa ver o que a ferramenta acabou de devolver).
+    // Na rejeição do provedor (limite real do motor) vale resumir também o turno atual: resumo é melhor que erro.
     const inicioTurnoAtual = eventos.findIndex(e => e.turn === turno);
-    const limiteTurnoAtual = inicioTurnoAtual >= 0 ? inicioTurnoAtual : eventos.length;
+    const limiteTurnoAtual = reduzir ? eventos.length : inicioTurnoAtual >= 0 ? inicioTurnoAtual : eventos.length;
     for (const cauda of [cfg.cauda, 12, 6, 2, 0].filter((valor, indice, todos) => todos.indexOf(valor) === indice).sort((esquerda, direita) => direita - esquerda)) {
       const corteBruto = Math.max(segmentos(eventos).at(-1)?.ate || 0, fronteira(eventos, cauda));
       const corte = Math.min(corteBruto, limiteTurnoAtual);
