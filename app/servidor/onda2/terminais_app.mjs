@@ -44,8 +44,18 @@ export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = n
 export const leiturasDeTerminal = (t) => ({
   terminal_listar: { descricao: `Lista os terminais abertos pelo dono no app (rótulo: "${ROTULO}"), com o que roda em cada um e a pasta atual.`, parametros: {}, obrigatorios: [],
     roda: async () => ({ terminais: await t.listar() }), resumo: (r) => (r.terminais.length ? `${r.terminais.length} terminal(is) ${ROTULO}: ${r.terminais.map((x) => x.nome).join(', ')}` : `nenhum terminal ${ROTULO}`) },
-  terminal_ler: { descricao: 'Lê a tela atual (últimas linhas) de um terminal aberto pelo dono no app. Na resposta, diga de qual terminal leu.',
-    parametros: { terminal: { type: 'string', description: 'nome do terminal, como veio de terminal_listar' } }, obrigatorios: ['terminal'],
-    roda: async (a) => { const r = await t.ler(a?.terminal); return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, tela: r.tela.join('\n') }; },
+  terminal_ler: { descricao: 'Lê a tela de um terminal aberto pelo dono no app. Após terminal_enviar, use esperar_ms para aguardar saída nova e releia se o comando ainda estiver em andamento. Na resposta, diga de qual terminal leu.',
+    parametros: { terminal: { type: 'string', description: 'nome do terminal, como veio de terminal_listar' }, esperar_ms: { type: 'integer', minimum: 0, maximum: 30000, description: 'espera até a tela mudar ou este prazo terminar (máximo 30000 ms)' } }, obrigatorios: ['terminal'],
+    roda: async (a) => {
+      const ms = a?.esperar_ms ?? 0;
+      if (!Number.isInteger(ms) || ms < 0 || ms > 30000) recusa(400, 'esperar_ms deve ser inteiro entre 0 e 30000');
+      let r = await t.ler(a?.terminal); const inicial = r.visto, fim = Date.now() + ms;
+      while (ms && Date.now() < fim) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(200, Math.max(0, fim - Date.now()))));
+        r = await t.ler(a?.terminal);
+        if (r.visto !== inicial) break;
+      }
+      return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, tela: r.tela.join('\n') };
+    },
     resumo: (r) => `lido do terminal ${r.terminal} (${ROTULO})` },
 });
