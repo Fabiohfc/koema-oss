@@ -2,6 +2,8 @@
   <img src="assets/banner.svg" alt="Koema — a assistente que roda no seu computador" width="100%">
 </p>
 
+<p align="center"><strong>Just ask. I’ll do it.</strong></p>
+
 <p align="center">
   <a href="https://github.com/Fabiohfc/koema-oss/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Fabiohfc/koema-oss/ci.yml?branch=main&style=for-the-badge&label=CI%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Windows" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-2ea44f?style=for-the-badge" alt="Licença MIT"></a>
