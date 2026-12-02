@@ -80,4 +80,8 @@ Tests run in an isolated HOME: `cd app && HOME=/tmp/koema-teste/home node --test
 
 Code, comments and UI are in Portuguese. See [`identidade/`](identidade/) for who Koema is, and [SECURITY.md](SECURITY.md) to report a vulnerability.
 
+## Credits
+
+Created by **Fábio Chagas** with the help of AI tools and models, including **Claude, ChatGPT, Kimi, and Qwen**, used at different stages of development. We also acknowledge the other models and open-source projects that contributed to building Koema.
+
 [MIT](LICENSE) © 2026 Fábio Chagas
