@@ -84,4 +84,6 @@ Code, comments and UI are in Portuguese. See [`identidade/`](identidade/) for wh
 
 Created by **Fábio Chagas** with the help of AI tools and models, including **Claude, ChatGPT, Kimi, and Qwen**, used at different stages of development. We also acknowledge the other models and open-source projects that contributed to building Koema.
 
+The app's 12 characters (Koema and the bots inspired by Brazilian folklore) are original artwork, generated with OpenAI's image generator from a style sheet created by Fábio. Their story (in Portuguese) is in [app/src/assets/personagens/ORIGEM.md](app/src/assets/personagens/ORIGEM.md).
+
 [MIT](LICENSE) © 2026 Fábio Chagas

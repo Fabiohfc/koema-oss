@@ -178,6 +178,8 @@ Projeto pessoal em evolução rápida, com código e comentários em português.
 
 Criada por **Fábio Chagas** com o apoio de ferramentas e modelos de inteligência artificial, incluindo **Claude, ChatGPT (OpenAI Codex), Kimi e Qwen**, usados em diferentes etapas do desenvolvimento. Os créditos também se estendem a outros modelos e projetos de código aberto que contribuíram para a construção da Koema.
 
+Os 12 personagens do app (a Koema e os bots inspirados no folclore brasileiro) são arte original, gerada com o gerador de imagens da OpenAI a partir de uma folha de estilo criada pelo Fábio. A história está em [app/src/assets/personagens/ORIGEM.md](app/src/assets/personagens/ORIGEM.md).
+
 ## Licença
 
 [MIT](LICENSE) © 2026 Fábio Chagas
