@@ -202,7 +202,30 @@ test('partida: turno do objetivo interrompido por reinício retoma uma vez; duas
   queda();
   const r = m.h.retomarObjetivos(); await m.aguarda();
   assert.equal(r.length, 1);
-  assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /reiniciou no meio do turno/);
+  assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /reiniciou no meio/);
   queda(); queda();
   assert.deepEqual(m.h.retomarObjetivos(), [], 'duas quedas seguidas: não insiste');
+});
+
+test('turno do objetivo que termina em erro passa pelo juiz e retoma', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 1 }, roteiro: n => {
+    if (n === 1) throw new Error('falha do motor no meio');
+    if (n === 2) return [texto('{"cumprido":false,"motivo":"faltou terminar"}')];
+    return [texto('Etapa concluída.')];
+  } });
+  m.objetivo(); await m.aguarda(); await m.aguarda();
+  assert.equal(m.eventos().find(e => e.type === 'turn.end').payload.reason, 'error');
+  assert.ok(m.eventos().some(e => e.type === 'objetivo.juiz' && e.payload.cumprido === false));
+  assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /^Continue o objetivo/);
+});
+
+test('partida: objetivo parado por erro volta a andar uma vez', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: () => [texto('Etapa.')] });
+  m.objetivo(); await m.aguarda();
+  const log = m.h.logDe(m.s), turno = m.h.desde(m.s).projecoes.turnos.length + 1;
+  log.acrescenta('turn.start', { modo: 'escrita_aprovada' }, { turno, origem: 'tela' });
+  log.acrescenta('turn.end', { reason: 'error', erro: 'contexto: excedem o orçamento' }, { turno });
+  const r = m.h.retomarObjetivos(); await m.aguarda();
+  assert.equal(r.length, 1);
+  assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /erro: contexto/);
 });

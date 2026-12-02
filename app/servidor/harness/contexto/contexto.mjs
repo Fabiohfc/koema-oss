@@ -1300,7 +1300,10 @@ export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSes
     // D959: no orçamento preventivo o turno atual nunca é resumido (o modelo precisa ver o que a ferramenta acabou de devolver).
     // Na rejeição do provedor (limite real do motor) vale resumir também o turno atual: resumo é melhor que erro.
     const inicioTurnoAtual = eventos.findIndex(e => e.turn === turno);
-    const limiteTurnoAtual = reduzir ? eventos.length : inicioTurnoAtual >= 0 ? inicioTurnoAtual : eventos.length;
+    // Último recurso do preventivo: turno longo (missão com muitas leituras) estoura a janela sozinho; resumir o começo dele, mantendo a
+    // cauda recente, é melhor que parar o turno com erro (missão Shadow of War, 02/12, janela de 32 mil tokens).
+    const tentativas = reduzir || inicioTurnoAtual < 0 ? [eventos.length] : [inicioTurnoAtual, eventos.length];
+    for (const limiteTurnoAtual of tentativas) {
     for (const cauda of [cfg.cauda, 12, 6, 2, 0].filter((valor, indice, todos) => todos.indexOf(valor) === indice).sort((esquerda, direita) => direita - esquerda)) {
       const corteBruto = Math.max(segmentos(eventos).at(-1)?.ate || 0, fronteira(eventos, cauda));
       const corte = Math.min(corteBruto, limiteTurnoAtual);
@@ -1311,6 +1314,8 @@ export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSes
       ].map((evento, indice) => ({ ...evento, seq: eventos.length + indice + 1, turn: turno, session_id: eventos[0]?.session_id }));
       mensagens = montarPedido([...eventos, ...adicionais]);
       if (bytes(mensagens) <= maxBytes && (!reduzir || bytes(mensagens) < antes)) { escolhidos = adicionais; break; }
+    }
+    if (escolhidos) break;
     }
     if (!escolhidos) throw new Error('contexto: pedido atual, instruções e ferramentas excedem o orçamento mesmo sem histórico antigo; divida o pedido ou reduza anexos/ferramentas. O histórico foi preservado.');
     if (reduzir && bytes(mensagens) >= antes) throw new Error('contexto: não há histórico adicional que possa ser reduzido com segurança; o pedido atual foi preservado.');

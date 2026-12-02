@@ -1096,7 +1096,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     if (it) entra(s, it, guia ? 'guiar' : 'fila');
     else if (f.itens.length && !f.pausada) s.log.acrescenta('inbox.paused', { motivo: reason === 'interrupted' ? 'parar' : reason === 'error' ? 'erro' : reason });
     // Apenas /objetivo aciona o juiz; planos e tarefas acompanhadas não autorizam retomada.
-    else if (reason === 'completed' && !f.pausada && objetivoAtivo(s)) {
+    // Erro também passa pelo juiz: o objetivo não desiste num tropeço; o teto de retomadas segura o laço.
+    else if ((reason === 'completed' || reason === 'error') && !f.pausada && objetivoAtivo(s)) {
       const turno = proj(s).turnos.at(-1)?.turno;
       ocupado = s.id;
       s.tarefa = Promise.resolve().then(() => julgaObjetivo(s, turno));
@@ -1272,12 +1273,12 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         const ev = s.log.eventos(), aprovado = ev.findLast((e) => e.type === 'plan.decided' && e.payload?.decision === 'approved');
         const fins = ev.filter((e) => e.type === 'turn.end'), ultimo = fins.at(-1);
         // Queda no meio do turno (app reiniciou): retoma uma vez; duas quedas seguidas param, para não virar laço de reinício.
-        const caiu = ultimo?.payload?.reason === 'interrupted' && ultimo.payload.retomada === true && fins.at(-2)?.payload?.reason !== 'interrupted'
-          && !ev.some((e) => e.seq > ultimo.seq && e.type === 'turn.start');
+        const falhou = (f) => (f?.payload?.reason === 'interrupted' && f.payload.retomada === true) || f?.payload?.reason === 'error';
+        const caiu = falhou(ultimo) && !falhou(fins.at(-2)) && !ev.some((e) => e.seq > ultimo.seq && e.type === 'turn.start');
         const semExecutar = aprovado && !ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start');
         if (!caiu && !semExecutar) continue;
         s.retomadasAuto = 0;
-        iniciaRetomada(s, caiu ? `O app reiniciou no meio do turno anterior; o que estava em andamento pode não ter terminado. Confira e continue o objetivo: ${obj.proximo}`
+        iniciaRetomada(s, caiu ? `O turno anterior não terminou (${ultimo.payload.reason === 'error' ? `erro: ${String(ultimo.payload.erro || '').slice(0, 160)}` : 'o app reiniciou no meio'}); o que estava em andamento pode não ter terminado. Confira e continue o objetivo: ${obj.proximo}`
           : `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
         return [{ sessao, turno: proj(s).turnos.length }];
       }
