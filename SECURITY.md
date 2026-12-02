@@ -11,3 +11,7 @@ A Koema roda com os seus poderes no seu computador, então segurança é parte d
 
 **Não abra issue pública.** Use o [aviso privado de segurança do GitHub](https://github.com/Fabiohfc/koema-oss/security/advisories/new) com:
 o que acontece, como reproduzir e o impacto. A resposta inicial sai em até 7 dias.
+
+## Versões cobertas
+
+Correções de segurança saem na `main` e na release mais recente. Versões antigas não recebem patch: atualize.
