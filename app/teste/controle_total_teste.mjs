@@ -387,3 +387,14 @@ test('terminal_enviar: texto sem `teclas` roda (Enter vai junto e aparece no car
   assert.deepEqual(m.enviados().map((x) => x.at(-1)), ['cd /tmp'], 'teclas vazias explícitas: só digita');
   assert.ok(ask);
 });
+
+// Missão 02/12 (turno 8): o cartão esperou ~2 min o clique e o turno morreu no "teto de tempo" logo depois do envio aprovado.
+test('tempo esperando o cartão não conta no teto de tempo do turno', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, () => { m.relogio.t += 8 * 60_000; return envia('ls'); }, [diz('feito')]); // 8 min de trabalho dentro do turno
+  const a = m.pendente(s); assert.ok(a);
+  m.relogio.t += 4 * 60_000; // o dono demora 4 min para clicar
+  respondeAprov(m.h, a.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const fim = m.h.logDe(s).eventos().findLast((e) => e.type === 'turn.end');
+  assert.equal(fim.payload.reason, 'completed', fim.payload.erro);
+});

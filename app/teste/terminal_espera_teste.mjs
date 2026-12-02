@@ -12,3 +12,16 @@ test('espera por mudança da tela ou até o prazo, e valida o limite', async () 
   assert.ok(Date.now() - inicio >= 45);
   await assert.rejects(() => ler({ terminal: 'kapp-a', esperar_ms: 30001 }), /esperar_ms/);
 });
+
+test('shell parado: comando digitado sem Enter vira aviso e a leitura não espera à toa', async () => {
+  const tela = ['saida', 'fabiohfc@pc:~$ ls -la ~/coop-anything'];
+  const ler = leiturasDeTerminal({ ler: async () => ({ nome: 'kapp-a', comando: 'bash', tela, visto: tela.join('\n') }) }).terminal_ler.roda;
+  const inicio = Date.now(), r = await ler({ terminal: 'kapp-a', esperar_ms: 5000 });
+  assert.ok(Date.now() - inicio < 1000);
+  assert.equal(r.situacao, 'comando_digitado_sem_rodar');
+  assert.match(r.aviso, /Enter/);
+  tela[1] = 'fabiohfc@pc:~$ ';
+  const pronto = await ler({ terminal: 'kapp-a', esperar_ms: 5000 });
+  assert.equal(pronto.situacao, 'pronto_no_prompt');
+  assert.equal(pronto.aviso, undefined);
+});

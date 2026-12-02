@@ -40,6 +40,16 @@ export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = n
   };
 }
 
+// Estado do terminal pela tela + programa em primeiro plano: shell parado com prompt vazio = pronto; com texto depois do prompt = digitado sem rodar.
+const SHELLS = /^-?(bash|zsh|fish|sh|dash)$/, PROMPT = /^[\w.-]+@[\w.-]+:[^\n]*?[$#] ?/;
+export function situacao(r) {
+  if (!SHELLS.test(String(r?.comando || ''))) return 'rodando';
+  const linhas = r.tela || [], i = linhas.findLastIndex((l) => PROMPT.test(l));
+  if (i < 0) return 'desconhecida';
+  const depois = [linhas[i].replace(PROMPT, ''), ...linhas.slice(i + 1)].join('').trim();
+  return depois ? 'comando_digitado_sem_rodar' : 'pronto_no_prompt';
+}
+
 // Leituras que entram no registro do harness. A tela de terminal é conteúdo de fora: contamina a sessão e volta em envelope, como toda leitura externa.
 export const leiturasDeTerminal = (t) => ({
   terminal_listar: { descricao: `Lista os terminais abertos pelo dono no app (rótulo: "${ROTULO}"), com o que roda em cada um e a pasta atual.`, parametros: {}, obrigatorios: [],
@@ -50,12 +60,17 @@ export const leiturasDeTerminal = (t) => ({
       const ms = a?.esperar_ms ?? 0;
       if (!Number.isInteger(ms) || ms < 0 || ms > 30000) recusa(400, 'esperar_ms deve ser inteiro entre 0 e 30000');
       let r = await t.ler(a?.terminal); const inicial = r.visto, fim = Date.now() + ms;
-      while (ms && Date.now() < fim) {
+      // Shell parado no prompt não vai mudar a tela sozinho: esperar só gasta o turno (missão 02/12: 23 leituras, várias de 30 s à toa).
+      const parado = situacao(r) !== 'rodando';
+      while (ms && !parado && Date.now() < fim) {
         await new Promise((resolve) => setTimeout(resolve, Math.min(200, Math.max(0, fim - Date.now()))));
         r = await t.ler(a?.terminal);
         if (r.visto !== inicial) break;
       }
-      return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, tela: r.tela.join('\n') };
+      const sit = situacao(r);
+      return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, situacao: sit,
+        ...(sit === 'comando_digitado_sem_rodar' ? { aviso: 'a última linha do prompt tem um comando digitado que NÃO rodou (o shell está parado); para rodar, envie a tecla Enter (terminal_enviar com teclas ["Enter"]); esperar não muda a tela' } : {}),
+        tela: r.tela.join('\n') };
     },
     resumo: (r) => `lido do terminal ${r.terminal} (${ROTULO})` },
 });
