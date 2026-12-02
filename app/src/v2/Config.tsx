@@ -158,14 +158,14 @@ function Escrita() {
         setCriando(false);
     };
     return <div ref={aqui} data-secao-escrita={h.dado.escrita && !h.dado.preguicosa ? 'liberada' : 'presa'}>
-        <Linha titulo=”Gravar arquivos” sub={h.dado.escrita && !h.dado.preguicosa ? 'Liberado: a Koema grava só dentro da pasta de trabalho dela, e cada escrita pede o seu cartão.'
+        <Linha titulo="Gravar arquivos" sub={h.dado.escrita && !h.dado.preguicosa ? 'Liberado: a Koema grava só dentro da pasta de trabalho dela, e cada escrita pede o seu cartão.'
             : h.dado.preguicosa ? `Primeiro uso: a pasta de trabalho (${pasta}) ainda não existe. Clique em “Criar pasta agora” para preparar.`
             : `Ainda não: a Koema só grava dentro da pasta de trabalho dela (${pasta}, na sua pasta pessoal), e essa pasta não está pronta. Crie a pasta “${pasta}” na sua pasta pessoal (uma pasta comum, sem atalho). O motivo exato está em “Ver detalhe”, logo abaixo.`}>
             <span className={`text-k-sm ${h.dado.escrita && !h.dado.preguicosa ? 'text-koema-ok' : 'text-koema-warn'}`}>{h.dado.escrita && !h.dado.preguicosa ? 'liberado' : h.dado.preguicosa ? 'primeiro uso' : 'preso'}</span>
         </Linha>
-        {h.dado.preguicosa && <div className=”mt-2”><button type=”button” className=”k-btn k-btn-primary” disabled={criando} onClick={() => void criarAgora()}>{criando ? 'Criando…' : 'Criar pasta agora'}</button></div>}
-        {h.dado.escrita && h.dado.raiz && !h.dado.preguicosa && <Detalhe><p className=”k-meta break-all”>Pasta de trabalho: {h.dado.raiz.replace(/^\/home\/[^/]+/, '~')}</p></Detalhe>}{/* onda 18g (P3-10): o nome da pasta (no ensaio, com carimbo) só no detalhe */}
-        {!h.dado.escrita && h.dado.motivos.length > 0 && <Detalhe><p className=”k-meta break-words”>{h.dado.motivos.map((m) => m.replace(/\/home\/[^/\s)]+/g, '~')).join(' · ')}</p></Detalhe>}
+        {h.dado.preguicosa && <div className="mt-2"><button type="button" className="k-btn k-btn-primary" disabled={criando} onClick={() => void criarAgora()}>{criando ? 'Criando…' : 'Criar pasta agora'}</button></div>}
+        {h.dado.escrita && h.dado.raiz && !h.dado.preguicosa && <Detalhe><p className="k-meta break-all">Pasta de trabalho: {h.dado.raiz.replace(/^\/home\/[^/]+/, '~')}</p></Detalhe>}{/* onda 18g (P3-10): o nome da pasta (no ensaio, com carimbo) só no detalhe */}
+        {!h.dado.escrita && h.dado.motivos.length > 0 && <Detalhe><p className="k-meta break-words">{h.dado.motivos.map((m) => m.replace(/\/home\/[^/\s)]+/g, '~')).join(' · ')}</p></Detalhe>}
     </div>;
 }
 
