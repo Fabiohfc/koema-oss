@@ -1125,8 +1125,23 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     setPerguntarTudo: (ativo) => { if (!regras) recusa(503, 'regras desligadas nesta instância'); setPerguntarTudo(regras.arquivo || path.join(dir, 'regras.jsonl'), !!ativo, agora); },
     estado: () => (reconfere(), { escrita: partida.escrita, motivos: partida.motivos, raiz: partida.raiz, modos: MODOS, modo_padrao: modoInicial(), limites: L,
       ferramentas: Object.entries(registro).filter(([, f]) => !f.terminal || ef.terminais).map(([nome, f]) => ({ nome, nivel: f.nivel, externo: f.externo })), ocupado: Boolean(ocupado),
+      // TIME-PORTATIL F1: sinaliza primeiro uso (raiz ainda não existe mas é preparável); a tela mostra o botão "Criar pasta agora"
+      preguicosa: Boolean(partida.preguicosa && prepararRaiz && partida.raiz && !fs.existsSync(partida.raiz)),
       // 10C: o que a tela precisa para oferecer o Controle total (a decisão continua aqui no servidor)
       controle: { disponivel: partida.escrita && ct.pastas.length > 0, pastas: ct.pastas, fora: ct.fora, prazos: Object.entries(PRAZOS).map(([id, z]) => ({ id, nome: z.nome })), terminais: Boolean(ef.terminais), caixa: Boolean(ef.caixa) } }), // `caixa` (núcleo 2): há comando livre em caixa de areia nesta instância
+    // TIME-PORTATIL F1: cria a raiz sob demanda (rota POST /h/criar-raiz). Só funciona quando a partida marcou `preguicosa` e o
+    // criador foi entregue; após criar, reconfere as pastas do Controle total e valida com `conferirRaiz` (mesmas guardas da partida).
+    criarRaiz: (confirmacao) => {
+      if (!prepararRaiz) recusa(503, 'esta instância não tem criador de raiz configurado');
+      if (!partida.preguicosa || !partida.raiz) recusa(409, 'a raiz já está pronta ou não é preparável nesta instância');
+      if (fs.existsSync(partida.raiz)) { reconfere(); return { ja_existe: true, raiz: partida.raiz }; }
+      exigeConfirmacao({ confirmacao }, `Criar a pasta de trabalho "${partida.raiz}": ela será usada para gravar arquivos e isolar tarefas. A pasta nasce vazia, sem atalho, fora de pastas sincronizadas.`);
+      prepararRaiz();
+      const c = conferirRaiz(partida.raiz, { home, ...(sincronizadas ? { sincronizadas } : {}) });
+      if (!c.ok) recusa(409, `a pasta criada não passou nas guardas: ${c.motivos.join('; ')}`);
+      reconfere();
+      return { criado: true, raiz: partida.raiz };
+    },
     novaSessao({ modo: pedido = 'leitura' } = {}) {
       const id = 's_' + crypto.randomBytes(8).toString('hex');
       const s = { id, log: abrirLog(arquivoDe(id), { sessao: id, agora }), fila: [], passos: 0, t0: 0, ctl: null, timer: null };
