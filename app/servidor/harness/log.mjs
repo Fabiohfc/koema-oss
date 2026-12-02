@@ -290,7 +290,7 @@ export function acrescentaAgendaExistente(arquivo, { sessao, payload, agora }) {
 // o texto do modelo nunca altera esse campo.
 export function projetar(eventos) {
   const p = { ultimo_seq: eventos.length, status: 'idle', modo: 'leitura', contaminada: false, fontes_externas: [], concessoes: [], concessoes_desde: {},
-    mensagens: [], chamadas: [], aprovacoes: [], perguntas: [], turnos: [], arquivos_alterados: [], tokens: 0, custo: null, controle: null, controle_fim: null };
+    mensagens: [], chamadas: [], aprovacoes: [], perguntas: [], turnos: [], arquivos_alterados: [], tokens: 0, custo: null, controle: null, controle_fim: null, objetivo: null };
   let temCusto = false;
   const chamada = new Map(), aprov = new Map(), turno = new Map();
   const sessao = eventos[0]?.session_id;
@@ -309,6 +309,10 @@ export function projetar(eventos) {
     const d = e.payload || {}, t = turno.get(e.turn);
     if (e.type.startsWith('tool.') && (t?.fim != null || e.origin !== 'servidor' || typeof d.call_id !== 'string')) continue;
     switch (e.type) {
+      case 'task.marked': if (e.origin === 'tela' && d.objetivo === true && typeof d.proximo === 'string') p.objetivo = { texto: d.proximo, estado: 'andando' }; break;
+      case 'objetivo.juiz': if (p.objetivo && d.cumprido === true && e.origin === 'servidor') p.objetivo.estado = 'concluido'; break;
+      case 'task.closed': if (p.objetivo && (e.origin === 'tela' || (e.origin === 'servidor' && d.objetivo === true))) p.objetivo.estado = 'concluido'; break;
+      case 'task.updated': if (p.objetivo && e.origin === 'servidor' && d.estado === 'parou') p.objetivo.estado = 'parou'; break;
       // Rodada 10C (D512): `controle` só existe enquanto o modo registrado é Controle total; se o prazo já venceu, quem grava a volta é o harness (`vigente`).
       case 'session.meta': if (d.mode) { p.modo = d.mode; p.controle = d.mode === 'controle_total' ? { prazo: d.prazo, ate: d.ate, desde: e.ts, anterior: d.anterior, boot: d.boot, pastas: d.pastas || [], origem: d.origem ?? null } : null;
         if (d.controle_fim) p.controle_fim = { motivo: d.controle_fim, em: e.ts, modo: d.mode }; } break;
@@ -408,6 +412,7 @@ export function projetar(eventos) {
     if (grupos.length === 1) p.custo = grupos[0].custo;
   }
   p.arquivos_alterados = p.turnos.at(-1)?.arquivos || [];
+  if (p.objetivo?.estado === 'andando' && p.status === 'waiting_approval') p.objetivo.estado = 'esperando';
   return Object.assign(p, projetarOnda3(eventos)); // onda 3: planejar, plano, tarefas, fila
 }
 

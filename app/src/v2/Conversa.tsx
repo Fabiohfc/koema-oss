@@ -32,7 +32,7 @@ import { htmlDe } from './criar/publicarHtml';
 import { loja, useLoja, enviar, para, guiaItem, tiraDaFila, retoma, enfileiraA, tiraDaFilaA, retomaA, proximaA, anexa, tiraAnexo, comAnexos, refaz, semAnexos, nomesAnexos, mudaModo, ligaControle, desligaControle, relerConversa, mudaPlanejar, respondeAprovacao, respondePergunta, desfazTurno,
     decidePlano, encerraPlano, comentaPlano, marcaTarefa, reinicia, compacta, cancelaNestaSessao, enviaCandidato, mostraVersao, sessaoGarantida, enviarAssinatura, responderCom, escolheAssinatura, conferindoAssinatura, respondeLocal, causaDaMarca, recusaDaImagem, repoeAnexos, ramifica, novaConversa, trocaModelo, modeloPendente, avisoModeloPendente } from './conversas';
 import type { No, NoTurno, Chamada, Aprovacao, Pergunta, LinhaUso, Turno, Plano, Proj, Contexto, EstadoH, TurnoA, AcaoAviso } from './conversas';
-import { loja, mandaObjetivo as _mandaObjetivo, atualiza } from './conversas';
+import { mandaObjetivo, encerraObjetivo } from './conversas';
 import { usePrefs } from './prefs';
 // onda 19b (seção 11): terminal acoplado, diferença em duas vistas, aceitar/rejeitar por arquivo e diff da sessão
 import { ComTerminal, BotaoTerminal, abreTerminal } from './sec11/acoplado';
@@ -703,10 +703,8 @@ export default function Conversa() {
     const predador = /^\s*\/predador(\s|$)/.test(texto); // conselho 2 (6): este comando não chama modelo; vale sem motor
     const ocupadaH = !!h && h.status !== 'idle', ocupada = ocupadaH || respondendoA, fila = h?.fila.itens || [], tetoFila = estado?.limites.fila ?? 5;
     const pedido = h?.aprovacoes.find((x) => x.estado === 'pendente'), pergunta = h?.perguntas?.find((x) => x.estado === 'pendente'), plano = h?.plano.atual, tarefas = plano?.estado === 'encerrado' ? [] : h?.tarefas || []; // plano encerrado leva a lista dele junto
-    // Objetivo ativo: lê da projeção da tarefa (se houver tarefa aberta com objetivo registrado)
-    const tarefaObjetivo = h?.tarefas?.length ? h.tarefas.find(t => t.estado !== 'feita') : null;
-    const objetivoTexto = tarefaObjetivo?.texto || null;
-    const objetivoEstado = tarefaObjetivo ? (tarefaObjetivo.estado === 'em_andamento' ? 'andando' : tarefaObjetivo.estado === 'parou' ? 'parou' : tarefaObjetivo.estado) : null;
+    const objetivoTexto = h?.objetivo?.texto || null;
+    const objetivoEstado = h?.objetivo?.estado || null;
     // Cartão pendente fora de foco: o app pisca na barra e avisa pelo sistema (minimizada, a janela não desenha o cartão).
     useEffect(() => { api?.send('janela', pedido ? 'cartao:pendente' : 'cartao:livre'); }, [pedido?.call_id, pedido?.turno]);
     // Esc para a resposta em curso (cartão, diálogo, menu e campo de busca abertos tratam o próprio Esc antes)
@@ -863,7 +861,7 @@ export default function Conversa() {
                 <p className="text-k-xs font-medium text-koema-text truncate">{objetivoTexto}</p>
                 <p className="text-k-xs text-koema-muted">{objetivoEstado === 'andando' ? 'Andando' : objetivoEstado === 'parou' ? 'Parou' : objetivoEstado === 'esperando' ? 'Esperando você' : objetivoEstado}</p>
             </div>
-            <button className="k-btn k-btn-sm" onClick={async () => { if (await confirma({ titulo: 'Encerrar objetivo?', linhas: ['A tarefa vai para "Concluídas". A conversa continua normal.'], rotulo: 'Encerrar' })) { await _mandaObjetivo(objetivoTexto, 'concluido'); } }}>Encerrar objetivo</button>
+            {objetivoEstado !== 'concluido' && <button className="k-btn k-btn-sm" onClick={async () => { if (await confirma({ titulo: 'Encerrar objetivo?', linhas: ['A tarefa vai para "Concluídas". A conversa continua normal.'], rotulo: 'Encerrar' })) { await encerraObjetivo(); } }}>Encerrar objetivo</button>}
         </div>}
         {/* onda 19b: soltar aqui um arquivo do computador anexa; um arquivo arrastado da tela Arquivos entra citado pelo caminho */}
         <div data-compositor className="rounded-[16px] border border-koema-line/[0.14] bg-koema-surface px-3.5 pt-3 pb-2 focus-within:border-koema-line/30 text-left"

@@ -7,6 +7,26 @@ import { tarefaDe } from '../servidor/tarefas/tarefa.mjs';
 import { criarHarness } from '../servidor/harness/harness.mjs';
 import { registrar, P } from '../servidor/harness/rotas.mjs';
 import { clica } from './_confirmacao.mjs';
+import { projetar } from '../servidor/harness/log.mjs';
+
+test('projeção acompanha o objetivo real e seus estados', () => {
+  const ev = [];
+  const adiciona = (type, payload = {}, origin = 'servidor') => ev.push({ session_id: 's', seq: ev.length + 1, type, payload, origin });
+  assert.equal(projetar(ev).objetivo, null);
+  adiciona('task.marked', { proximo: 'Objetivo real', objetivo: true }, 'tela');
+  assert.deepEqual(projetar(ev).objetivo, { texto: 'Objetivo real', estado: 'andando' });
+  adiciona('question.ask', { id: 'q', pergunta: 'Confirma?' });
+  assert.equal(projetar(ev).objetivo.estado, 'esperando');
+  adiciona('question.reply', { id: 'q' });
+  adiciona('task.updated', { estado: 'parou' });
+  assert.equal(projetar(ev).objetivo.estado, 'parou');
+  adiciona('task.marked', { proximo: 'Outro objetivo', objetivo: true }, 'tela');
+  adiciona('objetivo.juiz', { cumprido: true });
+  assert.deepEqual(projetar(ev).objetivo, { texto: 'Outro objetivo', estado: 'concluido' });
+  adiciona('task.marked', { proximo: 'Último', objetivo: true }, 'tela');
+  adiciona('task.closed', {}, 'tela');
+  assert.equal(projetar(ev).objetivo.estado, 'concluido');
+});
 
 const texto = delta => ({ tipo: 'texto', delta });
 const grava = caminho => ({ tipo: 'chamada', nome: 'gravar_arquivo', args: JSON.stringify({ caminho, conteudo: 'feito\n' }) });

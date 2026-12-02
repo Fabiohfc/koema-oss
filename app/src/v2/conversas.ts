@@ -44,7 +44,7 @@ export interface Proj {
     medidas?: { passos: number; tps: number | null; cache: number | null; contexto: number | null; janela: number | null };
     custo?: number; // soma do que a fonte informou por passo, na unidade dela (sem conversão)
     planejar: boolean; plano: { fase: 'livre' | 'planejando' | 'executando'; obrigatorio: boolean; atual: Plano | null; comentarios: { seq: number; passo: number | null; texto: string }[] };
-    tarefas: Tarefa[]; fila: { itens: { id: string; texto: string }[]; pausada: boolean; motivo: string | null };
+    tarefas: Tarefa[]; objetivo: { texto: string; estado: 'andando' | 'esperando' | 'parou' | 'concluido' } | null; fila: { itens: { id: string; texto: string }[]; pausada: boolean; motivo: string | null };
 }
 /** Nó da árvore de subchamadas (GET arvore): o resultado é o que o SERVIDOR gravou; o texto do modelo não decide cor nenhuma. */
 export interface No { id: string; turno: number | null; tipo: string; nome: string | null; ms: number | null; resultado: 'rodando' | 'ok' | 'falha' | 'recusada' | 'negada' | 'pulada' | 'interrompida'; filhos: No[]; falhas_abaixo: number; motivo?: string | null; tokens?: number; custo?: number }
@@ -160,6 +160,7 @@ export async function mandaObjetivo(texto: string, criterio?: string) {
     void atualiza();
     return r.d;
 }
+export const encerraObjetivo = () => age('tarefa/encerrar');
 
 // ── Ligação com a sessão: lê a projeção, a árvore e o contexto; o fluxo (SSE) avisa quando reler e traz o texto parcial.
 let fluxo: EventSource | null = null, relendo = 0, lidaEm = 0;
