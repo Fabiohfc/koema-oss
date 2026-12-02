@@ -26,7 +26,7 @@ test('D959-1 · motores de assinatura ganham teto maior (~400 KB)', () => {
 
 test('D959-1 · limitePedidoPorSessao vence sobre detecção de motor', () => {
   const idxLimite = fonteContexto.indexOf('if (limitePedidoPorSessao)');
-  const idxLoop = fonteContexto.indexOf('for (let i = eventos.length - 1');
+  const idxLoop = fonteContexto.indexOf('return tetoDoMotor(eventos, cfg.tetoPedidoBytes)');
   assert.ok(idxLimite > 0 && idxLoop > 0 && idxLimite < idxLoop, 'limitePedidoPorSessao é checado antes da detecção por evento');
 });
 
@@ -54,4 +54,14 @@ test('D959-4 · recusa do terminal_enviar explica como dividir', () => {
   assert.match(fonteTerminal, /divida em várias chamadas/, 'mensagem menciona dividir em várias chamadas');
   assert.match(fonteTerminal, /gravar_arquivo/, 'mensagem menciona gravar script em arquivo');
   assert.match(fonteTerminal, /terminal_enviar/, 'mensagem menciona executar via terminal_enviar');
+});
+// D959 (caminho vivo): o app real grava o motor em ui.resposta.modelo, não em ui.fonte. Antes deste teste a sessão do dono
+// com "Claude Code · claude-8" seguia em 64 KB (model.context_prepared maxBytes 64000 na conversa do mod coop, 02/12).
+test('tetoDoMotor lê o motor pelo ui.resposta.modelo gravado pelo app', async () => {
+  const { tetoDoMotor } = await import('../servidor/harness/contexto/contexto.mjs');
+  const ev = (modelo) => [{ type: 'turn.start' }, { type: 'ui.resposta', payload: { de_seq: 1, modelo } }];
+  assert.equal(tetoDoMotor(ev('Claude Code · claude-8'), 64000), 409600);
+  assert.equal(tetoDoMotor(ev('Codex · gpt-5'), 64000), 409600);
+  assert.equal(tetoDoMotor(ev('inkling-26b'), 64000), 64000);
+  assert.equal(tetoDoMotor([{ type: 'turn.start' }], 64000), 64000);
 });

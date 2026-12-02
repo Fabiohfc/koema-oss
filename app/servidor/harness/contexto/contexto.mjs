@@ -910,6 +910,21 @@ export const resumidorDoMotor = (motor) => async ({ texto, sinal }) => {
 // `fontesDeMemoria` (onda núcleo 1, camada C): { marcasDe(sessao) → lista de marcas de confidencial, falaComFora(sessao) → boolean, marcar(sessao, marcas),
 // ignorar?(sessao) → boolean }. É a ponte que sabe das marcas e das fontes; sem as três funções a busca entre conversas não liga.
 // `extrairFatos({ texto, sinal })` (livro de bordo): extrator de fatos por modelo LOCAL (`extratorDoMotor`); sem ele o livro só tem o que é evento e o que o dono fixar.
+// D959: teto do pedido pelo motor da sessão. Motor de assinatura/API (Claude, GPT/Codex, Gemini) ~400 KB; local e desconhecido = padrão.
+export function tetoDoMotor(eventos, padrao) {
+  for (let i = eventos.length - 1; i >= 0; i--) {
+    const e = eventos[i];
+    if (e.type === 'ui.fonte' && e.payload?.nome) {
+      const nome = String(e.payload.nome).toLowerCase();
+      // Motores de assinatura/API com janela grande: Claude, GPT/Codex/OpenAI, Gemini.
+      if (/claude|gpt|codex|openai|gemini/.test(nome)) return Math.min(409600, 1048576);
+      return padrao;
+    }
+    // o app real grava o motor em ui.resposta.modelo (ex. "Claude Code · claude-8"); o local tem nome próprio (ex. "inkling-26b")
+    if (e.type === 'ui.resposta' && e.payload?.modelo) return /claude|gpt|codex|openai|gemini/i.test(String(e.payload.modelo)) ? 409600 : padrao;
+  }
+  return padrao; // motor desconhecido: conserva o padrão
+}
 export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSessao = null, resumir = null, extrair = null, jaNoHub = null, fontesDeMemoria = null, extrairFatos = null, recallCombinado = null, ...resto } = {}) {
   const cfg = { ...PADRAO, ...ajuste }, ef = { kernel: kernelMcp, ...resto.efeitos };
   if (!Number.isSafeInteger(cfg.tetoPedidoBytes) || cfg.tetoPedidoBytes < 12000 || !Number.isSafeInteger(cfg.reservaAdaptadorBytes) || cfg.reservaAdaptadorBytes < 0) throw new Error('contexto: orçamento preventivo inválido');
@@ -1247,17 +1262,7 @@ export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSes
       const especifico = limitePedidoPorSessao(eventos[0]?.session_id);
       if (Number.isSafeInteger(especifico) && especifico >= 12000 && especifico <= 1048576) return especifico;
     }
-    for (let i = eventos.length - 1; i >= 0; i--) {
-      const e = eventos[i];
-      if (e.type === 'ui.fonte' && e.payload?.nome) {
-        const nome = String(e.payload.nome).toLowerCase();
-        // Motores de assinatura/API com janela grande: Claude, GPT/Codex/OpenAI, Gemini.
-        if (/claude|gpt|codex|openai|gemini/.test(nome)) return Math.min(409600, 1048576);
-        return cfg.tetoPedidoBytes;
-      }
-      if (e.type === 'ui.resposta' && e.payload?.modelo) return cfg.tetoPedidoBytes; // modelo local
-    }
-    return cfg.tetoPedidoBytes; // motor desconhecido: conserva o padrão
+    return tetoDoMotor(eventos, cfg.tetoPedidoBytes);
   }
   function prepararPedido({ log, turno, sistema, ferramentas, reduzir = false }) {
     const eventos = log.eventos();
