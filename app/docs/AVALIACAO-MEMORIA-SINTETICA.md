@@ -9,6 +9,7 @@ Este conjunto inicial é pequeno, inclui somente casos positivos e foi desenhado
 Antes de adicionar ou promover busca semântica:
 - Compare o fluxo completo atual e o candidato nas mesmas notas e perguntas, inclusive relações de grafo e controles de escopo, e inclua casos negativos e conflitantes.
 - Meça recuperação correta, falsos positivos, latência, uso de recursos e falhas de modelo/índice.
+- Identifique o provedor e o modelo efetivamente carregados. Vetores simulados ou aleatórios são apenas fixtures de teste: não podem produzir resultados rotulados como busca semântica real.
 - Exija prova de que nenhuma nota de outro usuário, workspace ou conteúdo não autorizado seja indexada ou retornada; teste revogação, exclusão e reindexação.
 - Explicite o destino dos dados de indexação: embeddings locais e nuvem são opções diferentes; nunca envie notas para serviço externo implicitamente.
 - Mantenha a busca disponível sem download ou serviço externo quando o mecanismo opcional falhar.
