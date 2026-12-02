@@ -177,3 +177,17 @@ test('objetivo em modo plano: aprovar o plano abre o turno de execução na hora
   assert.equal(inicios[1].payload.cliente.id, 'continua_auto');
   assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /^Plano aprovado/);
 });
+
+test('partida: objetivo com plano aprovado e sem turno depois volta a andar; sem plano aprovado, nada', async t => {
+  const plano = { titulo: 'Relatório', passos: [{ texto: 'Gravar o relatório' }] };
+  const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: n => n === 1 ? [{ tipo: 'chamada', nome: 'propor_plano', args: JSON.stringify(plano) }] : [texto('Executando.')] });
+  m.h.planejar(m.s, true); m.objetivo(); await m.aguarda();
+  assert.deepEqual(m.h.retomarObjetivos(), [], 'plano ainda proposto: espera a decisão');
+  const a = m.h.desde(m.s).projecoes.plano.atual;
+  // aprovação gravada como na versão antiga (sem abrir turno), para simular o app reaberto depois dela
+  m.h.logDe(m.s).acrescenta('plan.decided', { id: a.id, decision: 'approved', texto: a.texto, sha: a.sha }, { origem: 'tela' });
+  const r = m.h.retomarObjetivos(); await m.aguarda();
+  assert.equal(r.length, 1); assert.equal(r[0].sessao, m.s);
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start').at(-1).payload.cliente.id, 'continua_auto');
+  assert.deepEqual(m.h.retomarObjetivos(), [], 'já houve turno depois da aprovação: não repete');
+});

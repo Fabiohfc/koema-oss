@@ -1428,6 +1428,7 @@ if (PARTIDA.portatil && !SO_LEITURA) setTimeout(() => {
     return b ? fetch(`${String(b).replace(/\/$/, '')}/models`, { redirect: 'manual', signal: AbortSignal.timeout(3000) }).then((r) => r.status === 200, () => false) : Promise.resolve(false); };
   retomarNaPartida({ harness: HARNESS, motorResponde, transporte, ignorar: foraDasTarefas }).then((rs) => rs.forEach(({ sessao, turno }) => RETOMADAS.set(sessao, turno)), (e) => console.error('retomada:', e.message));
 }, 300);
+if (!SO_LEITURA) setTimeout(() => { try { for (const { sessao } of HARNESS0.sessoes()) tenta(() => vigia(sessao)); HARNESS0.retomarObjetivos(foraDasTarefas); } catch (e) { console.error('retomada do objetivo:', e.message); } }, 1500); // depois da retomada do portátil (300 ms): motor ocupado, pula
 // "Tirar da lista": a ponte guarda os ids escondidos e a lista de sessões sai sem eles (o log fica em disco). Apagar de verdade é outra rota.
 const ARQ_OCULTAS = path.join(DADOS, 'harness_ocultas.json');
 const ocultas = () => new Set(tenta(() => lerJson(ARQ_OCULTAS), []));

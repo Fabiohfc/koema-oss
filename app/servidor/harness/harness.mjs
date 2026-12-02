@@ -1251,6 +1251,22 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     // sem isto a sessão só de assinatura saía com `turnos` 0 e título vazio, e sumia de toda lista que filtra por `turnos > 0` (lateral, busca,
     // ocultas). `turnos` continua só os turnos do harness (quem depende disso, como Regras, não muda); `trocas` soma os dois para quem decide
     // "esta conversa tem conteúdo?". Título: o que veio primeiro no registro, harness ou assinatura.
+    // Partida: /objetivo ativo com plano aprovado e nenhum turno depois (app fechou ou versão antiga não executava) volta a andar.
+    // Um por partida, com o motor livre; qualquer modelo segue pelo mesmo caminho do turno normal.
+    retomarObjetivos(ignorar = () => false) {
+      if (ocupado) return [];
+      for (const { sessao } of this.sessoes()) {
+        if (ignorar(sessao)) continue;
+        const s = abre(sessao), p = proj(s), obj = objetivoAtivo(s);
+        if (!obj || p.status !== 'idle' || decisaoPendente(p)) continue;
+        const ev = s.log.eventos(), aprovado = ev.findLast((e) => e.type === 'plan.decided' && e.payload?.decision === 'approved');
+        if (!aprovado || ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start')) continue;
+        s.retomadasAuto = 0;
+        iniciaRetomada(s, `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
+        return [{ sessao, turno: proj(s).turnos.length }];
+      }
+      return [];
+    },
     sessoes() {
       const ids = tenta(() => fs.readdirSync(path.join(dir, 'sessoes')), []).map((n) => n.replace(/\.jsonl$/, '')).filter((n) => ID_SESSAO.test(n));
       return ids.map((id) => {
