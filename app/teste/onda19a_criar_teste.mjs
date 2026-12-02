@@ -37,7 +37,7 @@ test('guia: frase completa vira sugestão sem pergunta; vaga pergunta formato e 
   v = guia.responder(v, 'para', 'cliente');
   assert.equal(guia.proximo(v).escopo.ateOnde, 'cliente');
   // marca e quadro não perguntam público; ambíguo lista os candidatos primeiro
-  assert.equal(guia.proximo(guia.novoRascunho('cria a paleta da marca Solix')).escopo.intencao, 'sistema');
+  assert.equal(guia.proximo(guia.novoRascunho('cria a paleta da marca Aurora')).escopo.intencao, 'sistema');
   const amb = guia.proximo(guia.novoRascunho('uma imagem animada'));
   assert.deepEqual(amb.perguntas[0].opcoes.slice(0, 2).map((o) => o.id), ['animacao', 'imagem']);
   // resposta do motor por cima das regras

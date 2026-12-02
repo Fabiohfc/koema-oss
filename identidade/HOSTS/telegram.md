@@ -1,5 +1,4 @@
 ---
-date: 2026-10-30
 tags: [identity]
 ---
 

@@ -27,7 +27,7 @@ HOJE_FATOS = [
     ("Tie-out do razão", "o tie-out do razão bateu depois de tirar um estorno duplicado (achado MANIVELA-22)"),
     ("Reunião de churn", "na reunião de churn ficou definido medir em ARR, não em contrato (achado TORRANTE-33)"),
     ("Regra de P&D", "fixamos a regra: P&D divide por peso de receita, não por cliente (achado ESFINGE-44)"),
-    ("Split Solix", "decidimos que o split Plataforma x Solix só vale a partir de 2025 (achado OBLIQUO-55)"),
+    ("Split Aurora", "decidimos que o split Plataforma x Aurora só vale a partir de 2025 (achado OBLIQUO-55)"),
     ("Câmbio da planilha mestra", "achamos a célula de câmbio errada (valor 1) na planilha mestra (achado VENTANIA-66)"),
 ]
 OUTRO_DIA_FATOS = [

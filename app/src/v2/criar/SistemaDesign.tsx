@@ -48,7 +48,7 @@ export default function SistemaDesign({ id }: { id: string | null }) {
         {aviso && <p role="status" className="cm-aviso cm-faixa">{aviso}</p>}
         <div className="cm-sistema">
             <form className="cm-coluna cm-form" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
-                <label className="cm-campo">Nome da marca<input value={d.nome} maxLength={120} required onChange={(e) => muda({ nome: e.target.value })} placeholder="Ex.: Solix" /></label>
+                <label className="cm-campo">Nome da marca<input value={d.nome} maxLength={120} required onChange={(e) => muda({ nome: e.target.value })} placeholder="Ex.: Aurora" /></label>
                 <fieldset className="cm-grupo"><legend>Cores</legend><div className="cm-cores">
                     {CORES_EDITAVEIS.map((t) => <label key={t.id} className="cm-cor"><input type="color" value={c[t.id]} onChange={(e) => muda({ cores: { ...c, [t.id]: e.target.value, ...(t.id === 'acento' ? { serie1: e.target.value } : {}) } })} /><span>{t.rotulo}<code>{c[t.id]}</code></span></label>)}
                 </div></fieldset>

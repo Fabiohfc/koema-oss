@@ -15,4 +15,11 @@ Use quando a pessoa pedir para arrumar uma pasta, padronizar nomes ou achar dupl
 5. Mover, renomear e apagar só depois de a pessoa aprovar o plano. Nada é apagado sem confirmação explícita, item por item ou por lista mostrada.
 6. Ao terminar, liste a pasta de novo e confira a contagem: o total de antes tem de bater com o de depois.
 
+Versões e entregas:
+- Uma pasta por projeto ou frente; a versão mais recente fica na raiz e as anteriores vão para uma subpasta de histórico (`_old/`). Pasta nova com número de versão, nunca só com a data.
+- Uma versão corrente por vez. Teste interno fica marcado como teste, não como alternativa.
+- O mesmo entregável em dois idiomas fica na mesma pasta, com o mesmo nome e sufixo (`_PT`, `_EN`).
+- Ao entregar, informe o caminho completo como link clicável.
+- Arquivo com nome parecido ("cópia", "v2") pode estar desligado do fluxo: compare o conteúdo antes de editar.
+
 Não faça: mover arquivo de programa, pasta de sistema ou pasta sincronizada sem avisar o efeito.

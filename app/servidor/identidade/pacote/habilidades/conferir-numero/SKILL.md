@@ -18,5 +18,9 @@ Passe por esta lista e diga o resultado de cada item:
 6. **Sinal**: aumento ou queda, a favor ou contra.
 7. **Ordem de grandeza**: o número faz sentido perto de outros que a pessoa conhece?
 8. **Data do dado**: quando a fonte foi atualizada pela última vez.
+9. **Total escrito não se lê, se refaz**: o total do topo pode somar só as linhas visíveis (filtro salvo, linha escondida) ou somar mãe e filha numa lista hierárquica. Some a coluna inteira e só as folhas.
+10. **Maior que o universo**: resultado maior que a população de onde saiu, ou que muda muito com um ajuste pequeno de tolerância, é erro de método, não achado.
+
+Para o que vem depois da conta certa (premissa, ponte, narrativa), use numero-para-decisao.
 
 Feche com: o número conferido, o que bateu, o que não bateu e o que não deu para conferir. Diferença pequena que não muda a decisão pode ser aceita, mas o tamanho dela é sempre informado.

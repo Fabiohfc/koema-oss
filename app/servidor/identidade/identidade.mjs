@@ -10,7 +10,12 @@ const ler = (p) => fs.readFileSync(p, 'utf8');
 const semCapa = (t) => t.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '');
 
 /** A identidade inteira (constituição, voz, princípios), para motor com janela grande. */
-export const textoIdentidade = (pacote = PACOTE) => ler(path.join(pacote, 'IDENTIDADE.md')).trim();
+// D947: o piso de qualidade (aprendizados destilados, sem dado real) vai junto em TODA fala de quem não tem o kernel
+export const textoIdentidade = (pacote = PACOTE) => {
+  const id = ler(path.join(pacote, 'IDENTIDADE.md')).trim();
+  let piso = ''; try { piso = semCapa(ler(path.join(pacote, 'PISO_DE_QUALIDADE.md'))).trim(); } catch {}
+  return piso ? `${id}\n\n${piso}` : id;
+};
 
 // Onda 34m (achado da auditoria de identidade: Koema falava sem identidade para o dono, só `motorVisto`/assinatura
 // pura quando o kernel estava presente) · fonte canônica para QUEM TEM o kernel: `<casaKoema>/identity/` (CONSTITUICAO,

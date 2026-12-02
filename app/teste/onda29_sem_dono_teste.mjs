@@ -6,11 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { carregarTermos, varrerArquivo, varrerTexto, semComentarios, arquivosParaVarrer } from '../scripts/protecao/termos_proibidos_time.mjs';
+import { carregarTermos, carregarTermosPrivados, varrerArquivo, varrerTexto, semComentarios, arquivosParaVarrer } from '../scripts/protecao/termos_proibidos_time.mjs';
 import { criarMemoriaLocal } from '../servidor/identidade/memoria_local.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const termos = carregarTermos();
+const privados = carregarTermosPrivados(); // D947: vazia no CI; na máquina do dono traz os nomes reais
 
 test('lista de termos carregou e tem pelo menos os nomes e empresa que não podem vazar', () => {
   assert.ok(termos.length >= 5);
@@ -22,7 +23,7 @@ test('o pacote de identidade do time (IDENTIDADE.md + habilidades) está limpo',
   const arquivos = fs.readdirSync(pacote, { recursive: true }).map(String).filter((f) => f.endsWith('.md')).map((f) => path.join(pacote, f));
   assert.ok(arquivos.length >= 7, 'esperava achar o IDENTIDADE.md e as habilidades');
   for (const a of arquivos) {
-    const achados = varrerArquivo(a, { termos, raiz: RAIZ });
+    const achados = varrerArquivo(a, { termos, privados, raiz: RAIZ });
     assert.deepEqual(achados, [], `${path.relative(RAIZ, a)}: ${JSON.stringify(achados)}`);
   }
 });
@@ -54,6 +55,8 @@ test('prova que o portão PEGA: planta cada tipo de vazamento num arquivo de ras
       ['dono_fora.mjs', "export const t = 'isso é do Fábio, não da pessoa';"],
       ['token.mjs', "export const t = { token: 'AbCdEfGh12345678901234567890' };"],
       ['orcamento.mjs', "export const o = 'layoff e redução de pessoas no budget';"],
+      ['dinheiro.md', 'A receita foi de R$ 1.200 mil no trimestre.'],
+      ['dolar.md', 'Custo de US$3 milhões.'],
     ];
     for (const [nome, conteudo] of casos) {
       const arq = path.join(tmp, nome);
@@ -61,6 +64,12 @@ test('prova que o portão PEGA: planta cada tipo de vazamento num arquivo de ras
       const achados = varrerArquivo(arq, { termos });
       assert.ok(achados.length > 0, `devia ter pego o vazamento plantado em ${nome}: ${conteudo}`);
     }
+    // D947: lista privada casa palavra inteira (nome curto não casa dentro de outra palavra) e o achado não repete o termo
+    const priv = path.join(tmp, 'priv.md');
+    fs.writeFileSync(priv, 'Conversei com a Zuleica ontem.');
+    assert.equal(varrerArquivo(priv, { termos: [], privados: ['Zuleica'] })[0].termo, '(termo da lista privada)');
+    fs.writeFileSync(priv, 'Zuleicamente análise.');
+    assert.deepEqual(varrerArquivo(priv, { termos: [], privados: ['Zuleica', 'Ana'] }), []);
     // e a prova negativa: código limpo, sem nenhum termo, não dispara nada.
     const limpo = path.join(tmp, 'limpo.mjs');
     fs.writeFileSync(limpo, "export const x = 'texto comum, sem nada de especial, pede aprovação da pessoa';\n// comentário com Fábio não conta: não é texto de execução\n");
