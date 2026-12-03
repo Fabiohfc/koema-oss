@@ -31,7 +31,11 @@ export function turnoFixado({ modelo, inicio, prazoTurno, carga }) {
     return new Error(semResposta ? 'Motor local inacessível até o prazo de carga.' : 'Prazo de carga do modelo fixado expirou.');
   }
 
-  function tentativa(sinalTurno, { passo = 1, tentativa = 1 } = {}) {
+  const prazoBase = prazoTurno;
+  function tentativa(sinalTurno, { passo = 1, tentativa = 1, pausadoMs = 0 } = {}) {
+    // Tempo que o turno ficou parado esperando o dono (cartão/pergunta) não conta no prazo
+    // (missão 02/12: o clique no cartão estourava o turno logo depois do envio aprovado).
+    prazoTurno = prazoBase + (Number.isFinite(pausadoMs) ? Math.max(0, pausadoMs) : 0);
     const limite = new AbortController();
     const sinal = AbortSignal.any([sinalTurno, limite.signal]);
     let timer, postEm = null, primeiroPost = false;

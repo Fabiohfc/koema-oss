@@ -36,7 +36,7 @@ function mundo(opc = {}) {
   const term = { lista: [{ nome: 'kapp-aaaa1111', lancador: 'shell', comando: 'bash', pasta: path.join(work, 'projeto') }, { nome: 'kapp-bbbb2222', lancador: 'claude', comando: 'node', pasta: work }], tmux: [], abertos: [] };
   const tmux = async (args) => { term.tmux.push(args); return args[0] === 'list-sessions' ? [...term.lista.map((t) => [t.nome, t.lancador, t.comando, t.pasta]), ['k-de-fora', 'x', 'bash', '/']].map((l) => (args[2] === '#{session_name}' ? l[0] : l.join('\t'))).join('\n') + '\n' : args[0] === 'capture-pane' ? 'tela de teste\n$ \n' : ''; };
   const terminais = criarTerminaisDoApp({ tmux, prepararAbrir: async (c) => ({ resumo: `Abrir um terminal com Shell na pasta ${c.pasta}.`, pasta: c.pasta, executar: async () => { term.abertos.push(c.pasta); return { sessao: 'kapp-cccc3333' }; } }) });
-  const motor = async function* () { const p = passos.shift() ?? [diz('(fim)')]; for (const parte of (typeof p === 'function' ? p() : p)) yield parte; };
+  const motor = async function* (req) { const p = passos.shift() ?? [diz('(fim)')]; for (const parte of (typeof p === 'function' ? p(req) : p)) yield parte; };
   const dir = path.join(casa, 'estado-harness');
   const cria = () => criarHarness({ dir, raiz, home: casa, motor, agora: () => relogio.t, sincronizadas: { pastas: [], falhas: [] }, ...(opc.controle ? { controle: opc.controle } : {}),
     leitura: { ler_arquivo: { descricao: 'lê arquivo (teste)', parametros: {}, roda: () => 'conteúdo de fora', resumo: () => 'lido' }, ...leiturasDeTerminal(terminais) },
@@ -391,10 +391,12 @@ test('terminal_enviar: texto sem `teclas` roda (Enter vai junto e aparece no car
 // Missão 02/12 (turno 8): o cartão esperou ~2 min o clique e o turno morreu no "teto de tempo" logo depois do envio aprovado.
 test('tempo esperando o cartão não conta no teto de tempo do turno', async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');
-  await m.turno(s, () => { m.relogio.t += 8 * 60_000; return envia('ls'); }, [diz('feito')]); // 8 min de trabalho dentro do turno
+  let pausado = null;
+  await m.turno(s, () => { m.relogio.t += 8 * 60_000; return envia('ls'); }, (req) => { pausado = req.turnoAtivo.pausadoMs; return [diz('feito')]; }); // 8 min de trabalho dentro do turno
   const a = m.pendente(s); assert.ok(a);
   m.relogio.t += 4 * 60_000; // o dono demora 4 min para clicar
   respondeAprov(m.h, a.id, { escolha: 'uma_vez' }); await m.h.espera(s);
   const fim = m.h.logDe(s).eventos().findLast((e) => e.type === 'turn.end');
   assert.equal(fim.payload.reason, 'completed', fim.payload.erro);
+  assert.equal(pausado, 4 * 60_000, 'o modelo fixado recebe o tempo parado no cartão para estender o próprio prazo');
 });

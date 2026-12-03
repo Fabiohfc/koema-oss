@@ -839,6 +839,9 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
 
   async function roda(s, turno) {
     ocupado = s.id; s.ctl = new AbortController(); s.t0 = agora(); s.turno = turno;
+    // Tempo parado esperando o dono (cartão/pergunta) neste turno: o prazo do modelo fixado anda junto (missão 02/12, turnos 8 e 9).
+    if (s.pausa?.turno !== turno) s.pausa = { turno, ms: 0 };
+    if (s.esperaDesde != null) { s.pausa.ms += agora() - s.esperaDesde; s.esperaDesde = null; }
     // Frente nova trabalha: no primeiro turno sem tarefa/plano, executa o primeiro passo concreto antes de perguntar.
     if (proj(s).turnos.length === 1 && !s.log.eventos().some((e) => e.type === 'task.marked' || e.type === 'plan.proposed')) {
       const ultimoPedido = s.log.eventos().findLast((e) => e.type === 'message.user' && e.origin === 'tela');
@@ -882,7 +885,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           // Ponto seguro: ENTRE chamadas. A chamada que já começou (leitura ou escrita) terminou e foi registrada; as seguintes não rodam.
           if (s.ctl.signal.aborted || s.guia) return fim(parada());
           const r = await executa(s, turno, s.fila[0]);
-          if (r === 'aguarda') { if (ocupado === s.id) ocupado = null; return undefined; } // parado até o Fábio responder
+          if (r === 'aguarda') { s.esperaDesde = agora(); if (ocupado === s.id) ocupado = null; return undefined; } // parado até o Fábio responder
           s.fila.shift();
           if (r === 'plano') return fim('completed'); // o plano é a saída do turno; o que vinha depois na mesma resposta não roda
         }
@@ -975,7 +978,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
             await s.motorArea.validar?.();
             yield* s.motorArea.motor(pedido);
           } else yield* motor(pedido);
-        }, { mensagens, ferramentas, exigirAreaLer, sinteseDiretaArea, sinal: s.ctl.signal, turnoAtivo: { id: s.id, turno, passo: s.passos, limiteMs: L.ms } }, {
+        }, { mensagens, ferramentas, exigirAreaLer, sinteseDiretaArea, sinal: s.ctl.signal, turnoAtivo: { id: s.id, turno, passo: s.passos, limiteMs: L.ms, pausadoMs: s.pausa?.turno === turno ? s.pausa.ms : 0 } }, {
           aoRepetir: dado => s.log.acrescenta('model.retry', dado, { turno }),
         })) {
           if (s.ctl.signal.aborted) break;
