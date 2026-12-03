@@ -41,6 +41,7 @@ const SO_LEITURA = new Set(['ls', 'cat', 'head', 'tail', 'grep', 'egrep', 'rg', 
 function comandoSoLe(texto) {
   texto = String(texto).replace(/\s2>(&1|\/dev\/null)/g, ''); // missão s_668d turno 37: `ls X 2>&1` contava como ação
   texto = texto.replace(/\bcommand\s+-v\b/g, 'which'); // missão s_668d seq 2168: `command -v` só pergunta onde está
+  texto = texto.replace(/'[^']*'|"[^"]*"/g, 'X'); // seq 2236: o `|` de `grep -E 'a|b'` partia o comando
   if (/[>`]|\$\(/.test(texto) || /\bsed\s+-i/.test(texto)) return false;
   return String(texto).split(/;|&&|\|\||\|/).map((x) => x.trim()).filter(Boolean).every((parte) => SO_LEITURA.has(parte.split(/\s+/)[0]));
 }
