@@ -141,8 +141,23 @@ test('turno que grava arquivo zera a contagem de turnos só lendo', async t => {
   m.objetivo(); await m.aguarda();
   const ap = m.pendente(); if (ap) { m.responde(ap.id, 'uma_vez'); await m.aguarda(); }
   const retomadas = m.eventos().filter(e => e.type === 'message.user' && e.payload.text.startsWith('Continue o objetivo'));
-  assert.equal(retomadas.length, 2, 'houve retomada depois do turno que gravou');
+  // turno que agiu também zera o teto de retomadas (missão s_668d turnos 55-59): 1 antes + 2 depois de gravar
+  assert.equal(retomadas.length, 3, 'houve retomada depois do turno que gravou');
   for (const r of retomadas) assert.doesNotMatch(r.payload.text, /chega de leitura/);
+});
+
+test('turnos que agem não gastam o teto de retomadas; o teto absoluto ainda para (missão s_668d turnos 55-59)', async t => {
+  let n = 0;
+  const m = mundo(t, { limites: { retomadasMax: 1, retomadasTeto: 4 }, roteiro: (_, entrada) => {
+    if (!entrada.ferramentas.length) return [texto('{"cumprido":false,"motivo":"ainda não compila"}')];
+    return ++n % 2 ? [grava(`passo${n}.md`)] : [texto('Etapa.')]; // cada turno: grava uma vez e fecha
+  } });
+  m.objetivo(); await m.aguarda();
+  for (let i = 0; i < 12; i++) { const ap = m.pendente(); if (!ap) break; m.responde(ap.id, 'uma_vez'); await m.aguarda(); }
+  const ev = m.eventos();
+  const retomadas = ev.filter(e => e.type === 'message.user' && e.payload.text.startsWith('Continue o objetivo'));
+  assert.equal(retomadas.length, 4, 'agindo, passa do retomadasMax 1 e para só no teto absoluto 4');
+  assert.ok(ev.some(e => e.type === 'task.updated' && e.payload.estado === 'parou' && /teto/i.test(e.payload.motivo)));
 });
 
 test('juiz cumprido fecha objetivo sem retomada', async t => {

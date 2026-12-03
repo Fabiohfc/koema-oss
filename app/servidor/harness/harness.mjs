@@ -1253,8 +1253,12 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       if (!objetivoAtivo(s) || decisaoPendente(proj(s))) return { erro: 'objetivo inativo ou aguardando decisão' };
       const { cumprido, motivo } = resultado;
       s.log.acrescenta('objetivo.juiz', { cumprido, motivo }, { origem: 'servidor' });
+      // Missão s_668d turnos 55-59: cinco turnos seguidos agindo (shim, compilar, corrigir) e o teto parou o objetivo no meio.
+      // O teto conta só turnos seguidos sem ação; um teto absoluto (retomadasTeto) segura laço que age sem chegar.
+      if (!cumprido && turnosSoLendo(s.log.eventos(), turno) === 0) s.retomadasAuto = 0;
+      s.retomadasTotal = (s.retomadasTotal || 0) + 1;
       if (cumprido) s.log.acrescenta('task.closed', { nota: `Objetivo cumprido: ${motivo}`, objetivo: true }, { origem: 'servidor' });
-      else if ((s.retomadasAuto || 0) < (L.retomadasMax ?? 5)) {
+      else if ((s.retomadasAuto || 0) < (L.retomadasMax ?? 5) && s.retomadasTotal <= (L.retomadasTeto ?? 40)) {
         const tentativa = s.retomadasAuto = (s.retomadasAuto || 0) + 1;
         if (ocupado === s.id) ocupado = null;
         iniciaRetomada(s, `Continue o objetivo: ${objetivo.proximo}. Falta: ${motivo}${LEMBRA_ACHADOS}${empurra(s.log.eventos(), turno)}`, tentativa);
@@ -1500,7 +1504,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       if (p.tokens >= L.tokensSessao) recusa(429, 'teto de tokens da sessão atingido; abra outra sessão');
       const turno = p.turnos.length + 1;
       s.fila = []; s.passos = 0;
-      if (cliente?.id !== 'juiz' && !['retomada_auto', 'continua_auto'].includes(cliente?.id)) s.retomadasAuto = 0;
+      if (cliente?.id !== 'juiz' && !['retomada_auto', 'continua_auto'].includes(cliente?.id)) s.retomadasAuto = s.retomadasTotal = 0;
       s.log.acrescenta('turn.start', { modo: p.modo, ...(cliente?.id ? { cliente: { id: String(cliente.id), tipo: String(cliente.tipo || '') } } : {}) }, { turno, origem: 'tela' });
       s.log.acrescenta('message.user', { text: texto, ...(['retomada_auto', 'continua_auto'].includes(cliente?.id) ? { origem: cliente.id } : {}) }, { turno, origem: 'tela' }); // TIME-PORTATIL 1.1.4 (R3-B)
       s.tarefa = roda(s, turno);
