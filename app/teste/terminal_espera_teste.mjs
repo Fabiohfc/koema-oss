@@ -69,3 +69,9 @@ test('terminal informa o sistema e o gerenciador de pacotes (missão s_668d seq 
   assert.deepEqual((await L.terminal_ler.roda({ terminal: 'kapp-a' })).sistema, sistema);
   assert.deepEqual((await L.terminal_listar.roda()).sistema, sistema);
 });
+
+test('sistema diz como conferir pacote instalado sem rede nem pergunta (missão s_668d seq 2715: dnf info pediu chave de cada repositório)', async () => {
+  const io = { readFileSync: () => 'PRETTY_NAME="Fedora Linux 45"\n', statSync: (c) => { if (c === '/usr/bin/dnf') return { isFile: () => true }; throw new Error('não'); } };
+  const { sistemaDaMaquina } = await import('../servidor/onda2/terminais_app.mjs');
+  assert.deepEqual(sistemaDaMaquina({ io, plataforma: 'linux', caminho: '/usr/bin' }), { nome: 'Fedora Linux 45', pacotes: 'dnf', conferir_instalado: 'rpm -q <pacote>' });
+});

@@ -7,11 +7,13 @@ import fs from 'node:fs';
 
 // Sistema da máquina para o modelo escolher o comando certo (missão s_668d seq 2478: apt-cache num Fedora). Lido uma vez.
 const GERENCIADORES = ['dnf', 'apt', 'pacman', 'zypper', 'apk', 'brew'];
+// Conferir instalado é local: `dnf info` como usuário pede a chave de cada repositório (missão s_668d seq 2715).
+const CONFERIR = { dnf: 'rpm -q <pacote>', zypper: 'rpm -q <pacote>', apt: 'dpkg -s <pacote>', pacman: 'pacman -Q <pacote>', apk: 'apk info -e <pacote>', brew: 'brew list <pacote>' };
 export function sistemaDaMaquina({ io = fs, plataforma = process.platform, caminho = process.env.PATH || '' } = {}) {
   if (plataforma !== 'linux') return { nome: plataforma };
   const nome = (/^PRETTY_NAME="?([^"\n]*)/m.exec((() => { try { return io.readFileSync('/etc/os-release', 'utf8'); } catch { return ''; } })()) || [])[1] || 'Linux';
   const pacotes = GERENCIADORES.find((g) => caminho.split(':').some((d) => { try { return io.statSync(`${d}/${g}`).isFile(); } catch { return false; } }));
-  return { nome, ...(pacotes ? { pacotes } : {}) };
+  return { nome, ...(pacotes ? { pacotes, conferir_instalado: CONFERIR[pacotes] } : {}) };
 }
 
 export const ROTULO = 'aberto por você no app';
