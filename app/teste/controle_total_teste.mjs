@@ -400,3 +400,20 @@ test('tempo esperando o cartão não conta no teto de tempo do turno', async () 
   assert.equal(fim.payload.reason, 'completed', fim.payload.erro);
   assert.equal(pausado, 4 * 60_000, 'o modelo fixado recebe o tempo parado no cartão para estender o próprio prazo');
 });
+
+// 1.1.31 · bypass (pedido do dono, 02/12): sem cartão para terminal e para o que o Controle total sempre perguntaria; a jaula continua.
+test('bypass: terminal e criar pendência passam sem cartão; caminho de controle continua recusado; desligado não muda nada', async () => {
+  const m = mundo(), { sessao: s } = m.h.novaSessao();
+  const liga = () => m.h.definirModo(s, 'controle_total', { prazo: '1h', bypass: true, confirmacao: tokenDo(() => m.h.definirModo(s, 'controle_total', { prazo: '1h', bypass: true })) });
+  assert.match(String((() => { try { m.h.definirModo(s, 'controle_total', { prazo: '1h', bypass: true }); } catch (e) { return e.extra?.resumo; } })()), /SEM CARTÃO \(bypass\)/);
+  assert.equal(liga().bypass, true);
+  assert.equal(m.h.desde(s).projecoes.controle.bypass, true);
+  await m.turno(s, envia('rm -rf /tmp/qualquer'), [chama('criar_pendencia', { texto: 'pendência sem cartão' })]);
+  assert.equal(m.pendente(s), undefined, 'nada ficou esperando cartão');
+  assert.ok(m.enviados().some((a) => a.includes('rm -rf /tmp/qualquer')), 'o texto foi ao terminal');
+  assert.deepEqual(m.autos(s).map((e) => e.payload.por), ['bypass', 'bypass']);
+  await m.turno(s, [chama('gravar_arquivo', { caminho: '~/.ssh/x.md', conteudo: 'não' })]);
+  assert.equal(m.h.desde(s).eventos.filter((e) => e.type === 'tool.end').at(-1).payload.ok, false, 'a jaula de arquivo continua');
+  const s2 = m.sessao('controle_total'); await m.turno(s2, envia('rm -rf /tmp/qualquer'));
+  assert.ok(m.pendente(s2), 'Controle total comum continua pedindo cartão para o terminal');
+});

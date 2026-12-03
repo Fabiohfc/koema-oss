@@ -629,15 +629,15 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
     const ct = estado?.controle, pastas = (ct?.pastas || []).map(casa).join(' e ') || 'as pastas permitidas';
     const escreve = h?.modo === 'escrita_aprovada', pode = ponteDisponivel && !!estado?.escrita, parada = !h || h.status === 'idle';
     const semEscrita = !ponteDisponivel ? 'O serviço local não respondeu. A escrita permanece indisponível.' : `A escrita não liga: ${areaTrabalho?.motivos.length ? areaTrabalho.motivos.join('; ') : estado?.motivos.join('; ') || 'o serviço local não respondeu'}.`;
-    const opcao = (modo: Proj['modo'], nome: string, sub: string, travada: boolean) => <button role="radio" aria-checked={(h?.modo ?? 'leitura') === modo} disabled={travada || !parada}
+    const opcao = (modo: Proj['modo'], nome: string, sub: string, travada: boolean) => <button role="radio" aria-checked={(h?.modo ?? 'leitura') === modo && !(modo === 'controle_total' && total?.bypass)} disabled={travada || !parada}
         onClick={() => { setAberto(false); if ((h?.modo ?? 'leitura') !== modo) void (modo === 'controle_total' ? ligaControle(prazo) : mudaModo(modo)); }} className="w-full text-left flex gap-2.5 px-2 py-2 rounded-k-sm hover:bg-koema-line/[0.06] disabled:opacity-50 disabled:hover:bg-transparent">
-        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{(h?.modo ?? 'leitura') === modo && <Check size={14} />}</span>
+        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{(h?.modo ?? 'leitura') === modo && !(modo === 'controle_total' && total?.bypass) && <Check size={14} />}</span>
         <span className="min-w-0"><span className="block text-k-sm font-medium text-koema-text">{nome}</span><span className="block k-meta [overflow-wrap:anywhere]">{sub}</span></span></button>;
     return <span className="relative min-w-0 flex">
         <button onClick={() => setAberto((x) => !x)} aria-expanded={aberto} aria-haspopup="dialog" {...(total ? { 'data-selo-controle': true } : {})} title={total ? 'Controle total ligado nesta conversa: abrir para ver o que libera ou desligar' : 'O que a Koema pode fazer nesta conversa'}
             className={`min-w-0 h-7 -mx-1.5 px-1.5 flex items-center gap-1.5 rounded-k-sm hover:text-koema-text hover:bg-koema-line/[0.06] ${total ? 'text-koema-warn font-medium' : escreve ? 'text-koema-text' : ''}`}>
             {total ? <Unlock size={13} className="shrink-0" /> : escreve ? <PenLine size={13} className="shrink-0" /> : <ShieldCheck size={13} className="shrink-0" />}
-            <span className="truncate">{total ? <>Controle total · <span role="timer">resta {falta(resta)}</span></> : escreve ? 'Escreve com aprovação' : 'Só leitura'}</span><ChevronDown size={12} className="shrink-0" /></button>
+            <span className="truncate">{total ? <>{total.bypass ? 'Sem cartão' : 'Controle total'} · <span role="timer">resta {falta(resta)}</span></> : escreve ? 'Escreve com aprovação' : 'Só leitura'}</span><ChevronDown size={12} className="shrink-0" /></button>
         {aberto && <>
             <button aria-hidden tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={() => setAberto(false)} />
             <div role="dialog" aria-label="Permissão desta conversa" className="k-shell z-50 fixed left-4 right-4 bottom-24 sm:left-auto sm:right-4 sm:w-[360px] overflow-y-auto overflow-x-hidden p-2 text-left" style={{ maxHeight: '70vh' }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); } }}>
@@ -645,6 +645,11 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
                     {opcao('leitura', 'Só leitura', 'Consulta a memória, o quadro, as decisões, os agentes e o motor. Não altera nada.', false)}
                     {opcao('escrita_aprovada', 'Escreve com aprovação', `Pode gravar arquivos na pasta ${estado?.raiz || areaTrabalho?.raiz || 'conferida pelo servidor'}. Cada gravação pede o seu OK antes.`, !pode)}
                     {opcao('controle_total', 'Controle total', `Sem pedir: ler, gravar, editar e mover arquivo de texto em ${pastas}${ct?.caixa ? ' e rodar comando na caixa de areia' : ''}. Tudo o que vai aos terminais do app pede cartão. Nunca libera: sudo, enviar mensagem, publicar, instalar ou baixar, credencial e a produção do app.`, !pode || !ct?.disponivel)}
+                    {/* 1.1.31 · bypass: Controle total sem cartão para nada (terminal, retomada automática, fora do plano); a jaula de arquivo continua. */}
+                    <button role="radio" aria-checked={!!total?.bypass} disabled={!pode || !ct?.disponivel || !parada || !!total?.bypass} data-modo-bypass
+                        onClick={() => { setAberto(false); void ligaControle(prazo, true); }} className="w-full text-left flex gap-2.5 px-2 py-2 rounded-k-sm hover:bg-koema-line/[0.06] disabled:opacity-50 disabled:hover:bg-transparent">
+                        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{total?.bypass && <Check size={14} />}</span>
+                        <span className="min-w-0"><span className="block text-k-sm font-medium text-koema-warn">Sem cartão (bypass)</span><span className="block k-meta [overflow-wrap:anywhere]">Faz tudo sem perguntar, inclusive digitar nos terminais do app e seguir sozinha na retomada. Continua barrado: caminho de controle, segredo e mod que exige cartão. Com prazo; tecla enviada não se desfaz.</span></span></button>
                 </div>
                 {/* núcleo 2 · o que a caixa de areia deixa e o que não deixa, em uma frase; com a chave desligada, diz que nenhum comando roda sem cartão */}
                 {pode && ct?.disponivel && <p data-caixa-explica className="mx-2 my-1.5 pl-[26px] k-meta [overflow-wrap:anywhere]">{ct.caixa

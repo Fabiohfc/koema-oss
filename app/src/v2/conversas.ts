@@ -39,7 +39,7 @@ export interface Passo { n: number; texto: string; le: string[]; escreve: string
 export interface Plano { id: string; autor: 'koema' | 'fabio'; titulo: string; passos: Passo[]; pendencias: string[]; riscos: string[]; texto: string; pedido?: string; contaminado: boolean; fontes: string[]; trechos_externos: string[]; estado: 'proposto' | 'aprovado' | 'recusado' | 'encerrado' }
 export interface Tarefa { n: number; texto: string; estado: 'pendente' | 'em_andamento' | 'feita' | 'pulada'; por: string | null }
 export interface Proj {
-    ultimo_seq: number; status: 'idle' | 'running' | 'waiting_approval'; modo: 'leitura' | 'escrita_aprovada' | 'controle_total'; controle?: { prazo: string; ate: number; desde: number; anterior: string; pastas: string[] } | null; controle_fim?: { motivo: string; em: number; modo: string } | null; contaminada: boolean; fontes_externas: string[]; concessoes?: string[]; concessoes_desde?: Record<string, number>; // "Nesta sessão" em vigor: ferramentas e desde quando
+    ultimo_seq: number; status: 'idle' | 'running' | 'waiting_approval'; modo: 'leitura' | 'escrita_aprovada' | 'controle_total'; controle?: { prazo: string; ate: number; desde: number; anterior: string; pastas: string[]; bypass?: boolean } | null; controle_fim?: { motivo: string; em: number; modo: string } | null; contaminada: boolean; fontes_externas: string[]; concessoes?: string[]; concessoes_desde?: Record<string, number>; // "Nesta sessão" em vigor: ferramentas e desde quando
     mensagens: { seq: number; turno: number; papel: 'user' | 'assistant'; texto: string }[]; chamadas: Chamada[]; aprovacoes: Aprovacao[]; perguntas?: Pergunta[]; turnos: Turno[]; tokens: number;
     medidas?: { passos: number; tps: number | null; cache: number | null; contexto: number | null; janela: number | null };
     custo?: number; // soma do que a fonte informou por passo, na unidade dela (sem conversão)
@@ -543,12 +543,13 @@ export function mostraVersao(raiz: number, turno: number) { loja.versao = { ...l
 export const sessaoGarantida = garante;
 export async function mudaModo(modo: Proj['modo']) { if (await garante()) await age('modo', { modo }); }
 /** Controle total (D512), em dois tempos: o servidor devolve o texto exato do que liga (pastas, prazo, o que sempre pede cartão); a pessoa confirma esse texto. */
-export async function ligaControle(prazo: string) {
+export async function ligaControle(prazo: string, bypass = false) {
     if (!(await garante())) return;
-    const previa = await pede('modo', { sessao: loja.id, modo: 'controle_total', prazo });
+    const previa = await pede('modo', { sessao: loja.id, modo: 'controle_total', prazo, bypass });
     if (previa.status !== 428 || !previa.d.resumo) return void avisa(frase(previa), true);
     const [titulo, ...linhas] = previa.d.resumo.split('\n');
-    if (await confirma({ titulo: 'Ligar o Controle total?', linhas: [titulo, ...linhas], rotulo: 'Ligar Controle total', perigo: true })) await age('modo', { modo: 'controle_total', prazo, confirmacao: previa.d.resumo });
+    const nome = bypass ? 'o modo sem cartão (bypass)' : 'o Controle total';
+    if (await confirma({ titulo: `Ligar ${nome}?`, linhas: [titulo, ...linhas], rotulo: bypass ? 'Ligar sem cartão' : 'Ligar Controle total', perigo: true })) await age('modo', { modo: 'controle_total', prazo, bypass, confirmacao: previa.d.resumo });
 }
 export const relerConversa = () => void atualiza();
 export async function desligaControle() { const r = await age('controle/encerrar', { motivo: 'dono' }); if (r.ok) avisa('Controle total desligado: a conversa voltou ao modo anterior.'); }

@@ -18,7 +18,7 @@ import { arvore, trajetoria, trajetoriaMd } from './arvore.mjs';
 import { INTERNAS, achadoValido, SISTEMA_PLANO, LIMITES_PLANO, normalizarPlano, normalizarTarefas, foraDoPlano, trechosExternos, notaDaTela, revisarEvidencias } from './plano.mjs';
 import { NIVEL, ORIGEM, criarRegistro, conferirRaiz, prepararGravacao, validarGravacaoLogica, gravar, prepararPendencia, prepararMemoria, prepararSkill, kernelMcp, lerQuadroReal, envelope, proibido, normalizarPergunta, LIMITES_PERGUNTA } from './ferramentas.mjs';
 import { ALVOS } from './regras.mjs';
-import { PRAZOS, PASTAS_PADRAO, pastasPermitidas, motivoDoCaminho, classificaEnvio, textoDeLigar, rotaDoComando } from './controle.mjs';
+import { PRAZOS, PASTAS_PADRAO, pastasPermitidas, motivoDoCaminho, classificaEnvio, textoDeLigar, textoDeLigarBypass, rotaDoComando } from './controle.mjs';
 import { criarWorktree } from './worktree.mjs';
 import { classificarFalha, fluxoResiliente } from './falhas.mjs';
 
@@ -803,7 +803,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       // TIME-PORTATIL 1.1.4 (F4): turno de retomada automática nunca dispensa cartão (nem regra, nem Controle total, nem concessão).
       const retomadaAuto = s.log.eventos().some((e) => e.turn === turno && e.type === 'turn.start' && ['retomada_auto', 'continua_auto'].includes(e.payload?.cliente?.id));
       const modCartao = c.mod?.cartao ?? (retomadaAuto ? 'retomada automática pede cartão novo' : null); // núcleo 2: mod que exige cartão vence toda dispensa de cartão
-      if (!privada && emControle && prep.livre === null && !fora && !modCartao) s.log.acrescenta('approval.auto', { call_id: c.id, ferramenta: c.name, por: 'controle_total', ...(prep.real ? { alvo: prep.real } : {}) }, { turno });
+      const bypass = emControle && p.controle?.bypass === true && !c.mod?.cartao; // 1.1.31: jaula já conferida em `prepara`; só mod que exige cartão segura
+      if (!privada && emControle && (bypass || (prep.livre === null && !fora && !modCartao))) s.log.acrescenta('approval.auto', { call_id: c.id, ferramenta: c.name, por: bypass && (prep.livre !== null || fora || modCartao) ? 'bypass' : 'controle_total', ...(prep.real ? { alvo: prep.real } : {}) }, { turno });
       else if (p.concessoes.includes(c.name) && limpo && !f.terminal && !f.forja && !f.mcp && !f.caixa && !f.navegador && !f.capacidades && !modCartao) s.log.acrescenta('approval.auto', { call_id: c.id, ferramenta: c.name, por: 'sessao' }, { turno });
       else if (regra?.regra && !modCartao && !f.capacidades) { regras.usar(regra.regra.id, { sessao: s.id, turno, call_id: c.id }); s.log.acrescenta('approval.auto', { call_id: c.id, ferramenta: c.name, por: 'regra', regra: regra.regra.id }, { turno }); }
       else {
@@ -1377,11 +1378,12 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       if (!ct.pastas.length) recusa(403, 'o Controle total não liga: nenhuma pasta permitida passou na conferência', { motivos: ct.fora.flatMap((x) => x.motivos.map((m) => `${x.caminho}: ${m}`)) });
       const prazo = extra?.prazo ?? 'conversa';
       if (!Object.hasOwn(PRAZOS, prazo)) recusa(400, `prazo inválido (vale: ${Object.keys(PRAZOS).join(', ')})`);
-      exigeConfirmacao({ confirmacao: extra?.confirmacao }, textoDeLigar({ pastas: ct.pastas, prazo, caixa: Boolean(ef.caixa) }));
+      const bypass = extra?.bypass === true;
+      exigeConfirmacao({ confirmacao: extra?.confirmacao }, bypass ? textoDeLigarBypass({ prazo }) : textoDeLigar({ pastas: ct.pastas, prazo, caixa: Boolean(ef.caixa) }));
       const ate = agora() + PRAZOS[prazo].ms;
-      s.log.acrescenta('session.meta', { mode: 'controle_total', prazo, ate, anterior: antes === 'controle_total' ? p.controle.anterior : antes, boot: BOOT, pastas: ct.pastas,
+      s.log.acrescenta('session.meta', { mode: 'controle_total', prazo, ate, anterior: antes === 'controle_total' ? p.controle.anterior : antes, boot: BOOT, pastas: ct.pastas, ...(bypass ? { bypass: true } : {}),
         ...(origem?.id ? { origem: { id: String(origem.id), tipo: String(origem.tipo || '') } } : {}) }, { origem: 'tela' });
-      return { sessao: id, modo, prazo, ate };
+      return { sessao: id, modo, prazo, ate, ...(bypass ? { bypass: true } : {}) };
     },
     // Fim do Controle total antes do prazo (a conversa foi fechada, o app fechou, o dono desligou): volta ao modo anterior, a qualquer momento,
     // mesmo com turno em curso. Só tira permissão; sem Controle total ligado não faz nada.

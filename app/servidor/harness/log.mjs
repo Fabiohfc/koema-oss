@@ -314,7 +314,7 @@ export function projetar(eventos) {
       case 'task.closed': if (p.objetivo && (e.origin === 'tela' || (e.origin === 'servidor' && d.objetivo === true))) p.objetivo.estado = 'concluido'; break;
       case 'task.updated': if (p.objetivo && e.origin === 'servidor' && d.estado === 'parou') p.objetivo.estado = 'parou'; break;
       // Rodada 10C (D512): `controle` só existe enquanto o modo registrado é Controle total; se o prazo já venceu, quem grava a volta é o harness (`vigente`).
-      case 'session.meta': if (d.mode) { p.modo = d.mode; p.controle = d.mode === 'controle_total' ? { prazo: d.prazo, ate: d.ate, desde: e.ts, anterior: d.anterior, boot: d.boot, pastas: d.pastas || [], origem: d.origem ?? null } : null;
+      case 'session.meta': if (d.mode) { p.modo = d.mode; p.controle = d.mode === 'controle_total' ? { prazo: d.prazo, ate: d.ate, desde: e.ts, anterior: d.anterior, boot: d.boot, pastas: d.pastas || [], origem: d.origem ?? null, ...(d.bypass === true ? { bypass: true } : {}) } : null;
         if (d.controle_fim) p.controle_fim = { motivo: d.controle_fim, em: e.ts, modo: d.mode }; } break;
       case 'session.tainted': p.contaminada = true; if (!p.fontes_externas.includes(d.fonte)) p.fontes_externas.push(d.fonte); p.concessoes = []; p.concessoes_desde = {}; break;
       // rodada 8: "Nesta sessão" cancelada pela tela. Só tira permissão: a próxima escrita volta a pedir o cartão.

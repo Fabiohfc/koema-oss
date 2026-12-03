@@ -13,7 +13,7 @@ export function registrar(roteador, harness, { herdaMarca = null } = {}) {
   roteador.leitura(`${P}/sessao`, (q) => harness.desde(q.get('id') ?? recusa(400, 'falta a sessão'), Number(q.get('desde')) || 0));
   roteador.escrita(`${P}/sessao/nova`, () => ({ feito: 'harness: sessão criada', ...harness.novaSessao({ modo: 'escrita_aprovada' }) })); // FIX-ELEGIVEL: conversa do dono
   // 10C (D512): ligar o Controle total é esta mesma rota de escrita, com `prazo` e `confirmacao` (texto exato; 428 devolve o texto). A janela que ligou fica no registro.
-  roteador.escrita(`${P}/modo`, (c, x) => { const r = harness.definirModo(c.sessao, c.modo, { prazo: c.prazo, confirmacao: c.confirmacao }, x?.origem); return { feito: `harness: modo da sessão = ${r.modo}${r.prazo ? ` (${r.prazo})` : ''}`, ...r }; });
+  roteador.escrita(`${P}/modo`, (c, x) => { const r = harness.definirModo(c.sessao, c.modo, { prazo: c.prazo, confirmacao: c.confirmacao, bypass: c.bypass === true }, x?.origem); return { feito: `harness: modo da sessão = ${r.modo}${r.prazo ? ` (${r.prazo})` : ''}`, ...r }; });
   roteador.escrita(`${P}/controle/encerrar`, (c) => { const r = harness.encerrarControle(c.sessao, c.motivo === 'app' ? 'o app foi fechado' : c.motivo === 'dono' ? 'desligado na tela' : 'a conversa foi fechada'); return { feito: `harness: Controle total ${r.encerrado ? 'encerrado' : 'já não estava ligado'}`, ...r }; });
   roteador.escrita(`${P}/enviar`, (c, x) => ({ feito: 'harness: mensagem enviada', ...harness.enviar(c.sessao, c.texto, x?.origem) })); // o texto da mensagem não vai para o log de escritas
   // conselho 4 (B3): a tela vincula à CONVERSA os anexos que subiu nela; só anexo vinculado é lido por `planilha_ler`. O modelo não alcança esta rota.
