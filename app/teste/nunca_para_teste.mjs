@@ -89,3 +89,17 @@ test('escrita em retomada automática pede cartão novo mesmo com concessão de 
   m.resposta(segundo.id, 'uma_vez'); await m.aguarda();
   assert.equal(fs.readFileSync(path.join(m.raiz, 'segundo.txt'), 'utf8'), 'conteúdo\n');
 });
+
+test('limite de tempo com tarefa aberta retoma cinco vezes e então para no teto (missão s_668d turno 25)', async t => {
+  const m = mundo(t, { limites: { ms: -1 }, roteiro: () => [chamada('quadro')] });
+  m.abrir(); await inicia(m); const ev = m.eventos();
+  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'continua_auto').length, 5);
+  assert.equal(ev.filter(e => e.type === 'turn.end' && e.payload.reason === 'tempo_excedido_retomada').length, 5);
+  assert.equal(ev.findLast(e => e.type === 'turn.end').payload.erro, 'teto de tempo por turno');
+});
+
+test('limite de tempo sem tarefa aberta não retoma', async t => {
+  const m = mundo(t, { limites: { ms: -1 }, roteiro: () => [chamada('quadro')] });
+  await inicia(m);
+  assert.equal(m.eventos().filter(e => e.type === 'turn.start').length, 1);
+});

@@ -871,6 +871,16 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       encerraTurno(s, turno, { reason, ...(erro ? { erro, falha: falha || classificarFalha(erro) } : {}) });
       depoisDoTurno(s, reason);
     };
+    // Teto de passos ou de tempo com tarefa aberta: retoma em turno novo (até retomadasMax); sem tarefa, encerra com erro.
+    const retomaOuFim = (reason, erro) => {
+      const ev = s.log.eventos(), temTarefa = ev.some(e => e.type === 'task.marked' || e.type === 'plan.proposed'), tarefaConcluida = ev.some(e => e.type === 'task.closed');
+      const retomadas = (s.retomadasAuto || 0) + 1;
+      if (!temTarefa || tarefaConcluida || retomadas > (L.retomadasMax ?? 5)) return fim('error', erro);
+      fechaPendentes(s, turno, { pulada: true, resumo: 'não executada: o turno terminou antes' }); s.fila = []; if (ocupado === s.id) ocupado = null;
+      s.log.acrescenta('turn.end', { reason, retomada: true, tentativa: retomadas }, { turno });
+      depoisDoTurno(s, 'completed');
+      return undefined;
+    };
     const parada = () => (s.guia ? 'steered' : 'interrupted'); // Parar encerra; "enviar já" (guiar) encerra como guiado e a mensagem entra
     // Rodada 7: o que já tinha aparecido na tela fica no transcrito, marcado como cortado, tanto no "enviar já" quanto no Parar.
     const guardaCorte = () => { if (s.texto) s.log.acrescenta('message.end', { text: s.texto, tool_calls: [], cortada: s.guia ? 'guiar' : 'parar' }, { turno }); s.texto = ''; };
@@ -900,19 +910,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         }
         if (s.ctl.signal.aborted || s.guia) return fim(parada());
         // Item 3: limite de passos não é fim — com trabalho em curso, retoma automaticamente (mesmo teto do item 2).
-        if (s.passos >= L.passos) {
-          const ev = s.log.eventos(), temTarefa = ev.some(e => e.type === 'task.marked' || e.type === 'plan.proposed'), tarefaConcluida = ev.some(e => e.type === 'task.closed');
-          if (temTarefa && !tarefaConcluida) {
-            const retomadas = (s.retomadasAuto || 0) + 1;
-            if (retomadas <= (L.retomadasMax ?? 5)) {
-              s.log.acrescenta('turn.end', { reason: 'passos_excedidos_retomada', retomada: true, tentativa: retomadas }, { turno });
-              depoisDoTurno(s, 'completed');
-              return undefined;
-            }
-          }
-          return fim('error', `teto de ${L.passos} passos por turno`);
-        }
-        if (agora() - s.t0 > L.ms) return fim('error', 'teto de tempo por turno');
+        if (s.passos >= L.passos) return retomaOuFim('passos_excedidos_retomada', `teto de ${L.passos} passos por turno`);
+        if (agora() - s.t0 > L.ms) return retomaOuFim('tempo_excedido_retomada', 'teto de tempo por turno');
         s.passos++;
         // Antes inclusive de resumo/compactação: contexto privado nunca troca de rota.
         const contextoArea = !!area && (pedeArea(proj(s).mensagens.findLast(m=>m.papel==='user')?.texto, { localApto: area.apta?.() ?? true }) || s.log.eventos().some(e=>e.type==='session.private_area'));
@@ -1022,7 +1021,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         }
         s.gerando = false;
         if (efetivas) { const fora = pedidas.filter((c) => !efetivas.has(String(c.nome ?? ''))); if (fora.length) { s.log.acrescenta('step.tools_refused', { motivo: 'ferramenta não oferecida a esta fonte (ferramentas desligadas para ela)', nomes: fora.map((c) => curto(String(c.nome ?? ''), 60)) }, { turno }); pedidas.splice(0, pedidas.length, ...pedidas.filter((c) => efetivas.has(String(c.nome ?? '')))); } }
-        if (estourou) return fim('error', 'teto de tempo por turno');
+        if (estourou) return retomaOuFim('tempo_excedido_retomada', 'teto de tempo por turno');
         if (s.ctl.signal.aborted) {
           guardaCorte();
           return fim(parada());
