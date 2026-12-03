@@ -51,6 +51,14 @@ function mudaAlgo(e) {
   if (nome === 'terminal_enviar') return !comandoSoLe(e.payload.args?.texto ?? '');
   return !['terminal_ler', 'terminal_listar', 'tarefas', 'koema_recall', 'quadro', 'perguntar', 'propor_plano'].includes(nome) && !/listar|ler$/.test(nome ?? '');
 }
+// Missão s_668d turno 63: o modelo mandou `cat > src/compat.h << 'EOF' ...` e o terminal só aceita uma linha. Heredoc com delimitador
+// entre aspas (sem expansão) vira o mesmo conteúdo em `printf '%s\n' 'linha' ... > arquivo`; o resto segue recusado com a instrução.
+function heredocEmUmaLinha(texto) {
+  const m = /^((?:[^\n]*?&&\s*)?)cat\s*(>>?)\s*(\S+)\s*<<-?\s*(['"])(\w+)\4\s*\n([\s\S]*?)\n\5\s*$/.exec(String(texto).replace(/\n+$/, ''));
+  if (!m) return null;
+  const linhas = m[6].split('\n').map((l) => `'${l.replace(/'/g, `'\\''`)}'`);
+  return `${m[1]}printf '%s\\n' ${linhas.join(' ')} ${m[2]} ${m[3]}`;
+}
 // Quantos turnos seguidos, do último para trás, não fizeram nada além de ler e anotar.
 function turnosSoLendo(ev, ate) {
   let n = 0;
@@ -863,6 +871,10 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     if (f.terminal && !ef.terminais) return nega('esta instância não tem os terminais do app', 503);
     // Missão s_668d (turno 26): depois da compactação o modelo pedia cartão para o MESMO comando já rodado. Repetição exata, já enviada com
     // sucesso nesta conversa, volta recusada sem cartão; quem precisa rodar de novo porque algo mudou declara com `# de novo: <o que mudou>`.
+    if (c.name === 'terminal_enviar' && typeof c.args?.texto === 'string' && c.args.texto.includes('\n')) {
+      const linha = heredocEmUmaLinha(c.args.texto);
+      if (linha) c.args = { ...c.args, texto: linha };
+    }
     if (c.name === 'terminal_enviar' && typeof c.args?.texto === 'string' && c.args.texto.trim()) {
       const ev = s.log.eventos(), ok = new Set(ev.filter((e) => e.type === 'tool.end' && e.payload?.ok).map((e) => e.payload.call_id));
       // Missão s_668d turno 63: o mesmo build sem o `# de novo:` do turno 60 escapava da trava; o comentário do fim não conta na comparação.

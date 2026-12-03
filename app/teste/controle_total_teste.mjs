@@ -518,3 +518,20 @@ test('terminal_enviar: o mesmo comando com só um comentário no fim diferente c
   await m.turno(s, envia('make -C ~/mod 2>&1 | head -60 # de novo: troquei o compat.h'), [diz('ok')]);
   assert.equal(m.pendente(s), undefined, 'o mesmo motivo de novo também não escapa');
 });
+
+test("terminal_enviar: heredoc com delimitador entre aspas vira printf de uma linha e segue para o cartão (missão s_668d turno 63)", async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia("cd ~/mod && cat > src/compat.h << 'EOF'\n#pragma once\n#include <cmath>\nchar c = 'x';\nEOF\n"), [diz('ok')]);
+  const ap = m.pendente(s);
+  assert.ok(ap, 'virou cartão em vez de recusa');
+  respondeAprov(m.h, ap.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const enviado = m.enviados().map((x) => x.at(-1)).find((t) => t.includes('printf'));
+  assert.equal(enviado, "cd ~/mod && printf '%s\\n' '#pragma once' '#include <cmath>' 'char c = '\\''x'\\'';' > src/compat.h");
+});
+
+test('terminal_enviar: texto de várias linhas que não é heredoc simples continua recusado com a instrução do printf', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('echo a\necho b'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined);
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /printf/);
+});
