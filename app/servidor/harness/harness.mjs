@@ -24,6 +24,17 @@ import { classificarFalha, fluxoResiliente } from './falhas.mjs';
 
 // Rodada 10C (D512): `controle_total` é o terceiro modo, desligado por padrão, por conversa e com prazo. Só `definirModo` (rota da tela, com
 // o texto exato confirmado) liga; quem decide o que passa sem cartão é `executa`, com as funções de controle.mjs.
+// Primeira leitura bem-sucedida do mesmo terminal depois do envio `origem`: devolve o cabeçalho ⟦EXTERNO⟧ e o fim da tela (até 1500 caracteres).
+function telaLidaDepois(ev, origem, terminal, ok) {
+  const ler = ev.find((e) => e.seq > origem.seq && e.type === 'tool.start' && e.payload?.name === 'terminal_ler' && e.payload.args?.terminal === terminal && ok.has(e.payload.call_id));
+  const fim = ler && ev.find((e) => e.type === 'tool.end' && e.payload?.call_id === ler.payload.call_id);
+  const saida = String(fim?.payload?.saida ?? ''), i = saida.indexOf('{');
+  if (i < 0) return null;
+  let tela; try { tela = JSON.parse(saida.slice(i, saida.lastIndexOf('}') + 1)).tela; } catch { return null; }
+  tela = Array.isArray(tela) ? tela.join('\n') : String(tela ?? '');
+  return tela.trim() ? `${saida.split('\n')[0]}\n${tela.slice(-1500)}\n⟦/EXTERNO⟧` : null;
+}
+
 // Leituras simples de um comando de terminal: ls/cat/head/tail com alvos fixos. Devolve null se algum trecho faz outra coisa.
 const VERBOS_LEITURA = { ls: 'ls', cat: 'cat', head: 'head', tail: 'tail' };
 function leiturasDoComando(texto) {
@@ -816,8 +827,12 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       const alvos = leiturasDoComando(c.args.texto);
       if (alvos?.length) {
         const vistos = new Map();
-        for (const e of ev) if (e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal) for (const k of leiturasVistas(e.payload.args?.texto).keys()) if (!vistos.has(k)) vistos.set(k, e.turn);
-        if (alvos.every((k) => vistos.has(k))) return nega(`tudo o que esse comando lê já passou pelo terminal ${c.args.terminal} (turno ${Math.max(...alvos.map((k) => vistos.get(k)))}): ${alvos.map((k) => k.replace(/^\w+ /, '')).join(', ')}. Anote o que importa com tarefas.achado e avance. Se a saída saiu da tela, leia só o trecho que falta (grep -n, sed -n 'a,bp'); se algo mudou, acrescente "# de novo: <o que mudou>".`, 409);
+        for (const e of ev) if (e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal) for (const k of leiturasVistas(e.payload.args?.texto).keys()) if (!vistos.has(k)) vistos.set(k, e);
+        if (alvos.every((k) => vistos.has(k))) {
+          // Missão s_668d (seq 1491): depois da compactação o modelo já não tem a saída; recusar sem devolvê-la o deixa em laço.
+          const origens = [...new Set(alvos.map((k) => vistos.get(k)))], telas = origens.map((o) => telaLidaDepois(ev, o, c.args.terminal, ok)).filter(Boolean);
+          return nega(`tudo o que esse comando lê já passou pelo terminal ${c.args.terminal} (turno ${Math.max(...origens.map((o) => o.turn))}): ${alvos.map((k) => k.replace(/^\w+ /, '')).join(', ')}. ${telas.length ? `O que o terminal mostrou depois daquele comando está abaixo; anote agora com tarefas.achado o que vai precisar e avance.\n${telas.join('\n')}` : 'Anote o que importa com tarefas.achado e avance.'} Se a saída saiu da tela, leia só o trecho que falta (grep -n, sed -n 'a,bp'); se algo mudou, acrescente "# de novo: <o que mudou>".`, 409);
+        }
       }
     }
     // Onda 3: no modo plano não há escrita, aprovada ou não. E turno sem plano que já pediu `planoEscritas` escritas passa a exigir plano.
