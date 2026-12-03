@@ -784,6 +784,13 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     const emControle = vigente(s) === 'controle_total', p = proj(s); // 10C: o modo é conferido AGORA (prazo vencido já voltou ao anterior)
     if (!ESCREVE(p.modo)) return nega('sessão em só leitura: escrita recusada', 403);
     if (f.terminal && !ef.terminais) return nega('esta instância não tem os terminais do app', 503);
+    // Missão s_668d (turno 26): depois da compactação o modelo pedia cartão para o MESMO comando já rodado. Repetição exata, já enviada com
+    // sucesso nesta conversa, volta recusada sem cartão; quem precisa rodar de novo porque algo mudou declara com `# de novo: <o que mudou>`.
+    if (c.name === 'terminal_enviar' && typeof c.args?.texto === 'string' && c.args.texto.trim()) {
+      const ev = s.log.eventos(), ok = new Set(ev.filter((e) => e.type === 'tool.end' && e.payload?.ok).map((e) => e.payload.call_id));
+      const antes = ev.find((e) => e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal && String(e.payload.args?.texto ?? '').trim() === c.args.texto.trim());
+      if (antes) return nega(`esse mesmo comando já foi enviado a ${c.args.terminal} no turno ${antes.turn} e rodou; a saída já foi lida. Confira os achados no [ESTADO] e avance para o próximo passo. Se precisa rodar de novo porque algo mudou, acrescente ao fim "# de novo: <o que mudou>".`, 409);
+    }
     // Onda 3: no modo plano não há escrita, aprovada ou não. E turno sem plano que já pediu `planoEscritas` escritas passa a exigir plano.
     if (p.plano.fase === 'planejando') return nega('modo plano: só leitura até a pessoa aprovar o plano na tela', 403);
     if (p.plano.fase === 'livre' && !emControle && !c.aprovacao && p.chamadas.filter((x) => x.turno === turno && x.nivel === NIVEL.ESCRITA_LOCAL && x.call_id !== c.id && !x.recusada).length >= L.planoEscritas) {

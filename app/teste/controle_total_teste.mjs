@@ -417,3 +417,18 @@ test('bypass: terminal e criar pendência passam sem cartão; caminho de control
   const s2 = m.sessao('controle_total'); await m.turno(s2, envia('rm -rf /tmp/qualquer'));
   assert.ok(m.pendente(s2), 'Controle total comum continua pedindo cartão para o terminal');
 });
+
+// Missão s_668d (turno 26): o modelo pediu cartão para o MESMO `ls` do turno 25, depois da compactação. Repetição exata não vira cartão.
+test('terminal_enviar: comando idêntico a um já enviado nesta conversa é recusado sem cartão; `# de novo:` libera', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('ls -la ~/x'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  m.term.tmux.length = 0;
+  await m.turno(s, envia('ls -la ~/x'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'repetição não pede cartão');
+  const rec = m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused');
+  assert.match(rec.payload.motivo, /já foi enviado/);
+  assert.equal(m.enviados().length, 0);
+  await m.turno(s, envia('ls -la ~/x # de novo: clonei o repo'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'repetição declarada pede cartão normal');
+});
