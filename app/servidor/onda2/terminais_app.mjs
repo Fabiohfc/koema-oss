@@ -57,6 +57,10 @@ const NOTAS = Object.freeze({
 });
 
 // Leituras que entram no registro do harness. A tela de terminal é conteúdo de fora: contamina a sessão e volta em envelope, como toda leitura externa.
+// O harness corta toda saída de ferramenta em 3500 caracteres pela FRENTE; na tela do terminal o que vale é o fim (saída do último
+// comando). Missão s_668d seq 1507: README longo na tela, a saída do ls/file nova ficava cortada e o modelo relia em laço.
+const TETO_TELA = 2400;
+const fimDaTela = (t) => t.length <= TETO_TELA ? t : `…(início da tela cortado)\n${t.slice(t.indexOf('\n', t.length - TETO_TELA) + 1 || t.length - TETO_TELA)}`;
 export const leiturasDeTerminal = (t) => ({
   terminal_listar: { descricao: `Lista os terminais abertos pelo dono no app (rótulo: "${ROTULO}"), com o que roda em cada um e a pasta atual.`, parametros: {}, obrigatorios: [],
     roda: async () => ({ terminais: await t.listar() }), resumo: (r) => (r.terminais.length ? `${r.terminais.length} terminal(is) ${ROTULO}: ${r.terminais.map((x) => x.nome).join(', ')}` : `nenhum terminal ${ROTULO}`) },
@@ -78,7 +82,7 @@ export const leiturasDeTerminal = (t) => ({
         ...(sit === 'comando_digitado_sem_rodar' ? { aviso: NOTAS[sit] } : {}),
         // Comando terminou: a saída some do contexto na compactação; o lembrete vem na hora em que o modelo decide (missão 02/12: mesmo ls 4 vezes).
         ...(sit === 'pronto_no_prompt' ? { anotar: NOTAS[sit] } : {}),
-        tela: r.tela.join('\n') };
+        tela: fimDaTela(r.tela.join('\n')) };
     },
     resumo: (r) => `lido do terminal ${r.terminal} (${ROTULO})` },
 });
