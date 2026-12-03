@@ -563,13 +563,13 @@ export function montar(eventos, sistema, cfg = PADRAO, { projetarLogs = false } 
     }
   }
   // Onda núcleo 1: as lembranças entregues NESTE turno entram no fim do [ESTADO] (o filtro de fonte de fora que retém o [ESTADO] retém junto).
-  const lemb = [orçamento ? textoRetomada(eventos, abreviar) : '', cfg.livro ? textoLivro(livro(eventos, cfg, abreviar), cfg) : '', textoLembrancas(eventos)].filter(Boolean).join('\n'), base = mascara(textoFixado(fixado(eventos, cfg, abreviar), cfg));
+  const lemb = [orçamento ? textoRetomada(eventos, abreviar, orçamento.enxuto) : '', cfg.livro ? textoLivro(livro(eventos, cfg, abreviar), cfg) : '', orçamento?.enxuto ? '' : textoLembrancas(eventos)].filter(Boolean).join('\n'), base = mascara(textoFixado(fixado(eventos, cfg, abreviar), cfg));
   const estado = lemb ? (/\nIdioma: [^\n]*\n\[\/ESTADO\]$/.test(base) ? base.replace(/\nIdioma: [^\n]*\n\[\/ESTADO\]$/, (fim) => `\n${mascara(lemb)}${fim}`) : base.replace(/\[\/ESTADO\]$/, () => `${mascara(lemb)}\n[/ESTADO]`)) : base, /* lembranças antes da linha de idioma */ ultimo = m.findLast((x) => x.role === 'user');
   if (ultimo) ultimo.content += `\n\n${estado}`; else m.push({ role: 'user', content: estado });
   return m;
 }
 
-export function textoRetomada(eventos, abreviar = curtoMascarado) {
+export function textoRetomada(eventos, abreviar = curtoMascarado, enxuto = false) {
   const pedidos = eventos.filter(evento => evento.type === 'message.user');
   const objetivo = pedidos[0], atual = pedidos.at(-1), chamadas = new Map();
   for (const evento of eventos) if (evento.type === 'tool.start') chamadas.set(evento.payload.call_id, evento.payload.name);
@@ -577,9 +577,9 @@ export function textoRetomada(eventos, abreviar = curtoMascarado) {
     objetivo ? `Objetivo inicial, seq ${objetivo.seq}: ${abreviar(objetivo.payload.text, 1600)}` : 'Objetivo inicial não registrado.',
     atual ? `Pedido vigente: seq ${atual.seq}. Preserve as correções posteriores ao objetivo inicial.` : '',
     ...pedidos.slice(1, -1).slice(-6).map(evento => `Pedido/correção da pessoa, seq ${evento.seq}: ${abreviar(evento.payload.text, 500)}`),
-    ...eventos.filter(evento => ['plan.comment', 'todo.state', 'tool.end', 'turn.end'].includes(evento.type)).slice(-8).map(evento =>
+    ...eventos.filter(evento => ['plan.comment', 'todo.state', 'tool.end', 'turn.end'].includes(evento.type)).slice(enxuto ? -3 : -8).map(evento =>
       evento.type === 'tool.end'
-        ? `Resultado ${chamadas.get(evento.payload.call_id) || 'ferramenta'}, seq ${evento.seq}: ${evento.payload.ok ? 'confirmado' : 'falhou ou não executado'}; ${abreviar(evento.payload.resumo || evento.payload.saida, 500)}`
+        ? `Resultado ${chamadas.get(evento.payload.call_id) || 'ferramenta'}, seq ${evento.seq}: ${evento.payload.ok ? 'confirmado' : 'falhou ou não executado'}; ${abreviar(evento.payload.resumo || evento.payload.saida, enxuto ? 200 : 500)}`
         : `Estado registrado ${evento.type}, seq ${evento.seq}: ${abreviar(evento.payload, 350)}`),
     'Retome a tarefa pendente pelo estado e pelos resultados confirmados. Não repita ações concluídas. Se faltar detalhe ou decisão antiga, use sessao_ler por seq ou busca antes de agir.',
     'Trechos abreviados são ponteiros, não substituem o original. O log completo permanece no computador.', '[/RETOMADA]'];
@@ -1308,15 +1308,20 @@ export function criarHarnessContinuo({ contexto: ajuste = {}, limitePedidoPorSes
     const inicioTurnoAtual = eventos.findIndex(e => e.turn === turno);
     // Último recurso do preventivo: turno longo (missão com muitas leituras) estoura a janela sozinho; resumir o começo dele, mantendo a
     // cauda recente, é melhor que parar o turno com erro (missão Shadow of War, 02/12, janela de 32 mil tokens).
-    const tentativas = reduzir || inicioTurnoAtual < 0 ? [eventos.length] : [inicioTurnoAtual, eventos.length];
-    for (const limiteTurnoAtual of tentativas) {
+    // 1.1.27: antes de resumir tudo, manter literal a última chamada do modelo e a saída dela (com a nota do app), trocando
+    // lembranças e retomada longa por versão enxuta. Sem isso o modelo não via a tela que acabou de ler e relia em laço (turno 16).
+    const ultimaChamada = eventos.findLastIndex(e => e.type === 'message.end');
+    const tentativas = reduzir || inicioTurnoAtual < 0 ? [{ limite: eventos.length }]
+      : [{ limite: inicioTurnoAtual }, ...(ultimaChamada > inicioTurnoAtual ? [{ limite: ultimaChamada }, { limite: ultimaChamada, enxuto: true }] : []),
+        { limite: eventos.length }, { limite: eventos.length, enxuto: true }];
+    for (const { limite: limiteTurnoAtual, enxuto } of tentativas) {
     for (const cauda of [cfg.cauda, 12, 6, 2, 0].filter((valor, indice, todos) => todos.indexOf(valor) === indice).sort((esquerda, direita) => direita - esquerda)) {
       const corteBruto = Math.max(segmentos(eventos).at(-1)?.ate || 0, fronteira(eventos, cauda));
       const corte = Math.min(corteBruto, limiteTurnoAtual);
       const compactado = corte > 0 ? carga(eventos, 'D', 1, corte) : null;
       const adicionais = [
         ...(compactado ? [{ type: 'context.compacted', payload: compactado }] : []),
-        { type: 'model.context_budget', payload: politica },
+        { type: 'model.context_budget', payload: enxuto ? { ...politica, enxuto: true } : politica },
       ].map((evento, indice) => ({ ...evento, seq: eventos.length + indice + 1, turn: turno, session_id: eventos[0]?.session_id }));
       mensagens = montarPedido([...eventos, ...adicionais]);
       if (bytes(mensagens) <= maxBytes && (!reduzir || bytes(mensagens) < antes)) { escolhidos = adicionais; break; }
