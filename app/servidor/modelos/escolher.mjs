@@ -172,7 +172,8 @@ export function escolher(pedido = {}, sessao = {}, estado) {
   const travado = filas.length ? `fila de bake-off viva (${filas.join(', ')})` : vivo.ocupado ? 'o motor está respondendo outro pedido' : null;
   if (sessao.fixado && manual) {
     if (classe === 'visao' && vivo.modelos[modo]?.visao !== true) return segueNoAuto('não tem visão confirmada no motor local');
-    if (travado || vivo.slotsIncertos) return segueNoAuto(`não está disponível agora (${travado || 'slots do motor não conferidos'})`);
+    // 1.1.30: fixado = o carregado e o motor só está ocupado: o pedido entra na fila do motor; antes virava falha do turno (missão, turno 21).
+    if ((travado && modo !== carregado) || vivo.slotsIncertos) return segueNoAuto(`não está disponível agora (${travado || 'slots do motor não conferidos'})`);
     if (!['ready', 'starting'].includes(vivo.estadoFixado)) return segueNoAuto('não está disponível no motor local');
     return fim(modo, 'manual', 'modelo fixado nesta conversa', { estadoFixado: vivo.estadoFixado, observadoEm: vivo.observadoEm });
   }
