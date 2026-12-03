@@ -93,3 +93,16 @@ test('texto de várias linhas é recusado com um caminho que funciona fora da pa
     return true;
   });
 });
+
+test('saída longa do último comando: a leitura mantém o COMEÇO dela (primeiro erro do compilador) e o prompt final (missão s_668d turnos 56-58: o g++ | head -60 perdia o primeiro erro e o modelo regravava o compat.h em laço)', async () => {
+  const tela = ['README velho '.repeat(10), 'fabiohfc@192:~/shadow-of-war-coop$ x86_64-w64-mingw32-g++ -include src/compat.h src/sowguard.cpp 2>&1 | head -60',
+    'src/sowguard.cpp:570:3: error: PRIMEIRO ERRO: expected catch', ...Array.from({ length: 120 }, (_, i) => `src/sowguard.cpp:${700 + i}:38: error: a function-definition is not allowed here before '{' token`),
+    "src/sowguard.cpp:1245:2: error: expected '}' at end of input", 'fabiohfc@192:~/shadow-of-war-coop$ '];
+  const r = await leiturasDeTerminal({ ler: async () => ({ nome: 'kapp-a', comando: 'bash', tela, visto: tela.join('\n') }) }).terminal_ler.roda({ terminal: 'kapp-a' });
+  assert.ok(JSON.stringify(r).length <= 3500, `cabe no corte de 3500 do harness (${JSON.stringify(r).length})`);
+  assert.match(r.tela, /x86_64-w64-mingw32-g\+\+/, 'o comando aparece');
+  assert.match(r.tela, /PRIMEIRO ERRO/, 'o começo da saída sobrevive');
+  assert.match(r.tela, /expected '}' at end of input\nfabiohfc@192:~\/shadow-of-war-coop\$ $/, 'o fim e o prompt sobrevivem');
+  assert.match(r.tela, /meio da saída cortado/, 'o corte do meio fica marcado');
+  assert.doesNotMatch(r.tela, /README velho/);
+});

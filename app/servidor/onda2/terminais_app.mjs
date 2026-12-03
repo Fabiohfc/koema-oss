@@ -78,7 +78,17 @@ const NOTAS = Object.freeze({
 // O harness corta toda saída de ferramenta em 3500 caracteres pela FRENTE; na tela do terminal o que vale é o fim (saída do último
 // comando). Missão s_668d seq 1507: README longo na tela, a saída do ls/file nova ficava cortada e o modelo relia em laço.
 const TETO_TELA = 2400;
-const fimDaTela = (t) => t.length <= TETO_TELA ? t : `…(início da tela cortado)\n${t.slice(t.indexOf('\n', t.length - TETO_TELA) + 1 || t.length - TETO_TELA)}`;
+const cauda = (t, n) => t.slice(t.indexOf('\n', t.length - n) + 1 || t.length - n);
+// Saída do último comando maior que o teto: fica o COMEÇO dela (primeiro erro do compilador) e o fim com o prompt.
+// Missão s_668d turnos 56-58: `g++ ... | head -60` perdia o primeiro erro e o modelo regravava o compat.h em laço.
+const fimDaTela = (t) => {
+  if (t.length <= TETO_TELA) return t;
+  const linhas = t.split('\n'), i = linhas.findLastIndex((l, k) => k < linhas.length - 1 && PROMPT.test(l) && l.replace(PROMPT, '').trim());
+  const bloco = i < 0 ? '' : linhas.slice(i).join('\n');
+  if (i < 0 || bloco.length <= TETO_TELA) return `…(início da tela cortado)\n${i < 0 ? cauda(t, TETO_TELA) : bloco}`;
+  const cab = bloco.slice(0, bloco.lastIndexOf('\n', Math.floor(TETO_TELA * 0.6)));
+  return `…(início da tela cortado)\n${cab}\n…(meio da saída cortado: para ler tudo, mande a saída para um arquivo e leia por partes com sed -n)\n${cauda(bloco, Math.floor(TETO_TELA * 0.3))}`;
+};
 // Tela parada com programa rodando: missão s_668d seq 2555, `dnf info | head` esperava [y/N] invisível e o modelo esperou 30 s em laço.
 const PARADO_MS = 45_000;
 export const leiturasDeTerminal = (t, { agora = Date.now, sistema = sistemaDaMaquina } = {}) => { const vistoEm = new Map(); let sis; const maquina = () => (sis ??= sistema()); return {
