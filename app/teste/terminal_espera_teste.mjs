@@ -82,3 +82,14 @@ test('chamada sem o argumento terminal diz o que falta e lista os terminais (mis
   await assert.rejects(() => T.ver(undefined), (e) => /falta o argumento terminal/.test(e.message) && /kapp-0b18cc8c/.test(e.message));
   await assert.rejects(() => T.ver('kapp-zzzz9999'), /não existe/);
 });
+
+test('texto de várias linhas é recusado com um caminho que funciona fora da pasta de trabalho (missão s_668d seq 2926: heredoc de src/compat.h; gravar_arquivo não grava .h nem fora da pasta)', async () => {
+  const { criarTerminaisDoApp } = await import('../servidor/onda2/terminais_app.mjs');
+  const T = criarTerminaisDoApp({ tmux: async () => '' });
+  assert.throws(() => T.validar("cat > src/compat.h <<'EOF'\n#pragma once\nEOF", ['Enter']), (e) => {
+    assert.match(e.message, /printf '[^']*\\n/, 'mostra a forma de uma linha só com \\n');
+    assert.match(e.message, />>/, 'mostra como acrescentar em várias chamadas');
+    assert.doesNotMatch(e.message, /grave o script num arquivo com gravar_arquivo/, 'gravar_arquivo não serve para .h/.sh nem fora da pasta de trabalho');
+    return true;
+  });
+});

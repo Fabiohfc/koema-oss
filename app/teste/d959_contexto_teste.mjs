@@ -51,9 +51,10 @@ test('D959-3 · quadro recusa 31ª pendência', () => {
 
 // === 4. terminal_enviar recusa com instrução ===
 test('D959-4 · recusa do terminal_enviar explica como dividir', () => {
-  assert.match(fonteTerminal, /divida em várias chamadas/, 'mensagem menciona dividir em várias chamadas');
-  assert.match(fonteTerminal, /gravar_arquivo/, 'mensagem menciona gravar script em arquivo');
-  assert.match(fonteTerminal, /terminal_enviar/, 'mensagem menciona executar via terminal_enviar');
+  // missão s_668d seq 2926: "grave o script com gravar_arquivo" não servia (só .md/.txt/... dentro da pasta de trabalho)
+  assert.match(fonteTerminal, /printf/, 'mensagem mostra a forma de uma linha só');
+  assert.match(fonteTerminal, /acrescente as outras com >> em chamadas seguintes/, 'mensagem explica como dividir em várias chamadas');
+  assert.match(fonteTerminal, /gravar_arquivo só serve para/, 'mensagem diz o limite do gravar_arquivo');
 });
 // D959 (caminho vivo): o app real grava o motor em ui.resposta.modelo, não em ui.fonte. Antes deste teste a sessão do dono
 // com "Claude Code · claude-8" seguia em 64 KB (model.context_prepared maxBytes 64000 na conversa do mod coop, 02/12).
