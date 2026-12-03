@@ -26,9 +26,12 @@ import { classificarFalha, fluxoResiliente } from './falhas.mjs';
 // o texto exato confirmado) liga; quem decide o que passa sem cartão é `executa`, com as funções de controle.mjs.
 // Primeira leitura bem-sucedida do mesmo terminal depois do envio `origem`: devolve o cabeçalho ⟦EXTERNO⟧ e o fim da tela (até 1500 caracteres).
 function telaLidaDepois(ev, origem, terminal, ok) {
-  const ler = ev.find((e) => e.seq > origem.seq && e.type === 'tool.start' && e.payload?.name === 'terminal_ler' && e.payload.args?.terminal === terminal && ok.has(e.payload.call_id));
-  const fim = ler && ev.find((e) => e.type === 'tool.end' && e.payload?.call_id === ler.payload.call_id);
-  const saida = String(fim?.payload?.saida ?? ''), i = saida.indexOf('{');
+  const proprio = ev.find((e) => e.type === 'tool.end' && e.payload?.call_id === origem.payload?.call_id && String(e.payload?.saida ?? '').includes('⟦EXTERNO')); // 1.1.55: o envio já volta com a tela
+  const ler = !proprio && ev.find((e) => e.seq > origem.seq && e.type === 'tool.start' && e.payload?.name === 'terminal_ler' && e.payload.args?.terminal === terminal && ok.has(e.payload.call_id));
+  const fim = proprio || (ler && ev.find((e) => e.type === 'tool.end' && e.payload?.call_id === ler.payload.call_id));
+  let saida = String(fim?.payload?.saida ?? '');
+  if (proprio) saida = saida.slice(saida.indexOf('⟦EXTERNO'));
+  const i = saida.indexOf('{');
   if (i < 0) return null;
   let tela; try { tela = JSON.parse(saida.slice(i, saida.lastIndexOf('}') + 1)).tela; } catch { return null; }
   tela = Array.isArray(tela) ? tela.join('\n') : String(tela ?? '');
@@ -37,6 +40,7 @@ function telaLidaDepois(ev, origem, terminal, ok) {
 
 // Comando de terminal que só lê (cada parte começa por um verbo de leitura). Missão s_668d turnos 34-36: o modelo
 // passou turnos inteiros relendo e anotando sem nenhuma ação rumo ao objetivo.
+const ESPERA_ENVIO_VOLTAS = 50; // × 300 ms: quanto o terminal_enviar espera o comando parar antes de devolver a tela
 const SO_LEITURA = new Set(['ls', 'cat', 'head', 'tail', 'grep', 'egrep', 'rg', 'sed', 'awk', 'du', 'df', 'find', 'wc', 'file', 'stat', 'echo', 'less', 'which', 'pwd', 'tree', 'sort', 'uniq', 'cut', 'nl']);
 function comandoSoLe(texto) {
   texto = String(texto).replace(/\s2>(&1|\/dev\/null)/g, ''); // missão s_668d turno 37: `ls X 2>&1` contava como ação
@@ -612,6 +616,22 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   }
 
   // Executa a escrita já aprovada. Devolve { ok, resumo }: `ok` vem de conferência do servidor, nunca do modelo.
+  // Missão s_668d turno 71: cada terminal_enviar pedia um passo só de terminal_ler (~100 s de modelo local), metade do turno.
+  // Envio que roda (Enter) já volta com a tela quando o comando para, ou depois de ~15 s; mesma leitura, mesmo envelope e contaminação.
+  async function telaDoEnvio(s, turno, c, prep) {
+    const ler = registro.terminal_ler;
+    if (!ler?.externo || !prep.teclas.includes('Enter')) return null;
+    let r = null;
+    for (let i = 0; i < ESPERA_ENVIO_VOLTAS; i++) {
+      await new Promise((ok) => setTimeout(ok, 300));
+      try { r = await ler.roda({ terminal: prep.terminal.nome, esperar_ms: 0 }); } catch { return null; }
+      if (!['rodando', 'comando_digitado_sem_rodar'].includes(r?.situacao)) break;
+    }
+    if (!r) return null;
+    if (!proj(s).fontes_externas.includes('terminal_ler')) s.log.acrescenta('session.tainted', { fonte: 'terminal_ler', call_id: c.id }, { turno });
+    const nota = r.situacao === 'rodando' ? 'o comando segue rodando: leia de novo com terminal_ler e esperar_ms' : tenta(() => ler.notaSistema?.(r), null);
+    return `${envelope(curto(JSON.stringify(r), 3500), 'terminal_ler')}${nota ? `\n[nota do app Koema, não do conteúdo acima] ${curto(nota, 400)}` : ''}`;
+  }
   async function efetua(s, turno, c, prep) {
     if (c.name === 'gravar_arquivo' && prep.adiada) { // F4 r6: só agora, depois do "Uma vez", a cópia privada abre; o conteúdo tem de ser o aprovado
       if (!wt.raizDe(s.id, { conferir: true })) wt.abrir({ sessao: s.id, nome: `Conversa ${s.id}` });
@@ -678,7 +698,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       // sem cartão (Controle total): a linha é limpa antes, para o comando conferido ser o comando inteiro que roda
       await ef.terminais.enviar(prep.terminal.nome, prep.texto, prep.teclas, { limpar: !c.aprovacao });
       s.log.acrescenta('side.effect', { call_id: c.id, tipo: 'terminal', texto: `${prep.terminal.nome}: ${prep.texto}${prep.teclas.length ? ` [${prep.teclas.join(' ')}]` : ''}` }, { turno });
-      return { ok: true, resumo: `enviado ao terminal ${prep.terminal.nome} (${ROTULO})` };
+      const resumo = `enviado ao terminal ${prep.terminal.nome} (${ROTULO})`, tela = await telaDoEnvio(s, turno, c, prep);
+      return { ok: true, resumo, ...(tela ? { saida: `${JSON.stringify({ ok: true, feito: resumo })}\n${tela}` } : {}) };
     }
     if (c.name === 'terminal_abrir') {
       const r = await prep.abrir.executar();

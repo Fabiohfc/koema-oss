@@ -567,3 +567,18 @@ test('terminal_enviar: texto de várias linhas que não é heredoc simples conti
   assert.equal(m.pendente(s), undefined);
   assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /printf/);
 });
+
+test('terminal_enviar que roda (Enter) já volta com a tela no envelope; sem Enter não lê (missão s_668d turno 71)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('ls'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const ev = m.h.logDe(s).eventos(), ini = ev.find((e) => e.type === 'tool.start' && e.payload.name === 'terminal_enviar');
+  const fim = ev.find((e) => e.type === 'tool.end' && e.payload.call_id === ini.payload.call_id);
+  assert.match(fim.payload.saida, /⟦EXTERNO id=\w+ fonte=terminal_ler⟧[\s\S]*tela de teste/);
+  assert.ok(ev.some((e) => e.type === 'session.tainted' && e.payload.fonte === 'terminal_ler'), 'tela do terminal contamina a sessão como no terminal_ler');
+  const m2 = mundo(), s2 = m2.sessao('escrita_aprovada');
+  await m2.turno(s2, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', texto: 'ls', teclas: [] })], [diz('ok')]);
+  respondeAprov(m2.h, m2.pendente(s2).id, { escolha: 'uma_vez' }); await m2.h.espera(s2);
+  const ev2 = m2.h.logDe(s2).eventos(), i2 = ev2.find((e) => e.type === 'tool.start' && e.payload.name === 'terminal_enviar');
+  assert.doesNotMatch(ev2.find((e) => e.type === 'tool.end' && e.payload.call_id === i2.payload.call_id).payload.saida, /EXTERNO/);
+});
