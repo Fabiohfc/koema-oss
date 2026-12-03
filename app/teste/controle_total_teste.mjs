@@ -519,6 +519,15 @@ test('terminal_enviar: o mesmo comando com só um comentário no fim diferente c
   assert.equal(m.pendente(s), undefined, 'o mesmo motivo de novo também não escapa');
 });
 
+test('terminal_enviar: tirar o `cd <pasta> &&` do começo não escapa da trava de repetição (missão s_668d turno 67)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('cd ~/mod && make 2>&1 | head -60'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('make 2>&1 | head -60'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'sem nada novo no meio, é o mesmo comando');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
+});
+
 test("terminal_enviar: heredoc com delimitador entre aspas vira printf de uma linha e segue para o cartão (missão s_668d turno 63)", async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');
   await m.turno(s, envia("cd ~/mod && cat > src/compat.h << 'EOF'\n#pragma once\n#include <cmath>\nchar c = 'x';\nEOF\n"), [diz('ok')]);
