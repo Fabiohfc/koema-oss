@@ -492,3 +492,18 @@ test('terminal_enviar: comando idêntico a um já enviado nesta conversa é recu
   await m.turno(s, envia('ls -la ~/x # de novo: clonei o repo'), [diz('ok')]);
   assert.ok(m.pendente(s), 'repetição declarada pede cartão normal');
 });
+
+test('terminal_enviar: o mesmo comando depois de uma ação que muda algo (regravar o compat.h) pede cartão normal (missão s_668d turno 60)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  const compila = 'cd ~/mod && x86_64-w64-mingw32-g++ -include src/compat.h src/a.cpp -o build/a.dll 2>&1 | tail -40';
+  await m.turno(s, envia(compila), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia("printf '#define __try try\\n' > ~/mod/src/compat.h"), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia(compila), [diz('ok')]);
+  assert.ok(m.pendente(s), 'recompilar depois de mudar o arquivo pede cartão');
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia(compila), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'sem nada novo no meio, a repetição volta a ser recusada');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
+});

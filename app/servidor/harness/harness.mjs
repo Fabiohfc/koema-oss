@@ -45,6 +45,12 @@ function comandoSoLe(texto) {
   if (/[>`]|\$\(/.test(texto) || /\bsed\s+-i/.test(texto)) return false;
   return String(texto).split(/;|&&|\|\||\|/).map((x) => x.trim()).filter(Boolean).every((parte) => SO_LEITURA.has(parte.split(/\s+/)[0]));
 }
+// Chamada (tool.start) que altera algo: comando de terminal que não só lê, ou ferramenta que não é leitura/anotação.
+function mudaAlgo(e) {
+  const nome = e.payload?.name;
+  if (nome === 'terminal_enviar') return !comandoSoLe(e.payload.args?.texto ?? '');
+  return !['terminal_ler', 'terminal_listar', 'tarefas', 'koema_recall', 'quadro', 'perguntar', 'propor_plano'].includes(nome) && !/listar|ler$/.test(nome ?? '');
+}
 // Quantos turnos seguidos, do último para trás, não fizeram nada além de ler e anotar.
 function turnosSoLendo(ev, ate) {
   let n = 0;
@@ -53,12 +59,7 @@ function turnosSoLendo(ev, ate) {
   for (let t = ate; t >= 1; t--) {
     const chamadas = ev.filter((e) => e.turn === t && e.type === 'tool.start' && ok.has(e.payload?.call_id));
     if (!ev.some((e) => e.turn === t && e.type === 'turn.start')) break;
-    const agiu = chamadas.some((e) => {
-      const nome = e.payload?.name;
-      if (nome === 'terminal_enviar') return !comandoSoLe(e.payload.args?.texto ?? '');
-      return !['terminal_ler', 'terminal_listar', 'tarefas', 'koema_recall', 'quadro', 'perguntar', 'propor_plano'].includes(nome) && !/listar|ler$/.test(nome ?? '');
-    });
-    if (agiu) break;
+    if (chamadas.some(mudaAlgo)) break;
     n++;
   }
   return n;
@@ -864,8 +865,11 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     // sucesso nesta conversa, volta recusada sem cartão; quem precisa rodar de novo porque algo mudou declara com `# de novo: <o que mudou>`.
     if (c.name === 'terminal_enviar' && typeof c.args?.texto === 'string' && c.args.texto.trim()) {
       const ev = s.log.eventos(), ok = new Set(ev.filter((e) => e.type === 'tool.end' && e.payload?.ok).map((e) => e.payload.call_id));
-      const antes = ev.find((e) => e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal && String(e.payload.args?.texto ?? '').trim() === c.args.texto.trim());
-      if (antes) return nega(`esse mesmo comando já foi enviado a ${c.args.terminal} no turno ${antes.turn} e rodou; a saída já foi lida. Confira os achados no [ESTADO] e avance para o próximo passo. Se precisa rodar de novo porque algo mudou, acrescente ao fim "# de novo: <o que mudou>".`, 409);
+      const antes = ev.findLast((e) => e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal && String(e.payload.args?.texto ?? '').trim() === c.args.texto.trim());
+      // Missão s_668d turno 60: recompilar depois de regravar o compat.h é o mesmo comando, mas algo mudou. Ação que altera algo depois
+      // do envio anterior libera a repetição sem exigir que o modelo conheça o `# de novo`.
+      const mudouDepois = antes && ev.some((e) => e.seq > antes.seq && e.type === 'tool.start' && ok.has(e.payload?.call_id) && mudaAlgo(e));
+      if (antes && !mudouDepois) return nega(`esse mesmo comando já foi enviado a ${c.args.terminal} no turno ${antes.turn} e rodou; a saída já foi lida. Confira os achados no [ESTADO] e avance para o próximo passo. Se precisa rodar de novo porque algo mudou, acrescente ao fim "# de novo: <o que mudou>".`, 409);
       // Missão s_668d (seq 1367): a mesma leitura com outra forma (ordem, head -60 em vez de cat) escapava da trava exata.
       const alvos = leiturasDoComando(c.args.texto);
       if (alvos?.length) {
