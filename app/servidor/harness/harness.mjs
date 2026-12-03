@@ -38,7 +38,7 @@ function telaLidaDepois(ev, origem, terminal, ok) {
 // Comando de terminal que só lê (cada parte começa por um verbo de leitura). Missão s_668d turnos 34-36: o modelo
 // passou turnos inteiros relendo e anotando sem nenhuma ação rumo ao objetivo.
 const SO_LEITURA = new Set(['ls', 'cat', 'head', 'tail', 'grep', 'egrep', 'rg', 'sed', 'awk', 'du', 'df', 'find', 'wc', 'file', 'stat', 'echo', 'less', 'which', 'pwd', 'tree', 'sort', 'uniq', 'cut', 'nl']);
-function soLeitura(texto) {
+function comandoSoLe(texto) {
   texto = String(texto).replace(/\s2>(&1|\/dev\/null)/g, ''); // missão s_668d turno 37: `ls X 2>&1` contava como ação
   if (/[>`]|\$\(/.test(texto) || /\bsed\s+-i/.test(texto)) return false;
   return String(texto).split(/;|&&|\|\||\|/).map((x) => x.trim()).filter(Boolean).every((parte) => SO_LEITURA.has(parte.split(/\s+/)[0]));
@@ -51,7 +51,7 @@ function turnosSoLendo(ev, ate) {
     if (!ev.some((e) => e.turn === t && e.type === 'turn.start')) break;
     const agiu = chamadas.some((e) => {
       const nome = e.payload?.name;
-      if (nome === 'terminal_enviar') return !soLeitura(e.payload.args?.texto ?? '');
+      if (nome === 'terminal_enviar') return !comandoSoLe(e.payload.args?.texto ?? '');
       return !['terminal_ler', 'terminal_listar', 'tarefas', 'koema_recall', 'quadro', 'perguntar', 'propor_plano'].includes(nome) && !/listar|ler$/.test(nome ?? '');
     });
     if (agiu) break;
@@ -870,6 +870,11 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
           const origens = [...new Set(alvos.map((k) => vistos.get(k)))], telas = origens.map((o) => telaLidaDepois(ev, o, c.args.terminal, ok)).filter(Boolean);
           return nega(`tudo o que esse comando lê já passou pelo terminal ${c.args.terminal} (turno ${Math.max(...origens.map((o) => o.turn))}): ${alvos.map((k) => k.replace(/^\w+ /, '')).join(', ')}. ${telas.length ? `O que o terminal mostrou depois daquele comando está abaixo; anote agora com tarefas.achado o que vai precisar e avance.\n${telas.join('\n')}` : 'Anote o que importa com tarefas.achado e avance.'} Se a saída saiu da tela, leia só o trecho que falta (grep -n, sed -n 'a,bp'); se algo mudou, acrescente "# de novo: <o que mudou>".`, 409);
         }
+      }
+      // Missão s_668d (seq 2142): mesmo com o empurrão "chega de leitura" na retomada, o modelo seguia só lendo. Depois de 2 turnos só
+      // lendo, o turno tem direito a UMA leitura pura; a próxima volta recusada até vir uma ação.
+      if (comandoSoLe(c.args.texto) && turnosSoLendo(ev, turno - 1) >= 2 && ev.some((e) => e.turn === turno && e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && comandoSoLe(e.payload.args?.texto ?? ''))) {
+        return nega(`chega de leitura: os últimos ${turnosSoLendo(ev, turno - 1)} turnos e este já só leram. Anote o que precisa com tarefas.achado e mande agora uma ação que muda algo rumo ao objetivo (instalar o que falta, criar, copiar, compilar, configurar, executar). Se faltar um dado, siga com a hipótese mais provável e anote-a; se algo pedir senha, instale numa pasta do usuário (~/.local) em vez de usar sudo.`, 409);
       }
     }
     // Onda 3: no modo plano não há escrita, aprovada ou não. E turno sem plano que já pediu `planoEscritas` escritas passa a exigir plano.

@@ -458,6 +458,18 @@ test('terminal_enviar: recusa de releitura devolve o que o terminal mostrou depo
   assert.match(motivo, /⟦EXTERNO/, 'a tela devolvida continua marcada como conteúdo de fora');
 });
 
+test('terminal_enviar: depois de 2 turnos só lendo, a 2ª leitura pura do turno é recusada; ação segue para o cartão (missão s_668d seq 2142)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  for (const alvo of ['~/a', '~/b']) { await m.turno(s, envia(`ls ${alvo}`), [diz('ok')]); respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s); }
+  await m.turno(s, envia('ls ~/c'), envia('cat ~/d'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.equal(m.pendente(s), undefined, 'segunda leitura não vira cartão');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /chega de leitura/);
+  await m.turno(s, envia('ls ~/e'), envia('mkdir -p ~/m'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.match(m.pendente(s)?.resumo ?? JSON.stringify(m.pendente(s) ?? null), /mkdir/, 'ação depois da leitura pede cartão normal');
+});
+
 test('terminal_enviar: comando idêntico a um já enviado nesta conversa é recusado sem cartão; `# de novo:` libera', async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');
   await m.turno(s, envia('ls -la ~/x'), [diz('ok')]);
