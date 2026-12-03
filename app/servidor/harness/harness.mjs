@@ -865,7 +865,12 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     // sucesso nesta conversa, volta recusada sem cartão; quem precisa rodar de novo porque algo mudou declara com `# de novo: <o que mudou>`.
     if (c.name === 'terminal_enviar' && typeof c.args?.texto === 'string' && c.args.texto.trim()) {
       const ev = s.log.eventos(), ok = new Set(ev.filter((e) => e.type === 'tool.end' && e.payload?.ok).map((e) => e.payload.call_id));
-      const antes = ev.findLast((e) => e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal && String(e.payload.args?.texto ?? '').trim() === c.args.texto.trim());
+      // Missão s_668d turno 63: o mesmo build sem o `# de novo:` do turno 60 escapava da trava; o comentário do fim não conta na comparação.
+      const semComentario = (t) => String(t ?? '').replace(/\s+#[^'"`]*$/, '').trim();
+      // `# de novo: <motivo>` libera uma vez por motivo: o mesmo texto inteiro, motivo incluído, volta a ser comparado.
+      const novoMotivo = /#\s*de novo:/.test(c.args.texto) ? c.args.texto.trim() : null;
+      const antes = ev.findLast((e) => e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal
+        && (novoMotivo ? String(e.payload.args?.texto ?? '').trim() === novoMotivo : semComentario(e.payload.args?.texto) === semComentario(c.args.texto)));
       // Missão s_668d turno 60: recompilar depois de regravar o compat.h é o mesmo comando, mas algo mudou. Ação que altera algo depois
       // do envio anterior libera a repetição sem exigir que o modelo conheça o `# de novo`.
       const mudouDepois = antes && ev.some((e) => e.seq > antes.seq && e.type === 'tool.start' && ok.has(e.payload?.call_id) && mudaAlgo(e));

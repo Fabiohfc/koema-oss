@@ -507,3 +507,14 @@ test('terminal_enviar: o mesmo comando depois de uma ação que muda algo (regra
   assert.equal(m.pendente(s), undefined, 'sem nada novo no meio, a repetição volta a ser recusada');
   assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
 });
+
+test('terminal_enviar: o mesmo comando com só um comentário no fim diferente conta como repetição (missão s_668d turno 63)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('make -C ~/mod 2>&1 | head -60 # de novo: troquei o compat.h'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('make -C ~/mod 2>&1 | head -60'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'sem nada novo, tirar o comentário não escapa da trava');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
+  await m.turno(s, envia('make -C ~/mod 2>&1 | head -60 # de novo: troquei o compat.h'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'o mesmo motivo de novo também não escapa');
+});
