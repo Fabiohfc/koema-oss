@@ -24,6 +24,28 @@ import { classificarFalha, fluxoResiliente } from './falhas.mjs';
 
 // Rodada 10C (D512): `controle_total` é o terceiro modo, desligado por padrão, por conversa e com prazo. Só `definirModo` (rota da tela, com
 // o texto exato confirmado) liga; quem decide o que passa sem cartão é `executa`, com as funções de controle.mjs.
+// Leituras simples de um comando de terminal: ls/cat/head/tail com alvos fixos. Devolve null se algum trecho faz outra coisa.
+const VERBOS_LEITURA = { ls: 'ls', cat: 'cat', head: 'head', tail: 'tail' };
+function leiturasDoComando(texto) {
+  if (/# de novo:/.test(texto) || /[|><`$]/.test(texto)) return null;
+  const alvos = [];
+  for (const parte of String(texto).split(/;|&&/).map((x) => x.trim()).filter(Boolean)) {
+    const [verbo, ...resto] = parte.split(/\s+/);
+    if (verbo === 'echo') continue;
+    const tipo = VERBOS_LEITURA[verbo]; if (!tipo) return null;
+    const caminhos = resto.filter((t) => !t.startsWith('-') && !/^\d+$/.test(t)).map((t) => t.replace(/\/+$/, ''));
+    if (!caminhos.length) return null;
+    for (const c of caminhos) alvos.push(`${tipo} ${c}`);
+  }
+  return alvos;
+}
+// cat cobre head e tail do mesmo arquivo; o resto só cobre a si mesmo.
+function leiturasVistas(texto) {
+  const r = new Map();
+  for (const k of leiturasDoComando(String(texto ?? '').replace(/# de novo:.*$/, '')) ?? []) { r.set(k, 1); if (k.startsWith('cat ')) { r.set('head' + k.slice(3), 1); r.set('tail' + k.slice(3), 1); } }
+  return r;
+}
+
 export const MODOS = Object.freeze(['leitura', 'escrita_aprovada', 'controle_total']);
 const ESCREVE = (modo) => modo === 'escrita_aprovada' || modo === 'controle_total';
 // Só pré-imagens já conferidas pelo Desfazer ou pela rejeição de um arquivo.
@@ -790,6 +812,13 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       const ev = s.log.eventos(), ok = new Set(ev.filter((e) => e.type === 'tool.end' && e.payload?.ok).map((e) => e.payload.call_id));
       const antes = ev.find((e) => e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal && String(e.payload.args?.texto ?? '').trim() === c.args.texto.trim());
       if (antes) return nega(`esse mesmo comando já foi enviado a ${c.args.terminal} no turno ${antes.turn} e rodou; a saída já foi lida. Confira os achados no [ESTADO] e avance para o próximo passo. Se precisa rodar de novo porque algo mudou, acrescente ao fim "# de novo: <o que mudou>".`, 409);
+      // Missão s_668d (seq 1367): a mesma leitura com outra forma (ordem, head -60 em vez de cat) escapava da trava exata.
+      const alvos = leiturasDoComando(c.args.texto);
+      if (alvos?.length) {
+        const vistos = new Map();
+        for (const e of ev) if (e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal) for (const k of leiturasVistas(e.payload.args?.texto).keys()) if (!vistos.has(k)) vistos.set(k, e.turn);
+        if (alvos.every((k) => vistos.has(k))) return nega(`tudo o que esse comando lê já passou pelo terminal ${c.args.terminal} (turno ${Math.max(...alvos.map((k) => vistos.get(k)))}): ${alvos.map((k) => k.replace(/^\w+ /, '')).join(', ')}. Anote o que importa com tarefas.achado e avance. Se a saída saiu da tela, leia só o trecho que falta (grep -n, sed -n 'a,bp'); se algo mudou, acrescente "# de novo: <o que mudou>".`, 409);
+      }
     }
     // Onda 3: no modo plano não há escrita, aprovada ou não. E turno sem plano que já pediu `planoEscritas` escritas passa a exigir plano.
     if (p.plano.fase === 'planejando') return nega('modo plano: só leitura até a pessoa aprovar o plano na tela', 403);

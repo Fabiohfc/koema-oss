@@ -419,6 +419,23 @@ test('bypass: terminal e criar pendência passam sem cartão; caminho de control
 });
 
 // Missão s_668d (turno 26): o modelo pediu cartão para o MESMO `ls` do turno 25, depois da compactação. Repetição exata não vira cartão.
+test('terminal_enviar: leitura cujos alvos já passaram pelo terminal é recusada sem cartão (missão s_668d seq 1367)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('cat ~/m/build.cmd; echo ---; ls -la ~/m/release ~/m/tools/'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  m.term.tmux.length = 0;
+  await m.turno(s, envia('ls -la ~/m/tools ~/m/release; echo ---; head -60 ~/m/build.cmd'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'releitura com outra forma não pede cartão');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já passou pelo terminal/);
+  assert.equal(m.enviados().length, 0);
+  await m.turno(s, envia('ls -la ~/m/src; head -60 ~/m/build.cmd'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'alvo novo (src) pede cartão normal'); respondeAprov(m.h, m.pendente(s).id, { escolha: 'negar' }); await m.h.espera(s);
+  await m.turno(s, envia('head -20 ~/m/README.md'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'head de arquivo ainda não lido pede cartão'); respondeAprov(m.h, m.pendente(s).id, { escolha: 'negar' }); await m.h.espera(s);
+  await m.turno(s, envia('grep -n coop ~/m/build.cmd'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'grep (trecho específico) não é barrado');
+});
+
 test('terminal_enviar: comando idêntico a um já enviado nesta conversa é recusado sem cartão; `# de novo:` libera', async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');
   await m.turno(s, envia('ls -la ~/x'), [diz('ok')]);
