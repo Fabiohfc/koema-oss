@@ -821,7 +821,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         c.alvo = prep.real ?? null;
         const a = aprov.pedir({ sessao: s.id, turno, call_id: c.id, ferramenta: c.name, texto: prep.resumo, escolhas, externas: p.fontes_externas });
         c.pedido = a.id;
-        s.log.acrescenta('approval.ask', { id: a.id, call_id: c.id, ferramenta: c.name, resumo: a.resumo, escolhas, expira: a.expira, externas: p.fontes_externas, ...(emControle ? { motivo_cartao: prep.livre ?? (modCartao ? `o mod "${modCartao.mod}" exige cartão` : 'fora do plano aprovado') } : {}), ...(modCartao ? { mod: { id: modCartao.mod, texto: modCartao.texto, confirmar: modCartao.confirmar === true } } : {}), ...(plano ? { plano: plano.id, fora_do_plano: fora } : {}), ...(regra?.esgotada ? { regra_esgotada: regra.esgotada.id } : {}) }, { turno });
+        s.log.acrescenta('approval.ask', { id: a.id, call_id: c.id, ferramenta: c.name, resumo: a.resumo, escolhas, expira: a.expira, externas: p.fontes_externas, ...(emControle ? { motivo_cartao: prep.livre ?? (typeof modCartao === 'string' ? modCartao : modCartao ? `o mod "${modCartao.mod}" exige cartão` : 'fora do plano aprovado') } : {}), ...(modCartao && typeof modCartao === 'object' ? { mod: { id: modCartao.mod, texto: modCartao.texto, confirmar: modCartao.confirmar === true } } : {}), ...(plano ? { plano: plano.id, fora_do_plano: fora } : {}), ...(regra?.esgotada ? { regra_esgotada: regra.esgotada.id } : {}) }, { turno });
         s.timer = setTimeout(() => { try { venceAprovacoes(); } catch { /* o próximo pedido de leitura fecha */ } }, L.prazoAprovacaoMs + 20);
         s.timer.unref?.();
         return 'aguarda';

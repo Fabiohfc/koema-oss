@@ -86,6 +86,7 @@ test('escrita em retomada automática pede cartão novo mesmo com concessão de 
   assert.notEqual(segundo.id, primeiro.id); assert.equal(fs.existsSync(path.join(m.raiz, 'segundo.txt')), false);
   const ask = m.eventos().find(e => e.type === 'approval.ask' && e.payload.id === segundo.id);
   assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === ask.turn && e.payload.cliente?.id === 'continua_auto'));
+  assert.equal(ask.payload.mod, undefined, 'retomada não é mod: cartão não pode dizer O mod ""'); // missão s_668d seq 1287
   m.resposta(segundo.id, 'uma_vez'); await m.aguarda();
   assert.equal(fs.readFileSync(path.join(m.raiz, 'segundo.txt'), 'utf8'), 'conteúdo\n');
 });
