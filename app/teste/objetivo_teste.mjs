@@ -94,6 +94,29 @@ test('juiz não encolhe o objetivo: pede o próximo passo e a retomada manda con
   assert.match(msg.payload.text, /Obstáculo não encerra nem encolhe o objetivo/);
 });
 
+test('dois turnos só lendo: a retomada exige ação; um turno só ainda não (missão s_668d turnos 34-36)', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 2 }, roteiro: n => [texto(n % 2 ? 'Só li o README.' : '{"cumprido":false,"motivo":"falta instalar"}')] });
+  m.objetivo(); await m.aguarda();
+  const retomadas = m.eventos().filter(e => e.type === 'message.user' && e.payload.text.startsWith('Continue o objetivo'));
+  assert.equal(retomadas.length, 2);
+  assert.doesNotMatch(retomadas[0].payload.text, /chega de leitura/, 'um turno só lendo ainda não pede ação');
+  assert.match(retomadas[1].payload.text, /Os últimos 2 turnos só leram e anotaram: chega de leitura/);
+});
+
+test('turno que grava arquivo zera a contagem de turnos só lendo', async t => {
+  let passos = 0;
+  const m = mundo(t, { limites: { retomadasMax: 2 }, roteiro: (n, entrada) => {
+    if (!entrada.ferramentas.length) return [texto('{"cumprido":false,"motivo":"falta instalar"}')];
+    passos++;
+    return passos === 2 ? [grava('passo.md')] : [texto('Só li.')];
+  } });
+  m.objetivo(); await m.aguarda();
+  const ap = m.pendente(); if (ap) { m.responde(ap.id, 'uma_vez'); await m.aguarda(); }
+  const retomadas = m.eventos().filter(e => e.type === 'message.user' && e.payload.text.startsWith('Continue o objetivo'));
+  assert.equal(retomadas.length, 2, 'houve retomada depois do turno que gravou');
+  for (const r of retomadas) assert.doesNotMatch(r.payload.text, /chega de leitura/);
+});
+
 test('juiz cumprido fecha objetivo sem retomada', async t => {
   const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: n => [texto(n === 1 ? 'Relatório pronto.' : '{"cumprido":true,"motivo":"pronto"}')] });
   m.objetivo(); await m.aguarda();

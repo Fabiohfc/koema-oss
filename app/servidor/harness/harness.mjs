@@ -35,6 +35,30 @@ function telaLidaDepois(ev, origem, terminal, ok) {
   return tela.trim() ? `${saida.split('\n')[0]}\n${tela.slice(-1500)}\n⟦/EXTERNO⟧` : null;
 }
 
+// Comando de terminal que só lê (cada parte começa por um verbo de leitura). Missão s_668d turnos 34-36: o modelo
+// passou turnos inteiros relendo e anotando sem nenhuma ação rumo ao objetivo.
+const SO_LEITURA = new Set(['ls', 'cat', 'head', 'tail', 'grep', 'egrep', 'rg', 'sed', 'awk', 'du', 'df', 'find', 'wc', 'file', 'stat', 'echo', 'less', 'which', 'pwd', 'tree', 'sort', 'uniq', 'cut', 'nl']);
+function soLeitura(texto) {
+  if (/[>`]|\$\(/.test(texto) || /\bsed\s+-i/.test(texto)) return false;
+  return String(texto).split(/;|&&|\|\||\|/).map((x) => x.trim()).filter(Boolean).every((parte) => SO_LEITURA.has(parte.split(/\s+/)[0]));
+}
+// Quantos turnos seguidos, do último para trás, não fizeram nada além de ler e anotar.
+function turnosSoLendo(ev, ate) {
+  let n = 0;
+  for (let t = ate; t >= 1; t--) {
+    const chamadas = ev.filter((e) => e.turn === t && e.type === 'tool.start');
+    if (!ev.some((e) => e.turn === t && e.type === 'turn.start')) break;
+    const agiu = chamadas.some((e) => {
+      const nome = e.payload?.name;
+      if (nome === 'terminal_enviar') return !soLeitura(e.payload.args?.texto ?? '');
+      return !['terminal_ler', 'terminal_listar', 'tarefas', 'koema_recall', 'quadro', 'perguntar', 'propor_plano'].includes(nome) && !/listar|ler$/.test(nome ?? '');
+    });
+    if (agiu) break;
+    n++;
+  }
+  return n;
+}
+
 // Leituras simples de um comando de terminal: ls/cat/head/tail com alvos fixos. Devolve null se algum trecho faz outra coisa.
 const VERBOS_LEITURA = { ls: 'ls', cat: 'cat', head: 'head', tail: 'tail' };
 function leiturasDoComando(texto) {
@@ -1211,7 +1235,9 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       else if ((s.retomadasAuto || 0) < (L.retomadasMax ?? 5)) {
         const tentativa = s.retomadasAuto = (s.retomadasAuto || 0) + 1;
         if (ocupado === s.id) ocupado = null;
-        iniciaRetomada(s, `Continue o objetivo: ${objetivo.proximo}. Falta: ${motivo}${LEMBRA_ACHADOS}${PERSISTE}`, tentativa);
+        const lendo = turnosSoLendo(s.log.eventos(), turno);
+        const agir = lendo >= 2 ? ` Os últimos ${lendo} turnos só leram e anotaram: chega de leitura. O próximo passo tem de ser uma ação que muda algo rumo ao objetivo (copiar, instalar, criar, configurar, executar); se faltar um dado, siga com a hipótese mais provável e anote-a.` : '';
+        iniciaRetomada(s, `Continue o objetivo: ${objetivo.proximo}. Falta: ${motivo}${LEMBRA_ACHADOS}${PERSISTE}${agir}`, tentativa);
       } else s.log.acrescenta('task.updated', { estado: 'parou', motivo: `Teto de retomadas atingido: ${motivo}` }, { origem: 'servidor' });
       return { cumprido, motivo };
     } catch (e) {
