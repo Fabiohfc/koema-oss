@@ -1,7 +1,7 @@
 // A forma compacta existe somente no pedido do motor-base local. Log, histórico e releitura não mudam.
 import { mascara } from './contexto/contexto.mjs';
 
-const CAMPOS = ['terminal','rotulo','lancador','pasta','espera_tecla','tela'], OPCIONAIS = ['situacao','aviso']; // situacao/aviso: terminal_ler 1.1.21
+const CAMPOS = ['terminal','rotulo','lancador','pasta','espera_tecla','tela'], OPCIONAIS = ['situacao','aviso','anotar']; // situacao/aviso: terminal_ler 1.1.21
 const MIN_BYTES = 950;
 function reduzir(content, seq) {
   if (typeof content !== 'string' || content.length > 3500 || Buffer.byteLength(content)<MIN_BYTES) return content;

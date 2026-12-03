@@ -70,6 +70,8 @@ export const leiturasDeTerminal = (t) => ({
       const sit = situacao(r);
       return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, situacao: sit,
         ...(sit === 'comando_digitado_sem_rodar' ? { aviso: 'a última linha do prompt tem um comando digitado que NÃO rodou (o shell está parado); para rodar, envie a tecla Enter (terminal_enviar com teclas ["Enter"]); esperar não muda a tela' } : {}),
+        // Comando terminou: a saída some do contexto na compactação; o lembrete vem na hora em que o modelo decide (missão 02/12: mesmo ls 4 vezes).
+        ...(sit === 'pronto_no_prompt' ? { anotar: 'o comando terminou: o que você vai precisar desta saída, anote agora com tarefas.achado (uma linha por fato); o contexto antigo perde as saídas e você não deve rodar isto de novo' } : {}),
         tela: r.tela.join('\n') };
     },
     resumo: (r) => `lido do terminal ${r.terminal} (${ROTULO})` },

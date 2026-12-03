@@ -24,4 +24,6 @@ test('shell parado: comando digitado sem Enter vira aviso e a leitura não esper
   const pronto = await ler({ terminal: 'kapp-a', esperar_ms: 5000 });
   assert.equal(pronto.situacao, 'pronto_no_prompt');
   assert.equal(pronto.aviso, undefined);
+  assert.match(pronto.anotar, /tarefas\.achado/, 'comando terminado lembra de anotar (missão 02/12: mesmo ls 4 vezes)');
+  assert.equal(r.anotar, undefined, 'comando ainda digitado não pede anotação');
 });

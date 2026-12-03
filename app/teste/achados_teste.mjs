@@ -29,3 +29,11 @@ test('achado anotado pelo modelo fica no registro e aparece no [ESTADO]; achado 
   assert.match(estado, /Achados anotados por você \(1; confira aqui antes de repetir uma leitura\)/);
   assert.match(estado, /não há mod coop pronto/);
 });
+
+test('[ESTADO] lista os comandos já enviados ao terminal, com turno e seq, para o modelo ver a repetição', () => {
+  const ev = [{ session_id: 's', seq: 1, turn: 1, type: 'message.user', payload: { text: 'x' } },
+    { session_id: 's', seq: 2, turn: 1, type: 'side.effect', payload: { tipo: 'terminal', texto: 'kapp-1: ls -la ~/coop-anything/ [Enter]' } }];
+  const estado = textoFixado(fixado(ev));
+  assert.match(estado, /Já enviado ao terminal nesta conversa \(1;/);
+  assert.match(estado, /turno 1 \(seq 2\): kapp-1: ls -la ~\/coop-anything\//);
+});
