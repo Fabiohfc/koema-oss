@@ -3,6 +3,16 @@
 // Mora fora de servidor/harness de propósito: o harness não executa processo; recebe isto pronto em `efeitos.terminais` (e as leituras em `leitura`).
 import { ler as lerSessao, TECLAS, NOME } from './sessao.mjs';
 import { recusa } from './comum.mjs';
+import fs from 'node:fs';
+
+// Sistema da máquina para o modelo escolher o comando certo (missão s_668d seq 2478: apt-cache num Fedora). Lido uma vez.
+const GERENCIADORES = ['dnf', 'apt', 'pacman', 'zypper', 'apk', 'brew'];
+export function sistemaDaMaquina({ io = fs, plataforma = process.platform, caminho = process.env.PATH || '' } = {}) {
+  if (plataforma !== 'linux') return { nome: plataforma };
+  const nome = (/^PRETTY_NAME="?([^"\n]*)/m.exec((() => { try { return io.readFileSync('/etc/os-release', 'utf8'); } catch { return ''; } })()) || [])[1] || 'Linux';
+  const pacotes = GERENCIADORES.find((g) => caminho.split(':').some((d) => { try { return io.statSync(`${d}/${g}`).isFile(); } catch { return false; } }));
+  return { nome, ...(pacotes ? { pacotes } : {}) };
+}
 
 export const ROTULO = 'aberto por você no app';
 // Medido (10C, tmux de verdade): `list-sessions` devolve o painel ativo de CADA sessão. Logo depois de a sessão nascer, a pasta atual ainda
@@ -41,8 +51,11 @@ export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = n
 }
 
 // Estado do terminal pela tela + programa em primeiro plano: shell parado com prompt vazio = pronto; com texto depois do prompt = digitado sem rodar.
+// Pedido de senha na última linha: o app nunca digita senha (missão s_668d, noite 03/12: sudo dnf esperou senha sem ninguém).
+const SENHA = /(^\[sudo\] |^)(password|senha)[^:]*:\s*$/i;
 const SHELLS = /^-?(bash|zsh|fish|sh|dash)$/, PROMPT = /^[\w.-]+@[\w.-]+:[^\n]*?[$#] ?/;
 export function situacao(r) {
+  if (SENHA.test(String((r?.tela || []).findLast((l) => String(l).trim()) || '').trim())) return 'pede_senha';
   if (!SHELLS.test(String(r?.comando || ''))) return 'rodando';
   const linhas = r.tela || [], i = linhas.findLastIndex((l) => PROMPT.test(l));
   if (i < 0) return 'desconhecida';
@@ -53,6 +66,7 @@ export function situacao(r) {
 // Textos fixos do app por situação: o harness os põe FORA do envelope de conteúdo externo (notaSistema).
 const NOTAS = Object.freeze({
   comando_digitado_sem_rodar: 'a última linha do prompt tem um comando digitado que NÃO rodou (o shell está parado); para rodar, envie a tecla Enter (terminal_enviar com teclas ["Enter"]); esperar não muda a tela',
+  pede_senha: 'o terminal está pedindo uma senha, e o app nunca digita senha. Envie teclas ["C-c"]; depois peça ao dono com perguntar, passando o comando exato para ele rodar (ele digita a senha), ou instale sem sudo numa pasta do usuário (~/.local, pip install --user, tarball)',
   sem_mudar: 'o comando segue rodando mas a tela não muda há mais de 45 s: pode estar esperando uma resposta que não aparece (pergunta [y/N] engolida por | head, paginador, senha). Envie teclas ["C-c"] e rode de novo sem o pipe e em modo não interativo (-y, --assumeno, --non-interactive), ou siga outro caminho; se for mesmo tarefa longa (compilação, download), espere de novo',
   pronto_no_prompt: 'o comando terminou: o que você vai precisar desta saída, anote agora com tarefas.achado (uma linha por fato); o contexto antigo perde as saídas e você não deve rodar isto de novo',
 });
@@ -64,9 +78,9 @@ const TETO_TELA = 2400;
 const fimDaTela = (t) => t.length <= TETO_TELA ? t : `…(início da tela cortado)\n${t.slice(t.indexOf('\n', t.length - TETO_TELA) + 1 || t.length - TETO_TELA)}`;
 // Tela parada com programa rodando: missão s_668d seq 2555, `dnf info | head` esperava [y/N] invisível e o modelo esperou 30 s em laço.
 const PARADO_MS = 45_000;
-export const leiturasDeTerminal = (t, { agora = Date.now } = {}) => { const vistoEm = new Map(); return {
+export const leiturasDeTerminal = (t, { agora = Date.now, sistema = sistemaDaMaquina } = {}) => { const vistoEm = new Map(); let sis; const maquina = () => (sis ??= sistema()); return {
   terminal_listar: { descricao: `Lista os terminais abertos pelo dono no app (rótulo: "${ROTULO}"), com o que roda em cada um e a pasta atual.`, parametros: {}, obrigatorios: [],
-    roda: async () => ({ terminais: await t.listar() }), resumo: (r) => (r.terminais.length ? `${r.terminais.length} terminal(is) ${ROTULO}: ${r.terminais.map((x) => x.nome).join(', ')}` : `nenhum terminal ${ROTULO}`) },
+    roda: async () => ({ terminais: await t.listar(), sistema: maquina() }), resumo: (r) => (r.terminais.length ? `${r.terminais.length} terminal(is) ${ROTULO}: ${r.terminais.map((x) => x.nome).join(', ')}` : `nenhum terminal ${ROTULO}`) },
   terminal_ler: { notaSistema: (r) => NOTAS[r?.situacao] ?? null, descricao: 'Lê a tela de um terminal aberto pelo dono no app. Após terminal_enviar, use esperar_ms para aguardar saída nova e releia se o comando ainda estiver em andamento. Na resposta, diga de qual terminal leu.',
     parametros: { terminal: { type: 'string', description: 'nome do terminal, como veio de terminal_listar' }, esperar_ms: { type: 'integer', minimum: 0, maximum: 30000, description: 'espera até a tela mudar ou este prazo terminar (máximo 30000 ms)' } }, obrigatorios: ['terminal'],
     roda: async (a) => {
@@ -74,7 +88,7 @@ export const leiturasDeTerminal = (t, { agora = Date.now } = {}) => { const vist
       if (!Number.isInteger(ms) || ms < 0 || ms > 30000) recusa(400, 'esperar_ms deve ser inteiro entre 0 e 30000');
       let r = await t.ler(a?.terminal); const inicial = r.visto, fim = Date.now() + ms;
       // Shell parado no prompt não vai mudar a tela sozinho: esperar só gasta o turno (missão 02/12: 23 leituras, várias de 30 s à toa).
-      const parado = situacao(r) !== 'rodando';
+      const parado = situacao(r) !== 'rodando'; // pede_senha também: esperar não muda a tela
       while (ms && !parado && Date.now() < fim) {
         await new Promise((resolve) => setTimeout(resolve, Math.min(200, Math.max(0, fim - Date.now()))));
         r = await t.ler(a?.terminal);
@@ -85,7 +99,7 @@ export const leiturasDeTerminal = (t, { agora = Date.now } = {}) => { const vist
       let sit = situacao(r);
       if (sit === 'rodando' && antes && antes.visto === r.visto && agora() - antes.desde >= PARADO_MS) sit = 'sem_mudar';
       return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, situacao: sit,
-        ...(sit === 'comando_digitado_sem_rodar' || sit === 'sem_mudar' ? { aviso: NOTAS[sit] } : {}),
+        ...(sit === 'comando_digitado_sem_rodar' || sit === 'sem_mudar' || sit === 'pede_senha' ? { aviso: NOTAS[sit] } : {}), sistema: maquina(),
         // Comando terminou: a saída some do contexto na compactação; o lembrete vem na hora em que o modelo decide (missão 02/12: mesmo ls 4 vezes).
         ...(sit === 'pronto_no_prompt' ? { anotar: NOTAS[sit] } : {}),
         tela: fimDaTela(r.tela.join('\n')) };

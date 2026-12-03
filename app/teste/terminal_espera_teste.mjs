@@ -53,3 +53,19 @@ test('comando rodando com a tela parada por muito tempo vira sem_mudar com saíd
   agora += 1_000;
   assert.equal((await ler({ terminal: 'kapp-a' })).situacao, 'rodando', 'tela mudou: volta a rodando');
 });
+
+test('sudo pedindo senha vira pede_senha: o app não digita senha, manda perguntar ao dono ou instalar sem sudo (missão s_668d, noite 03/12)', async () => {
+  const tela = ['fabiohfc@pc:~$ sudo dnf install -y mingw64-gcc', '[sudo] password for fabiohfc: '];
+  const r = await leiturasDeTerminal({ ler: async () => ({ nome: 'kapp-a', comando: 'sudo', tela, visto: tela.join('\n') }) }).terminal_ler.roda({ terminal: 'kapp-a', esperar_ms: 5000 });
+  assert.equal(r.situacao, 'pede_senha');
+  assert.match(r.aviso, /C-c/);
+  assert.match(r.aviso, /perguntar/);
+  assert.match(r.aviso, /~\/\.local/);
+});
+
+test('terminal informa o sistema e o gerenciador de pacotes (missão s_668d seq 2478: apt-cache num Fedora)', async () => {
+  const sistema = { nome: 'Fedora Linux 45', pacotes: 'dnf' };
+  const L = leiturasDeTerminal({ ler: async () => ({ nome: 'kapp-a', comando: 'bash', tela: ['fabiohfc@pc:~$ '], visto: 'x' }), listar: async () => [] }, { sistema: () => sistema });
+  assert.deepEqual((await L.terminal_ler.roda({ terminal: 'kapp-a' })).sistema, sistema);
+  assert.deepEqual((await L.terminal_listar.roda()).sistema, sistema);
+});

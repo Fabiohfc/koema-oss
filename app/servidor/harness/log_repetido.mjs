@@ -1,13 +1,13 @@
 // A forma compacta existe somente no pedido do motor-base local. Log, histórico e releitura não mudam.
 import { mascara } from './contexto/contexto.mjs';
 
-const CAMPOS = ['terminal','rotulo','lancador','pasta','espera_tecla','tela'], OPCIONAIS = ['situacao','aviso','anotar']; // situacao/aviso: terminal_ler 1.1.21
+const CAMPOS = ['terminal','rotulo','lancador','pasta','espera_tecla','tela'], OPCIONAIS = ['situacao','aviso','anotar']; // situacao/aviso: terminal_ler 1.1.21; sistema (objeto): 1.1.45
 const MIN_BYTES = 950;
 function reduzir(content, seq) {
   if (typeof content !== 'string' || content.length > 3500 || Buffer.byteLength(content)<MIN_BYTES) return content;
   let d;
   try { d=JSON.parse(content); } catch { return content; }
-  if(!d || Array.isArray(d) || !Object.keys(d).every(k=>CAMPOS.includes(k)||OPCIONAIS.includes(k)&&typeof d[k]==='string') ||
+  if(!d || Array.isArray(d) || !Object.keys(d).every(k=>CAMPOS.includes(k)||OPCIONAIS.includes(k)&&typeof d[k]==='string'||k==='sistema'&&d[k]&&typeof d[k]==='object') ||
     !CAMPOS.every(k=>Object.hasOwn(d,k)&&typeof d[k]===(k==='espera_tecla'?'boolean':'string')) ||
     JSON.stringify(d)!==content || d.tela.includes('\r')) return content;
   const linhas=d.tela.split('\n'), colapsadas=[], grupos=[];
