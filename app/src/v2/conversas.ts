@@ -548,8 +548,7 @@ export async function ligaControle(prazo: string, bypass = false) {
     const previa = await pede('modo', { sessao: loja.id, modo: 'controle_total', prazo, bypass });
     if (previa.status !== 428 || !previa.d.resumo) return void avisa(frase(previa), true);
     const [titulo, ...linhas] = previa.d.resumo.split('\n');
-    const nome = bypass ? 'o modo sem cartão (bypass)' : 'o Controle total';
-    if (await confirma({ titulo: `Ligar ${nome}?`, linhas: [titulo, ...linhas], rotulo: bypass ? 'Ligar sem cartão' : 'Ligar Controle total', perigo: true })) await age('modo', { modo: 'controle_total', prazo, bypass, confirmacao: previa.d.resumo });
+    if (await confirma({ titulo: bypass ? 'Ligar o modo sem cartão (bypass)?' : 'Ligar o Controle total?', linhas: [titulo, ...linhas], rotulo: bypass ? 'Ligar sem cartão' : 'Ligar Controle total', perigo: true })) await age('modo', { modo: 'controle_total', prazo, bypass, confirmacao: previa.d.resumo });
 }
 export const relerConversa = () => void atualiza();
 export async function desligaControle() { const r = await age('controle/encerrar', { motivo: 'dono' }); if (r.ok) avisa('Controle total desligado: a conversa voltou ao modo anterior.'); }
