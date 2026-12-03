@@ -35,3 +35,21 @@ test('tela longa: a leitura cabe no teto de saída e mantém o FIM da tela, onde
   assert.match(r.tela, /setup-copy\.ps1/, 'a saída do último comando sobrevive');
   assert.match(r.tela, /^…/, 'o corte do início fica marcado');
 });
+
+test('comando rodando com a tela parada por muito tempo vira sem_mudar com saída (missão s_668d seq 2555: pergunta do dnf engolida por | head)', async () => {
+  let agora = 1_000_000;
+  const tela = ['fabiohfc@pc:~$ dnf info mingw64-gcc 2>&1 | head -15', 'Importing OpenPGP key 0x6C4660E4:'];
+  const ler = leiturasDeTerminal({ ler: async () => ({ nome: 'kapp-a', comando: 'dnf', tela, visto: tela.join('\n') }) }, { agora: () => agora }).terminal_ler.roda;
+  const r1 = await ler({ terminal: 'kapp-a' });
+  assert.equal(r1.situacao, 'rodando');
+  agora += 30_000;
+  assert.equal((await ler({ terminal: 'kapp-a' })).situacao, 'rodando', '30 s parado ainda pode ser tarefa longa');
+  agora += 30_000;
+  const r3 = await ler({ terminal: 'kapp-a' });
+  assert.equal(r3.situacao, 'sem_mudar');
+  assert.match(r3.aviso, /C-c/);
+  assert.match(r3.aviso, /\| head/);
+  tela.push('mais saída');
+  agora += 1_000;
+  assert.equal((await ler({ terminal: 'kapp-a' })).situacao, 'rodando', 'tela mudou: volta a rodando');
+});

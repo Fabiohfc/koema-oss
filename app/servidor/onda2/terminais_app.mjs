@@ -53,6 +53,7 @@ export function situacao(r) {
 // Textos fixos do app por situação: o harness os põe FORA do envelope de conteúdo externo (notaSistema).
 const NOTAS = Object.freeze({
   comando_digitado_sem_rodar: 'a última linha do prompt tem um comando digitado que NÃO rodou (o shell está parado); para rodar, envie a tecla Enter (terminal_enviar com teclas ["Enter"]); esperar não muda a tela',
+  sem_mudar: 'o comando segue rodando mas a tela não muda há mais de 45 s: pode estar esperando uma resposta que não aparece (pergunta [y/N] engolida por | head, paginador, senha). Envie teclas ["C-c"] e rode de novo sem o pipe e em modo não interativo (-y, --assumeno, --non-interactive), ou siga outro caminho; se for mesmo tarefa longa (compilação, download), espere de novo',
   pronto_no_prompt: 'o comando terminou: o que você vai precisar desta saída, anote agora com tarefas.achado (uma linha por fato); o contexto antigo perde as saídas e você não deve rodar isto de novo',
 });
 
@@ -61,7 +62,9 @@ const NOTAS = Object.freeze({
 // comando). Missão s_668d seq 1507: README longo na tela, a saída do ls/file nova ficava cortada e o modelo relia em laço.
 const TETO_TELA = 2400;
 const fimDaTela = (t) => t.length <= TETO_TELA ? t : `…(início da tela cortado)\n${t.slice(t.indexOf('\n', t.length - TETO_TELA) + 1 || t.length - TETO_TELA)}`;
-export const leiturasDeTerminal = (t) => ({
+// Tela parada com programa rodando: missão s_668d seq 2555, `dnf info | head` esperava [y/N] invisível e o modelo esperou 30 s em laço.
+const PARADO_MS = 45_000;
+export const leiturasDeTerminal = (t, { agora = Date.now } = {}) => { const vistoEm = new Map(); return {
   terminal_listar: { descricao: `Lista os terminais abertos pelo dono no app (rótulo: "${ROTULO}"), com o que roda em cada um e a pasta atual.`, parametros: {}, obrigatorios: [],
     roda: async () => ({ terminais: await t.listar() }), resumo: (r) => (r.terminais.length ? `${r.terminais.length} terminal(is) ${ROTULO}: ${r.terminais.map((x) => x.nome).join(', ')}` : `nenhum terminal ${ROTULO}`) },
   terminal_ler: { notaSistema: (r) => NOTAS[r?.situacao] ?? null, descricao: 'Lê a tela de um terminal aberto pelo dono no app. Após terminal_enviar, use esperar_ms para aguardar saída nova e releia se o comando ainda estiver em andamento. Na resposta, diga de qual terminal leu.',
@@ -77,12 +80,15 @@ export const leiturasDeTerminal = (t) => ({
         r = await t.ler(a?.terminal);
         if (r.visto !== inicial) break;
       }
-      const sit = situacao(r);
+      const antes = vistoEm.get(r.nome);
+      if (!antes || antes.visto !== r.visto) vistoEm.set(r.nome, { visto: r.visto, desde: agora() });
+      let sit = situacao(r);
+      if (sit === 'rodando' && antes && antes.visto === r.visto && agora() - antes.desde >= PARADO_MS) sit = 'sem_mudar';
       return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, situacao: sit,
-        ...(sit === 'comando_digitado_sem_rodar' ? { aviso: NOTAS[sit] } : {}),
+        ...(sit === 'comando_digitado_sem_rodar' || sit === 'sem_mudar' ? { aviso: NOTAS[sit] } : {}),
         // Comando terminou: a saída some do contexto na compactação; o lembrete vem na hora em que o modelo decide (missão 02/12: mesmo ls 4 vezes).
         ...(sit === 'pronto_no_prompt' ? { anotar: NOTAS[sit] } : {}),
         tela: fimDaTela(r.tela.join('\n')) };
     },
     resumo: (r) => `lido do terminal ${r.terminal} (${ROTULO})` },
-});
+}; };
