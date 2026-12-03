@@ -260,13 +260,21 @@ function digesto(evs, ix, abreviar = curto) {
     return `turno ${t} [seq ${es[0].seq}–${es.at(-1).seq}] ${partes.join(' · ')}`;
   });
 }
+// 1.1.29: no orçamento enxuto o índice guarda só as linhas mais novas até `max` caracteres; o índice da sessão inteira crescia sem
+// teto (missão, turno 20: 10,6 mil) e não deixava caber a tela recém-lida.
+function recentes(linhas, max, de) {
+  if (!max) return linhas;
+  const fica = []; let usado = 0;
+  for (let i = linhas.length - 1; i >= 0 && usado + linhas[i].length <= max; i--) { fica.unshift(linhas[i]); usado += linhas[i].length + 1; }
+  return fica.length < linhas.length ? [`(turnos mais antigos do índice recolhidos; seq ${de} em diante continua no log: sessao_ler com de_seq e ate_seq, ou busca)`, ...fica] : fica;
+}
 function textoResumos(eventos, segs, cfg, abreviar) {
   const ix = indice(eventos), sessao = eventos[0]?.session_id, blocos = [];
   let usado = 0;
   for (let i = segs.length - 1; i >= 0; i--) { // do mais novo para o mais antigo: o que não couber vira uma linha de ponteiro
     const s = segs[i], evs = eventos.slice(s.de - 1, s.ate);
     let t = (s.nivel === 'B' ? [`Resumo narrativo de seq ${s.de}–${s.ate} (escrito pelo modelo; não é registro de aprovação):`, s.texto, 'Índice do trecho:', ...digesto(evs, ix, abreviar)]
-      : s.nivel === 'D' ? [`Índice de seq ${s.de}–${s.ate}:`, ...digesto(evs, ix, abreviar)]
+      : s.nivel === 'D' ? [`Índice de seq ${s.de}–${s.ate}:`, ...recentes(digesto(evs, ix, abreviar), cfg.indiceMax, s.de)]
       : [`Transcrito de seq ${s.de}–${s.ate}${s.nivel === 'A' ? ' (saídas de ferramenta em uma linha)' : ''}:`, ...evs.map((e) => linha(e, ix, s.nivel, abreviar)).filter(Boolean)]).join('\n');
     // Trecho de sessão que já tinha lido conteúdo externo volta inteiro dentro do envelope de externo (C1).
     if (s.externo) t = envelopeFixo(t, `resumo:${s.fontes.join('.')}`, `${sessao}:${s.seq}`);
@@ -537,7 +545,7 @@ export function montar(eventos, sistema, cfg = PADRAO, { projetarLogs = false } 
   const chamadas = new Map();
   const abreviar = projetarLogs ? curtoMascarado : curto;
   const orçamento = eventos.findLast(evento => evento.type === 'model.context_budget')?.payload;
-  if (orçamento) cfg = { ...cfg, tetoResumos: Math.min(cfg.tetoResumos, orçamento.tetoResumos), listas: Math.min(cfg.listas, orçamento.listas) };
+  if (orçamento) cfg = { ...cfg, tetoResumos: Math.min(cfg.tetoResumos, orçamento.tetoResumos), listas: Math.min(cfg.listas, orçamento.listas), ...(orçamento.enxuto ? { indiceMax: 4000 } : {}) };
   const segs = segmentos(eventos), corte = segs.at(-1)?.ate ?? 0, m = [{ role: 'system', content: sistema + REGRAS + (cfg.entregaAtiva ? REGRA_LEMBRANCAS : '') + (cfg.livro ? REGRA_LIVRO : '') }];
   if (segs.length) m.push({ role: 'user', content: mascara(textoResumos(eventos, segs, cfg, abreviar)) });
   for (const e of eventos) {
