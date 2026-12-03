@@ -59,3 +59,17 @@ test('nota do app (Enter / anotar) chega ao modelo FORA do envelope de conteúdo
   assert.match(saida.slice(nota), /anote agora com tarefas\.achado/);
   assert.ok(!saida.slice(nota).includes('saida do ls'), 'nada da tela na nota');
 });
+
+// Missão s_668d (turnos 26-27): a compactação levou a resposta do dono à pergunta e o modelo perguntou de novo duas vezes.
+test('[ESTADO] traz as respostas do dono às perguntas do modelo (sobrevivem à compactação)', () => {
+  const ev = [{ session_id: 's', seq: 1, turn: 1, type: 'message.user', payload: { text: 'x' } },
+    { session_id: 's', seq: 2, turn: 1, type: 'question.ask', payload: { id: 'q1', call_id: 'c1', pergunta: 'Clono o repo alpha?', opcoes: ['Clonar', 'Não'] } },
+    { session_id: 's', seq: 3, turn: 1, type: 'question.reply', payload: { id: 'q1', call_id: 'c1', by: 'fabio-tela', texto: 'Clonar e instalar o repo alpha', opcao: 1 } },
+    { session_id: 's', seq: 4, turn: 1, type: 'question.ask', payload: { id: 'q2', call_id: 'c2', pergunta: 'E o build?' } },
+    { session_id: 's', seq: 5, turn: 1, type: 'question.reply', payload: { id: 'q2', call_id: 'c2', by: 'prazo' } }];
+  const estado = textoFixado(fixado(ev));
+  assert.match(estado, /Respostas da pessoa às suas perguntas \(2;/);
+  assert.match(estado, /turno 1 \(seq 2\): "Clonar e instalar o repo alpha"/);
+  assert.match(estado, /turno 1 \(seq 4\): sem resposta no prazo/);
+  assert.match(estado, /seq 2\): Clono o repo alpha\?/);
+});

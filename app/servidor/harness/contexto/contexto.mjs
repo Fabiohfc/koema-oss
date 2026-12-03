@@ -170,6 +170,7 @@ export function fixado(eventos, cfg = PADRAO, abreviar = curto) {
   const p = projetar(eventos), ix = indice(eventos), ask = new Map(), memoria = [], achados = [], enviados = [];
   for (const e of eventos) {
     if (e.type === 'approval.ask') ask.set(e.payload.id, e.seq);
+    else if (e.type === 'question.ask') ask.set(e.payload.id, e.seq);
     else if (e.type === 'todo.note') achados.push({ seq: e.seq, turno: e.turn, texto: String(e.payload?.texto ?? '') });
     else if (e.type === 'side.effect' && e.payload?.tipo === 'terminal') enviados.push({ seq: e.seq, turno: e.turn, texto: abreviar(String(e.payload.texto ?? ''), 200) });
     else if (e.type === 'tool.start' && cfg.ferramentasMemoria.includes(e.payload.name)) memoria.push({ seq: e.seq, ferramenta: e.payload.name, consulta: abreviar(e.payload.args, 120) });
@@ -183,6 +184,8 @@ export function fixado(eventos, cfg = PADRAO, abreviar = curto) {
     tarefas: p.tarefas.map((t) => ({ n: t.n, texto: t.texto, estado: t.estado })),
     modo: p.modo, contaminada: p.contaminada, fontes_externas: p.fontes_externas, concessoes: p.concessoes,
     pedido_atual: pedido ? { seq: pedido.seq, turno: pedido.turno, texto: pedido.texto } : null,
+    // Missão s_668d: a resposta do dono à pergunta saía do contexto na compactação e o modelo perguntava de novo.
+    perguntas: p.perguntas.filter((q) => q.estado !== 'pendente').map((q) => ({ seq: ask.get(q.id), turno: q.turno, pergunta: abreviar(q.pergunta, 200), estado: q.estado, resposta: q.resposta })),
     aprovacoes: p.aprovacoes.map((a) => ({ seq: ask.get(a.id), turno: a.turno, ferramenta: a.ferramenta, pedido: abreviar(ix.args.get(a.call_id), 200), resposta: a.estado, por: a.por })),
     arquivos: p.turnos.flatMap((t) => t.arquivos.map((a) => ({ turno: t.turno, caminho: a.caminho, acao: a.existia ? 'substituído' : 'criado', bytes: a.bytes_depois, desfeito: t.desfeito }))),
     pendencias: p.turnos.flatMap((t) => t.nao_desfaz.map((x) => ({ turno: t.turno, tipo: x.tipo, texto: x.texto }))),
@@ -217,9 +220,11 @@ export function textoFixado(f, cfg = PADRAO) {
   }
   if (tarefas.length) l.push(`Tarefas: ${conta('feita')} feita(s), ${conta('em_andamento')} em andamento${tarefas.some((t) => t.estado === 'em_andamento') ? ` (nº ${tarefas.find((t) => t.estado === 'em_andamento').n})` : ''}, ${conta('pendente')} pendente(s), ${conta('pulada')} pulada(s). O estado sai do resultado das ferramentas, não de declaração.`);
   if (f.aprovacoes.length) l.push(`Respostas da pessoa a pedidos de escrita, só campos do registro (${f.aprovacoes.length}):`, ...ultimos(f.aprovacoes.map((a) => `turno ${a.turno} (seq ${a.seq}) ${a.ferramenta}: ${RESPOSTA[a.resposta] || a.resposta}${a.por && a.por !== 'fabio-tela' ? ` (${a.por})` : ''}`), cfg.listas).map((x) => (x.startsWith('(+') ? x : `- ${x}`)));
+  if (f.perguntas?.length) l.push(`Respostas da pessoa às suas perguntas (${f.perguntas.length}; valem até ela mudar; não pergunte de novo):`, ...ultimos(f.perguntas.map((q) => `turno ${q.turno} (seq ${q.seq}): ${q.estado === 'respondida' ? JSON.stringify(String(q.resposta ?? '')) : 'sem resposta no prazo'}`), cfg.listas).map((x) => (x.startsWith('(+') ? x : `- ${x}`)));
   l.push(f.pedido_atual ? `Pedido atual da pessoa (seq ${f.pedido_atual.seq}, turno ${f.pedido_atual.turno}):\n${f.pedido_atual.texto}` : 'Pedido atual da pessoa: nenhum.');
   const d = [], lista = (titulo, itens) => { if (itens.length) d.push(`${titulo} (${itens.length}):`, ...ultimos(itens, cfg.listas).map((x) => (x.startsWith('(+') ? x : `- ${x}`))); };
   lista('Aprovações e negativas', f.aprovacoes.map((a) => `turno ${a.turno} (seq ${a.seq}) ${a.ferramenta} ${a.pedido}: ${RESPOSTA[a.resposta] || a.resposta}${a.por && a.por !== 'fabio-tela' ? ` (${a.por})` : ''}`));
+  lista('Suas perguntas à pessoa', (f.perguntas ?? []).map((q) => `turno ${q.turno} (seq ${q.seq}): ${q.pergunta}`));
   lista('Arquivos alterados', f.arquivos.map((a) => `turno ${a.turno}: ${a.acao} ${a.caminho} (${a.bytes} bytes)${a.desfeito ? ' [turno desfeito]' : ''}`));
   lista('Pendências e propostas criadas', f.pendencias.map((x) => `turno ${x.turno}: ${x.tipo === 'pendencia' ? 'pendência' : 'proposta de memória'} "${x.texto}"`));
   lista('Memória consultada (ponteiros)', f.memoria.map((m) => `${m.ferramenta} ${m.consulta} (seq ${m.seq})`));
