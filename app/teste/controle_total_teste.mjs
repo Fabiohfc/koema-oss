@@ -388,6 +388,15 @@ test('terminal_enviar: texto sem `teclas` roda (Enter vai junto e aparece no car
   assert.ok(ask);
 });
 
+// Missão s_668d seq 2605: o modelo local mandou `teclas` como texto JSON ("[\"Enter\"]") e a chamada foi recusada.
+test('terminal_enviar: teclas vindas como texto JSON de lista viram lista', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', teclas: '["Enter"]' })], [diz('ok')]);
+  const a = m.pendente(s); assert.ok(a, 'virou cartão, não recusa');
+  respondeAprov(m.h, a.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.deepEqual(m.enviados().map((x) => x.at(-1)), ['Enter']);
+});
+
 // Missão 02/12 (turno 8): o cartão esperou ~2 min o clique e o turno morreu no "teto de tempo" logo depois do envio aprovado.
 test('tempo esperando o cartão não conta no teto de tempo do turno', async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');

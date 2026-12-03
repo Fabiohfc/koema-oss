@@ -224,6 +224,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     for (const [k, v] of Object.entries(args)) {
       const t = props[k]?.type;
       if ((t === 'integer' || t === 'number') && typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) args[k] = Number(v);
+      // Missão s_668d seq 2605: modelo local manda lista como texto JSON (`teclas: "[\"Enter\"]"`).
+      else if (t === 'array' && typeof v === 'string' && v.trim().startsWith('[')) { const l = tenta(() => JSON.parse(v), null); if (Array.isArray(l)) args[k] = l; }
     }
     return args;
   };
