@@ -455,6 +455,19 @@ test('terminal_enviar: leitura cujos alvos já passaram pelo terminal é recusad
   assert.ok(m.pendente(s), 'grep (trecho específico) não é barrado');
 });
 
+test('terminal_enviar: reler arquivo que uma ação alterou depois da leitura segue para o cartão (missão s_668d turno 68)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('cat ~/mod/src/compat.h'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia("sed -i 's/a/b/' ~/mod/src/compat.h"), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('cat ~/mod/src/compat.h'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'o arquivo mudou: a tela velha não serve, a releitura pede cartão');
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('cat ~/mod/src/compat.h'), [diz('ok')]);
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused')?.payload.motivo ?? '', /já passou pelo terminal|já foi enviado/, 'sem mudança nova, volta a recusar');
+});
+
 test('terminal_enviar: recusa de releitura devolve o que o terminal mostrou depois do comando original (missão s_668d seq 1491)', async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');
   await m.turno(s, envia('ls -la ~/m/release'), [diz('ok')]);
@@ -526,6 +539,16 @@ test('terminal_enviar: tirar o `cd <pasta> &&` do começo não escapa da trava d
   await m.turno(s, envia('make 2>&1 | head -60'), [diz('ok')]);
   assert.equal(m.pendente(s), undefined, 'sem nada novo no meio, é o mesmo comando');
   assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
+});
+
+test('terminal_enviar: heredoc seguido de outro comando vira printf; o comando de depois roda em seguida (missão s_668d turno 69)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia("cd ~/mod && cat > src/compat.h <<'EOF'\n#pragma once\n#define X 1\nEOF\ncat src/compat.h"), [diz('ok')]);
+  const ap = m.pendente(s);
+  assert.ok(ap, 'virou cartão em vez de recusa');
+  respondeAprov(m.h, ap.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const enviado = m.enviados().map((x) => x.at(-1)).find((t) => t.includes('printf'));
+  assert.equal(enviado, "cd ~/mod && printf '%s\\n' '#pragma once' '#define X 1' > src/compat.h; cat src/compat.h");
 });
 
 test("terminal_enviar: heredoc com delimitador entre aspas vira printf de uma linha e segue para o cartão (missão s_668d turno 63)", async () => {

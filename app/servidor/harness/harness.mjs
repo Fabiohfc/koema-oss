@@ -54,10 +54,13 @@ function mudaAlgo(e) {
 // Missão s_668d turno 63: o modelo mandou `cat > src/compat.h << 'EOF' ...` e o terminal só aceita uma linha. Heredoc com delimitador
 // entre aspas (sem expansão) vira o mesmo conteúdo em `printf '%s\n' 'linha' ... > arquivo`; o resto segue recusado com a instrução.
 function heredocEmUmaLinha(texto) {
-  const m = /^((?:[^\n]*?&&\s*)?)cat\s*(>>?)\s*(\S+)\s*<<-?\s*(['"])(\w+)\4\s*\n([\s\S]*?)\n\5\s*$/.exec(String(texto).replace(/\n+$/, ''));
+  // Linhas depois do delimitador são comandos seguintes (missão s_668d turno 69: `EOF\ncat src/compat.h`).
+  const m = /^((?:[^\n]*?&&\s*)?)cat\s*(>>?)\s*(\S+)\s*<<-?\s*(['"])(\w+)\4\s*\n([\s\S]*?)\n\5[ \t]*(?:\n([\s\S]*))?$/.exec(String(texto).replace(/\n+$/, ''));
   if (!m) return null;
   const linhas = m[6].split('\n').map((l) => `'${l.replace(/'/g, `'\\''`)}'`);
-  return `${m[1]}printf '%s\\n' ${linhas.join(' ')} ${m[2]} ${m[3]}`;
+  const depois = (m[7] ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (depois.some((l) => /<</.test(l))) return null;
+  return [`${m[1]}printf '%s\\n' ${linhas.join(' ')} ${m[2]} ${m[3]}`, ...depois].join('; ');
 }
 // Quantos turnos seguidos, do último para trás, não fizeram nada além de ler e anotar.
 function turnosSoLendo(ev, ate) {
@@ -892,8 +895,10 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       const alvos = leiturasDoComando(c.args.texto);
       if (alvos?.length) {
         const vistos = new Map();
-        for (const e of ev) if (e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal) for (const k of leiturasVistas(e.payload.args?.texto).keys()) if (!vistos.has(k)) vistos.set(k, e);
-        if (alvos.every((k) => vistos.has(k))) {
+        for (const e of ev) if (e.type === 'tool.start' && e.payload?.name === 'terminal_enviar' && ok.has(e.payload.call_id) && e.payload.args?.terminal === c.args.terminal) for (const k of leiturasVistas(e.payload.args?.texto).keys()) vistos.set(k, e);
+        // Missão s_668d turno 68: o modelo regravou o compat.h com sed -i e a trava devolveu a tela velha do turno 67. Ação que altera algo depois da leitura a invalida.
+        const valeAinda = (k) => vistos.has(k) && !ev.some((e) => e.seq > vistos.get(k).seq && e.type === 'tool.start' && ok.has(e.payload?.call_id) && mudaAlgo(e));
+        if (alvos.every(valeAinda)) {
           // Missão s_668d (seq 1491): depois da compactação o modelo já não tem a saída; recusar sem devolvê-la o deixa em laço.
           const origens = [...new Set(alvos.map((k) => vistos.get(k)))], telas = origens.map((o) => telaLidaDepois(ev, o, c.args.terminal, ok)).filter(Boolean);
           return nega(`tudo o que esse comando lê já passou pelo terminal ${c.args.terminal} (turno ${Math.max(...origens.map((o) => o.turn))}): ${alvos.map((k) => k.replace(/^\w+ /, '')).join(', ')}. ${telas.length ? `O que o terminal mostrou depois daquele comando está abaixo; anote agora com tarefas.achado o que vai precisar e avance.\n${telas.join('\n')}` : 'Anote o que importa com tarefas.achado e avance.'} Se a saída saiu da tela, leia só o trecho que falta (grep -n, sed -n 'a,bp'); se algo mudou, acrescente "# de novo: <o que mudou>".`, 409);
