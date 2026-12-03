@@ -57,6 +57,7 @@ import { motorLlama, contratoEsforco } from './harness/motor.mjs';
 import { registrar as registrarHarness } from './harness/rotas.mjs';
 import { abrirLog, ID_SESSAO } from './harness/log.mjs';
 import { pastasSincronizadas, kernelMcp, realAteOndeExiste, proibido, nomeProibido } from './harness/ferramentas.mjs';
+import { pastaDasCopias } from './harness/worktree.mjs';
 import { motivoDeEscrita } from './melhorias/protegidos.mjs';
 import { conferirCaixa, rodarNaCaixa } from './areia/areia.mjs'; // onda núcleo 2 (item 1)
 import { registrarTarefas } from './tarefas/tarefa.mjs'; // onda núcleo 2 (item 3)
@@ -1295,7 +1296,7 @@ const HARNESS0 = criarHarnessContinuo({
   ...(ENSAIO_H ? { ...(ENSAIO_H.arrependimentoMs ? { limitesRegra: { arrependimentoMs: ENSAIO_H.arrependimentoMs } } : {}), ...(ENSAIO_H.contexto ? { contexto: ENSAIO_H.contexto } : {}) } : {}),
   controle: { pastas: PASTAS_CONTROLE },
   // Onda 18f (C6): isolamento por tarefa (cópia da pasta de trabalho por conversa); a tela cria, lista e descarta, sempre com confirmação
-  worktree: { pasta: path.join(DADOS, 'worktrees') }, // leitura só confere isolamento existente; escrita continua condicionada no harness
+  worktree: { pasta: pastaDasCopias(DADOS, HOME) }, // leitura só confere isolamento existente; escrita continua condicionada no harness
   // Onda núcleo 1 · memória contínua. Chaves de servidor em <dados>/memoria_continua.json = { "entregaAtiva", "livro", "entreConversas", "lembrarDoHub" }
   // (mudar é por arquivo, nunca pela tela nem pelo modelo; ausente ou torto = o padrão de fábrica, decidido pela prova de memória). As marcas de
   // sigilo vêm daqui: confidencial (a marca durável da conversa), com quem ela fala (fonte escolhida que não é local = fora; erro = fora),
