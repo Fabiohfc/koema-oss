@@ -69,12 +69,16 @@ function empurra(ev, turno) {
 
 // Leituras simples de um comando de terminal: ls/cat/head/tail com alvos fixos. Devolve null se algum trecho faz outra coisa.
 const VERBOS_LEITURA = { ls: 'ls', cat: 'cat', head: 'head', tail: 'tail' };
+// Missão s_668d seq 1909: `ls X 2>&1 | head -20; which proton` escapava da trava; redirecionar o erro e filtrar a saída não muda o que se lê.
+const FILTROS = /^(head|tail|grep|sort|wc|uniq)\b/;
 function leiturasDoComando(texto) {
-  if (/# de novo:/.test(texto) || /[|><`$]/.test(texto)) return null;
+  if (/# de novo:/.test(texto)) return null;
   const alvos = [];
-  for (const parte of String(texto).split(/;|&&/).map((x) => x.trim()).filter(Boolean)) {
+  for (const bruta of String(texto).replace(/\s2>(&1|\/dev\/null)/g, '').split(/;|&&/).map((x) => x.trim()).filter(Boolean)) {
+    const [parte, ...filtros] = bruta.split('|').map((x) => x.trim());
+    if (!filtros.every((f) => FILTROS.test(f)) || /[><`$]/.test(parte)) return null;
     const [verbo, ...resto] = parte.split(/\s+/);
-    if (verbo === 'echo') continue;
+    if (verbo === 'echo' || verbo === 'which') continue;
     const tipo = VERBOS_LEITURA[verbo]; if (!tipo) return null;
     const caminhos = resto.filter((t) => !t.startsWith('-') && !/^\d+$/.test(t)).map((t) => t.replace(/\/+$/, ''));
     if (!caminhos.length) return null;

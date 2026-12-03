@@ -419,6 +419,16 @@ test('bypass: terminal e criar pendência passam sem cartão; caminho de control
 });
 
 // Missão s_668d (turno 26): o modelo pediu cartão para o MESMO `ls` do turno 25, depois da compactação. Repetição exata não vira cartão.
+test('terminal_enviar: releitura com 2>&1, | head e which também é recusada (missão s_668d seq 1909)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('ls ~/jogo; ls ~/m/release'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('ls ~/jogo/ 2>&1 | head -20; echo ===; which proton; ls ~/m/release/ 2>&1'), [diz('ok')]);
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused')?.payload.motivo ?? '', /já passou pelo terminal/);
+  await m.turno(s, envia('ls ~/jogo | xargs rm'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'pipe para comando que não é filtro continua indo ao cartão');
+});
+
 test('terminal_enviar: leitura cujos alvos já passaram pelo terminal é recusada sem cartão (missão s_668d seq 1367)', async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');
   await m.turno(s, envia('cat ~/m/build.cmd; echo ---; ls -la ~/m/release ~/m/tools/'), [diz('ok')]);
