@@ -319,7 +319,7 @@ export function criarRegistro(leitura = {}, { forja = false, mcp = false, caixa 
   const r = Object.create(null);
   for (const [nome, f] of Object.entries(leitura)) {
     if (Object.hasOwn(ESCRITAS, nome) || nome === 'perguntar' || typeof f?.roda !== 'function') throw new Error(`ferramenta de leitura inválida: ${nome}`);
-    r[nome] = Object.freeze({ oculta: f.oculta === true, area: f.area === true, nivel: NIVEL.LEITURA, externo: !LEITURA_INTERNA.includes(nome), descricao: String(f.descricao || ''), parametros: f.parametros || {}, obrigatorios: f.obrigatorios || [], roda: f.roda, resumo: f.resumo });
+    r[nome] = Object.freeze({ oculta: f.oculta === true, area: f.area === true, nivel: NIVEL.LEITURA, externo: !LEITURA_INTERNA.includes(nome), descricao: String(f.descricao || ''), parametros: f.parametros || {}, obrigatorios: f.obrigatorios || [], roda: f.roda, resumo: f.resumo, ...(typeof f.notaSistema === "function" ? { notaSistema: f.notaSistema } : {}) });
   }
   r.perguntar = Object.freeze({ nivel: NIVEL.LEITURA, externo: false, ...PERGUNTAR });
   for (const [nome, f] of Object.entries(ESCRITAS)) if ((!f.rotinaLocal || rotinaLocal) && (!f.capacidades || capacidades) && (!f.soDono || !portatil) && (!f.frenteLocal || frenteLocal) && (!f.forja || forja) && (!f.mcp || mcp) && (!f.caixa || caixa) && (!f.navegador || navegador) && (!f.skill || skill)) r[nome] = Object.freeze({ nivel: NIVEL.ESCRITA_LOCAL, externo: false, ...f, ...(f.capacidades && capacidadesOcultas ? { oculta: true } : {}) });

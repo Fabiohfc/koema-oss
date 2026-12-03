@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { criarHarness } from '../servidor/harness/harness.mjs';
 import { fixado, textoFixado } from '../servidor/harness/contexto/contexto.mjs';
+import { leiturasDeTerminal } from '../servidor/onda2/terminais_app.mjs';
 
 // Missão 02/12: depois da compactação (índice sem saídas) o modelo relia o README nos turnos 9 e 11.
 // `tarefas.achado` grava o fato no registro e ele volta no [ESTADO] em todo pedido.
@@ -36,4 +37,25 @@ test('[ESTADO] lista os comandos já enviados ao terminal, com turno e seq, para
   const estado = textoFixado(fixado(ev));
   assert.match(estado, /Já enviado ao terminal nesta conversa \(1;/);
   assert.match(estado, /turno 1 \(seq 2\): kapp-1: ls -la ~\/coop-anything\//);
+});
+
+test('nota do app (Enter / anotar) chega ao modelo FORA do envelope de conteúdo externo; a tela continua dentro', async t => {
+  const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'nota-app-'));
+  t.after(() => fs.rmSync(casa, { recursive: true, force: true }));
+  const raiz = path.join(casa, 'area'); fs.mkdirSync(raiz);
+  const tela = ['saida do ls', 'eu@pc:~$ '];
+  const leitura = leiturasDeTerminal({ ler: async (nome) => ({ nome, comando: 'bash', tela, visto: tela.join('\n') }) });
+  const roteiro = [[{ tipo: 'chamada', nome: 'terminal_ler', args: JSON.stringify({ terminal: 'kapp-a' }) }], [{ tipo: 'texto', delta: 'fim' }]];
+  let n = 0;
+  const motor = async function* () { for (const p of roteiro[n++] ?? [{ tipo: 'texto', delta: 'fim' }]) yield p; };
+  const h = criarHarness({ dir: path.join(casa, 'estado'), raiz, home: casa, motor, leitura, sincronizadas: { pastas: [], falhas: [] } });
+  const s = h.novaSessao().sessao;
+  h.enviar(s, 'teste'); await h.espera(s);
+  const saida = h.logDe(s).eventos().find(e => e.type === 'tool.end').payload.saida;
+  const nota = saida.indexOf('[nota do app Koema'), fecho = saida.lastIndexOf('⟧');
+  assert.ok(saida.includes('saida do ls'));
+  assert.ok(nota > 0, 'nota presente');
+  assert.ok(nota > saida.lastIndexOf('saida do ls'), 'nota depois do conteúdo da tela');
+  assert.match(saida.slice(nota), /anote agora com tarefas\.achado/);
+  assert.ok(!saida.slice(nota).includes('saida do ls'), 'nada da tela na nota');
 });

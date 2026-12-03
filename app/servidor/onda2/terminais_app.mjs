@@ -50,11 +50,17 @@ export function situacao(r) {
   return depois ? 'comando_digitado_sem_rodar' : 'pronto_no_prompt';
 }
 
+// Textos fixos do app por situação: o harness os põe FORA do envelope de conteúdo externo (notaSistema).
+const NOTAS = Object.freeze({
+  comando_digitado_sem_rodar: 'a última linha do prompt tem um comando digitado que NÃO rodou (o shell está parado); para rodar, envie a tecla Enter (terminal_enviar com teclas ["Enter"]); esperar não muda a tela',
+  pronto_no_prompt: 'o comando terminou: o que você vai precisar desta saída, anote agora com tarefas.achado (uma linha por fato); o contexto antigo perde as saídas e você não deve rodar isto de novo',
+});
+
 // Leituras que entram no registro do harness. A tela de terminal é conteúdo de fora: contamina a sessão e volta em envelope, como toda leitura externa.
 export const leiturasDeTerminal = (t) => ({
   terminal_listar: { descricao: `Lista os terminais abertos pelo dono no app (rótulo: "${ROTULO}"), com o que roda em cada um e a pasta atual.`, parametros: {}, obrigatorios: [],
     roda: async () => ({ terminais: await t.listar() }), resumo: (r) => (r.terminais.length ? `${r.terminais.length} terminal(is) ${ROTULO}: ${r.terminais.map((x) => x.nome).join(', ')}` : `nenhum terminal ${ROTULO}`) },
-  terminal_ler: { descricao: 'Lê a tela de um terminal aberto pelo dono no app. Após terminal_enviar, use esperar_ms para aguardar saída nova e releia se o comando ainda estiver em andamento. Na resposta, diga de qual terminal leu.',
+  terminal_ler: { notaSistema: (r) => NOTAS[r?.situacao] ?? null, descricao: 'Lê a tela de um terminal aberto pelo dono no app. Após terminal_enviar, use esperar_ms para aguardar saída nova e releia se o comando ainda estiver em andamento. Na resposta, diga de qual terminal leu.',
     parametros: { terminal: { type: 'string', description: 'nome do terminal, como veio de terminal_listar' }, esperar_ms: { type: 'integer', minimum: 0, maximum: 30000, description: 'espera até a tela mudar ou este prazo terminar (máximo 30000 ms)' } }, obrigatorios: ['terminal'],
     roda: async (a) => {
       const ms = a?.esperar_ms ?? 0;
@@ -69,9 +75,9 @@ export const leiturasDeTerminal = (t) => ({
       }
       const sit = situacao(r);
       return { terminal: r.nome, rotulo: ROTULO, lancador: r.lancador, pasta: r.pasta, espera_tecla: r.precisa, situacao: sit,
-        ...(sit === 'comando_digitado_sem_rodar' ? { aviso: 'a última linha do prompt tem um comando digitado que NÃO rodou (o shell está parado); para rodar, envie a tecla Enter (terminal_enviar com teclas ["Enter"]); esperar não muda a tela' } : {}),
+        ...(sit === 'comando_digitado_sem_rodar' ? { aviso: NOTAS[sit] } : {}),
         // Comando terminou: a saída some do contexto na compactação; o lembrete vem na hora em que o modelo decide (missão 02/12: mesmo ls 4 vezes).
-        ...(sit === 'pronto_no_prompt' ? { anotar: 'o comando terminou: o que você vai precisar desta saída, anote agora com tarefas.achado (uma linha por fato); o contexto antigo perde as saídas e você não deve rodar isto de novo' } : {}),
+        ...(sit === 'pronto_no_prompt' ? { anotar: NOTAS[sit] } : {}),
         tela: r.tela.join('\n') };
     },
     resumo: (r) => `lido do terminal ${r.terminal} (${ROTULO})` },
