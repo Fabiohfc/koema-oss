@@ -1280,7 +1280,9 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         // Queda no meio do turno (app reiniciou): retoma uma vez; duas quedas seguidas param, para não virar laço de reinício.
         const falhou = (f) => (f?.payload?.reason === 'interrupted' && f.payload.retomada === true) || f?.payload?.reason === 'error';
         // A trava conta só queda por reinício seguida (laço de reinício); erro de turno já tem o juiz e o teto de retomadas.
-        const reiniciou = (f) => f?.payload?.reason === 'interrupted' && f.payload.retomada === true;
+        // Laço = reinício seguido de reinício SEM progresso: turno que concluiu ferramenta e caiu numa instalação não conta (missão 02/12, turnos 10 e 11).
+        const avancou = (f) => ev.some((e) => e.turn === f.turn && e.type === 'tool.end' && e.payload?.ok === true);
+        const reiniciou = (f) => f?.payload?.reason === 'interrupted' && f.payload.retomada === true && !avancou(f);
         const caiu = falhou(ultimo) && !(reiniciou(ultimo) && reiniciou(fins.at(-2))) && !ev.some((e) => e.seq > ultimo.seq && e.type === 'turn.start');
         const semExecutar = aprovado && !ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start');
         if (!caiu && !semExecutar) continue;

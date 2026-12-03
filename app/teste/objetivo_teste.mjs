@@ -207,6 +207,19 @@ test('partida: turno do objetivo interrompido por reinício retoma uma vez; duas
   assert.deepEqual(m.h.retomarObjetivos(), [], 'duas quedas seguidas: não insiste');
 });
 
+test('partida: duas instalações seguidas com trabalho feito em cada turno ainda retomam (só reinício sem progresso trava)', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: () => [texto('Etapa.')] });
+  m.objetivo(); await m.aguarda();
+  const log = m.h.logDe(m.s);
+  const quedaComTrabalho = () => { const turno = m.h.desde(m.s).projecoes.turnos.length + 1;
+    log.acrescenta('turn.start', { modo: 'escrita_aprovada' }, { turno, origem: 'tela' });
+    log.acrescenta('tool.end', { call_id: `c_${turno}_1_1`, ok: true, resumo: 'lido' }, { turno });
+    log.acrescenta('turn.end', { reason: 'interrupted', retomada: true }, { turno }); };
+  quedaComTrabalho(); quedaComTrabalho();
+  const r = m.h.retomarObjetivos(); await m.aguarda();
+  assert.equal(r.length, 1, 'missão 02/12: instalações da 1.1.21 e 1.1.22 seguidas, com progresso, não são laço');
+});
+
 test('turno do objetivo que termina em erro passa pelo juiz e retoma', async t => {
   const m = mundo(t, { limites: { retomadasMax: 1 }, roteiro: n => {
     if (n === 1) throw new Error('falha do motor no meio');
