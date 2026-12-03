@@ -15,7 +15,7 @@ import { criarRegras, lerPerguntarTudo, setPerguntarTudo } from './regras.mjs';
 import { diffLinhas } from './diff.mjs';
 import { itensDaSessao, juntar, LIMITES_CAIXA } from './caixa.mjs';
 import { arvore, trajetoria, trajetoriaMd } from './arvore.mjs';
-import { INTERNAS, SISTEMA_PLANO, LIMITES_PLANO, normalizarPlano, normalizarTarefas, foraDoPlano, trechosExternos, notaDaTela, revisarEvidencias } from './plano.mjs';
+import { INTERNAS, achadoValido, SISTEMA_PLANO, LIMITES_PLANO, normalizarPlano, normalizarTarefas, foraDoPlano, trechosExternos, notaDaTela, revisarEvidencias } from './plano.mjs';
 import { NIVEL, ORIGEM, criarRegistro, conferirRaiz, prepararGravacao, validarGravacaoLogica, gravar, prepararPendencia, prepararMemoria, prepararSkill, kernelMcp, lerQuadroReal, envelope, proibido, normalizarPergunta, LIMITES_PERGUNTA } from './ferramentas.mjs';
 import { ALVOS } from './regras.mjs';
 import { PRAZOS, PASTAS_PADRAO, pastasPermitidas, motivoDoCaminho, classificaEnvio, textoDeLigar, rotaDoComando } from './controle.mjs';
@@ -153,6 +153,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     }
     return args;
   };
+  // Retomada lembra dos achados: o contexto antigo vira índice sem saídas, e o modelo relia o que já tinha lido (missão 02/12).
+  const LEMBRA_ACHADOS = '. Antes de repetir uma leitura, confira os achados anotados no [ESTADO]; ao descobrir algo importante, anote com tarefas.achado.';
   let ocupado = null; // um turno por vez no motor (a GPU atende um pedido de cada vez)
   const arquivoDe = (id) => path.join(dir, 'sessoes', `${id}.jsonl`);
   // Uma leitura física da Agenda pode aquecer o prefixo sem retomar o turno.
@@ -663,7 +665,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       termina(true, { resumo: `plano proposto (${pl.passos.length} passo${pl.passos.length === 1 ? '' : 's'})`, saida: JSON.stringify({ ok: true, feito: 'plano registrado; o turno termina aqui e a pessoa decide na tela' }) });
       return 'plano';
     }
-    const a = c.args, extra = Object.keys(a).filter((k) => !['itens', 'em_andamento', 'pular'].includes(k));
+    const a = c.args, extra = Object.keys(a).filter((k) => !['itens', 'em_andamento', 'pular', 'achado'].includes(k));
     if (extra.length) return nega(`tarefas: argumento não aceito (${curto(extra.join(', '), 80)}). "Feita" não se declara: o estado sai do resultado das ferramentas`, 400);
     if (a.itens != null) {
       if (p.tarefas.some((t) => t.origem === 'plano') && p.plano.fase === 'executando') return nega('a lista de tarefas veio do plano aprovado: quem muda o plano é a pessoa, na tela', 403);
@@ -671,9 +673,11 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     }
     const atual = proj(s).tarefas;
     for (const k of ['em_andamento', 'pular']) if (a[k] != null && (!Number.isInteger(a[k]) || !atual[a[k] - 1] || atual[a[k] - 1].estado === 'feita')) return nega(`tarefas: ${k} tem de ser o número de uma tarefa da lista que não esteja feita`, 400);
+    // Achado: fato que o modelo descobriu e não pode perder na compactação (missão 02/12: README relido nos turnos 9 e 11).
+    if (a.achado != null) { let texto; try { texto = achadoValido(a.achado); } catch (e) { if (!(e instanceof Recusa)) throw e; return nega(e.message, e.status); } s.log.acrescenta('todo.note', { texto }, { turno }); }
     if (a.pular != null) s.log.acrescenta('todo.mark', { n: a.pular, estado: 'pulada' }, { turno });
     if (a.em_andamento != null) s.log.acrescenta('todo.focus', { n: a.em_andamento }, { turno });
-    return termina(true, { resumo: 'tarefas atualizadas', saida: JSON.stringify({ ok: true, tarefas: proj(s).tarefas.map((t) => ({ n: t.n, texto: t.texto, estado: t.estado })) }) });
+    return termina(true, { resumo: a.achado != null && a.itens == null && a.em_andamento == null && a.pular == null ? 'achado anotado' : 'tarefas atualizadas', saida: JSON.stringify({ ok: true, tarefas: proj(s).tarefas.map((t) => ({ n: t.n, texto: t.texto, estado: t.estado })) }) });
   }
 
   async function executa(s, turno, c) {
@@ -1150,7 +1154,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       else if ((s.retomadasAuto || 0) < (L.retomadasMax ?? 5)) {
         const tentativa = s.retomadasAuto = (s.retomadasAuto || 0) + 1;
         if (ocupado === s.id) ocupado = null;
-        iniciaRetomada(s, `Continue o objetivo: ${objetivo.proximo}. Falta: ${motivo}`, tentativa);
+        iniciaRetomada(s, `Continue o objetivo: ${objetivo.proximo}. Falta: ${motivo}${LEMBRA_ACHADOS}`, tentativa);
       } else s.log.acrescenta('task.updated', { estado: 'parou', motivo: `Teto de retomadas atingido: ${motivo}` }, { origem: 'servidor' });
       return { cumprido, motivo };
     } catch (e) {
@@ -1287,7 +1291,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         const semExecutar = aprovado && !ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start');
         if (!caiu && !semExecutar) continue;
         s.retomadasAuto = 0;
-        iniciaRetomada(s, caiu ? `O turno anterior não terminou (${ultimo.payload.reason === 'error' ? `erro: ${String(ultimo.payload.erro || '').slice(0, 160)}` : 'o app reiniciou no meio'}); o que estava em andamento pode não ter terminado. Confira e continue o objetivo: ${obj.proximo}`
+        iniciaRetomada(s, caiu ? `O turno anterior não terminou (${ultimo.payload.reason === 'error' ? `erro: ${String(ultimo.payload.erro || '').slice(0, 160)}` : 'o app reiniciou no meio'}); o que estava em andamento pode não ter terminado. Confira e continue o objetivo: ${obj.proximo}${LEMBRA_ACHADOS}`
           : `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
         return [{ sessao, turno: proj(s).turnos.length }];
       }
