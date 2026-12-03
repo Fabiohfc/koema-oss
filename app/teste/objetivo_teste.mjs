@@ -82,6 +82,18 @@ test('juiz não cumprido retoma com motivo e exige cartão novo apesar da conces
   assert.ok(m.eventos().some(e => e.type === 'turn.start' && e.turn === msg.turn && e.payload.cliente?.id === 'continua_auto'));
 });
 
+test('juiz não encolhe o objetivo: pede o próximo passo e a retomada manda contornar o obstáculo (missão s_668d seq 1682)', async t => {
+  const m = mundo(t, { limites: { retomadasMax: 1 }, roteiro: n => n === 1 ? [texto('Etapa concluída.')] : n === 2 ? [texto('{"cumprido":false,"motivo":"o mod é Windows-only"}')] : [texto('ok')] });
+  m.objetivo(); await m.aguarda();
+  await m.juiz(); await m.aguarda();
+  const pedidoJuiz = JSON.stringify(m.pedidos[1].mensagens);
+  assert.match(pedidoJuiz, /Nunca declare o objetivo impossível/);
+  assert.match(pedidoJuiz, /próximo passo concreto/);
+  const msg = m.eventos().find(e => e.type === 'message.user' && e.payload.text.startsWith('Continue o objetivo'));
+  assert.match(msg.payload.text, /Windows-only/);
+  assert.match(msg.payload.text, /Obstáculo não encerra nem encolhe o objetivo/);
+});
+
 test('juiz cumprido fecha objetivo sem retomada', async t => {
   const m = mundo(t, { limites: { retomadasMax: 0 }, roteiro: n => [texto(n === 1 ? 'Relatório pronto.' : '{"cumprido":true,"motivo":"pronto"}')] });
   m.objetivo(); await m.aguarda();
