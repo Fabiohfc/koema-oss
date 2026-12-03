@@ -344,7 +344,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   }
   // O modo que vale AGORA. Controle total vencido (prazo, reinício, escrita desligada) volta sozinho ao modo anterior, com o motivo no registro.
   const fimDoControle = (p) => p.modo !== 'controle_total' ? null : !partida.escrita ? 'a escrita está desligada nesta instância'
-    : p.controle?.boot !== BOOT ? 'o serviço do app reiniciou' : agora() >= p.controle.ate ? 'o prazo acabou' : null;
+    : p.controle?.boot !== BOOT ? 'o serviço do app reiniciou' : p.controle.ate != null && agora() >= p.controle.ate ? 'o prazo acabou' : null;
   // Ordem do Fábio (26/11, padrão de fábrica): a CONVERSA do dono abre em "escreve com aprovação" (cada escrita pede cartão; ler nunca pede).
   // Quem pede é a rota da tela (`sessao/nova`, ramificar); sessões internas (automações, bots, agentes, importação) seguem nascendo em leitura.
   // Instância sem escrita (só leitura ou raiz recusada) abre sempre em leitura.
@@ -1530,7 +1530,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       if (!Object.hasOwn(PRAZOS, prazo)) recusa(400, `prazo inválido (vale: ${Object.keys(PRAZOS).join(', ')})`);
       const bypass = extra?.bypass === true;
       exigeConfirmacao({ confirmacao: extra?.confirmacao }, bypass ? textoDeLigarBypass({ prazo }) : textoDeLigar({ pastas: ct.pastas, prazo, caixa: Boolean(ef.caixa) }));
-      const ate = agora() + PRAZOS[prazo].ms;
+      const ate = bypass ? null : agora() + PRAZOS[prazo].ms; // pedido do dono 03/12: bypass sem limite de tempo; cai ao fechar a conversa, desligar ou reiniciar o serviço
       s.log.acrescenta('session.meta', { mode: 'controle_total', prazo, ate, anterior: antes === 'controle_total' ? p.controle.anterior : antes, boot: BOOT, pastas: ct.pastas, ...(bypass ? { bypass: true } : {}),
         ...(origem?.id ? { origem: { id: String(origem.id), tipo: String(origem.tipo || '') } } : {}) }, { origem: 'tela' });
       return { sessao: id, modo, prazo, ate, ...(bypass ? { bypass: true } : {}) };

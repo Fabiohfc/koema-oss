@@ -417,6 +417,9 @@ test('bypass: terminal e criar pendência passam sem cartão; caminho de control
   assert.match(String((() => { try { m.h.definirModo(s, 'controle_total', { prazo: '1h', bypass: true }); } catch (e) { return e.extra?.resumo; } })()), /SEM CARTÃO \(bypass\)/);
   assert.equal(liga().bypass, true);
   assert.equal(m.h.desde(s).projecoes.controle.bypass, true);
+  // pedido do dono 03/12: bypass não tem limite de tempo; 30 dias depois continua ligado
+  assert.equal(m.h.desde(s).projecoes.controle.ate, null);
+  m.relogio.t += 30 * 86_400_000; assert.equal(m.h.desde(s).projecoes.modo, 'controle_total');
   await m.turno(s, envia('rm -rf /tmp/qualquer'), [chama('criar_pendencia', { texto: 'pendência sem cartão' })]);
   assert.equal(m.pendente(s), undefined, 'nada ficou esperando cartão');
   assert.ok(m.enviados().some((a) => a.includes('rm -rf /tmp/qualquer')), 'o texto foi ao terminal');

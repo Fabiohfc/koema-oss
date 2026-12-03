@@ -174,11 +174,11 @@ export function classificaEnvio({ texto, teclas, terminal }, { pastas, home = os
 // O texto EXATO que o dono confirma para ligar (padrão `exigeConfirmacao`). Muda a pasta ou o prazo, muda o texto.
 // 1.1.31 (pedido do dono, 02/12): "bypass" = Controle total sem cartão para nada, inclusive terminal, retomada automática e fora do plano.
 // Continua valendo: a jaula de arquivo (caminho de controle, segredo, link, fora da pasta) e mod que exige cartão.
-export const textoDeLigarBypass = ({ prazo }) => [`Ligar o modo SEM CARTÃO (bypass) nesta conversa (${PRAZOS[prazo].nome}${PRAZOS[prazo].teto ? `; no máximo ${PRAZOS[prazo].ms / 3600_000} h, e termina se o serviço do app reiniciar` : ''}).`,
+export const textoDeLigarBypass = ({ prazo }) => [`Ligar o modo SEM CARTÃO (bypass) nesta conversa (${PRAZOS[prazo].nome}; sem limite de tempo, termina se o serviço do app reiniciar).`,
   'A Koema faz sem perguntar tudo o que esta conversa oferece: gravar e editar arquivo, enviar texto e teclas aos terminais do app (o shell roda o que ela digitar), inclusive em retomada automática e fora do plano.',
   'Continua barrado: gravar em caminho de controle (~/.koema, ~/.claude, ~/.ssh e afins), arquivo de segredo, link simbólico e fora da pasta de trabalho; mod que exige cartão continua pedindo.',
   'Risco: se a conversa ler conteúdo de fora com instrução escondida, o modelo pode digitar comando no seu shell sem você ver antes. Tecla enviada a terminal não se desfaz.',
-  'Tudo fica na trajetória. Quando o prazo acabar ou o app reiniciar, a conversa volta sozinha ao modo anterior.'].join('\n');
+  'Tudo fica na trajetória. Quando a conversa fechar, você desligar ou o app reiniciar, a conversa volta sozinha ao modo anterior.'].join('\n');
 
 export const textoDeLigar = ({ pastas, prazo, caixa = false }) => [`Ligar o Controle total nesta conversa (${PRAZOS[prazo].nome}${PRAZOS[prazo].teto ? `; no máximo ${PRAZOS[prazo].ms / 3600_000} h, e termina se o serviço do app reiniciar` : ''}).`,
   'Sem cartão: ler, gravar, editar e mover arquivo de texto dentro de:', ...pastas.map((p) => `- ${p}`),

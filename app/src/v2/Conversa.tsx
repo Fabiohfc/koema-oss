@@ -624,7 +624,7 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
         finally { setPreparando(false); }
     };
     useEsc(aberto, () => setAberto(false));
-    const total = h?.modo === 'controle_total' && h.controle ? h.controle : null, agora = useAgora(20_000), resta = total ? total.ate - agora : 0;
+    const total = h?.modo === 'controle_total' && h.controle ? h.controle : null, agora = useAgora(20_000), resta = !total ? 0 : total.ate == null ? Infinity : total.ate - agora;
     useEffect(() => { if (total && resta <= 0) relerConversa(); }, [total, resta]); // o prazo acabou: o servidor já voltou ao modo anterior, a tela só relê
     const ct = estado?.controle, pastas = (ct?.pastas || []).map(casa).join(' e ') || 'as pastas permitidas';
     const escreve = h?.modo === 'escrita_aprovada', pode = ponteDisponivel && !!estado?.escrita, parada = !h || h.status === 'idle';
@@ -637,7 +637,7 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
         <button onClick={() => setAberto((x) => !x)} aria-expanded={aberto} aria-haspopup="dialog" {...(total ? { 'data-selo-controle': true } : {})} title={total ? 'Controle total ligado nesta conversa: abrir para ver o que libera ou desligar' : 'O que a Koema pode fazer nesta conversa'}
             className={`min-w-0 h-7 -mx-1.5 px-1.5 flex items-center gap-1.5 rounded-k-sm hover:text-koema-text hover:bg-koema-line/[0.06] ${total ? 'text-koema-warn font-medium' : escreve ? 'text-koema-text' : ''}`}>
             {total ? <Unlock size={13} className="shrink-0" /> : escreve ? <PenLine size={13} className="shrink-0" /> : <ShieldCheck size={13} className="shrink-0" />}
-            <span className="truncate">{total ? <>{total.bypass ? 'Sem cartão' : 'Controle total'} · <span role="timer">resta {falta(resta)}</span></> : escreve ? 'Escreve com aprovação' : 'Só leitura'}</span><ChevronDown size={12} className="shrink-0" /></button>
+            <span className="truncate">{total ? <>{total.bypass ? 'Sem cartão' : 'Controle total'} · <span role="timer">{resta === Infinity ? 'sem prazo' : `resta ${falta(resta)}`}</span></> : escreve ? 'Escreve com aprovação' : 'Só leitura'}</span><ChevronDown size={12} className="shrink-0" /></button>
         {aberto && <>
             <button aria-hidden tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={() => setAberto(false)} />
             <div role="dialog" aria-label="Permissão desta conversa" className="k-shell z-50 fixed left-4 right-4 bottom-24 sm:left-auto sm:right-4 sm:w-[360px] overflow-y-auto overflow-x-hidden p-2 text-left" style={{ maxHeight: '70vh' }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); } }}>
@@ -656,7 +656,7 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
                     ? `Caixa de areia: o comando roda num processo isolado que lê e grava só em ${pastas}; não tem rede, não vê a sua casa e não altera as guardas do app nem a pasta .git.`
                     : 'Caixa de areia desligada nesta instalação: nenhum comando roda sem cartão.'}</p>}
                 {pode && ct?.disponivel && (total
-                    ? <p className="mx-2 my-1.5 pl-[26px] flex flex-wrap items-center gap-x-2 text-k-sm text-koema-text"><span>Ligado às {hora(total.desde)} ({ct.prazos.find((z) => z.id === total.prazo)?.nome || total.prazo}); resta {falta(resta)}.</span>
+                    ? <p className="mx-2 my-1.5 pl-[26px] flex flex-wrap items-center gap-x-2 text-k-sm text-koema-text"><span>Ligado às {hora(total.desde)} ({ct.prazos.find((z) => z.id === total.prazo)?.nome || total.prazo}); {resta === Infinity ? 'sem prazo' : `resta ${falta(resta)}`}.</span>
                         <button className="text-koema-accent underline" onClick={() => { setAberto(false); void desligaControle(); }}>Desligar agora</button></p>
                     : <label className="mx-2 my-1.5 pl-[26px] flex flex-wrap items-center gap-2 k-meta">O Controle total vale
                         <select value={prazo} onChange={(e) => setPrazo(e.target.value)} disabled={!parada} className="h-8 px-2 rounded-k-sm bg-koema-line/[0.07] text-k-sm text-koema-text">{ct.prazos.map((z) => <option key={z.id} value={z.id}>{z.nome}</option>)}</select></label>)}
