@@ -461,7 +461,7 @@ test('terminal_enviar: recusa de releitura devolve o que o terminal mostrou depo
 test('terminal_enviar: depois de 2 turnos só lendo, a 2ª leitura pura do turno é recusada; ação segue para o cartão (missão s_668d seq 2142)', async () => {
   const m = mundo(), s = m.sessao('escrita_aprovada');
   for (const alvo of ['~/a', '~/b']) { await m.turno(s, envia(`ls ${alvo}`), [diz('ok')]); respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s); }
-  await m.turno(s, envia('ls ~/c'), envia('cat ~/d'), [diz('ok')]);
+  await m.turno(s, envia('ls ~/c'), envia('command -v gcc; ls ~/d'), [diz('ok')]);
   respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
   assert.equal(m.pendente(s), undefined, 'segunda leitura não vira cartão');
   assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /chega de leitura/);
