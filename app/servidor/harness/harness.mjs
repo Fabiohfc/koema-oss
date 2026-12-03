@@ -47,8 +47,10 @@ function comandoSoLe(texto) {
 // Quantos turnos seguidos, do último para trás, não fizeram nada além de ler e anotar.
 function turnosSoLendo(ev, ate) {
   let n = 0;
+  // Só conta o que rodou: chamada negada ou recusada não mudou nada (missão s_668d seq 2185).
+  const ok = new Set(ev.filter((e) => e.type === 'tool.end' && e.payload?.ok).map((e) => e.payload.call_id));
   for (let t = ate; t >= 1; t--) {
-    const chamadas = ev.filter((e) => e.turn === t && e.type === 'tool.start');
+    const chamadas = ev.filter((e) => e.turn === t && e.type === 'tool.start' && ok.has(e.payload?.call_id));
     if (!ev.some((e) => e.turn === t && e.type === 'turn.start')) break;
     const agiu = chamadas.some((e) => {
       const nome = e.payload?.name;
