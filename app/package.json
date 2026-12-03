@@ -1,7 +1,7 @@
 {
   "name": "koema-canvas",
   "private": true,
-  "version": "1.1.32",
+  "version": "1.1.33",
   "description": "Koema: assistente que roda neste computador",
   "author": {
     "name": "Koema",
