@@ -238,6 +238,7 @@ test('partida: turno do objetivo interrompido por reinício retoma uma vez; duas
   const r = m.h.retomarObjetivos(); await m.aguarda();
   assert.equal(r.length, 1);
   assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /reiniciou no meio/);
+  assert.match(m.eventos().findLast(e => e.type === 'message.user').payload.text, /Obstáculo não encerra nem encolhe o objetivo/, 'retomada após reinício também manda contornar (missão s_668d turno 37)');
   queda(); queda();
   assert.deepEqual(m.h.retomarObjetivos(), [], 'duas quedas seguidas: não insiste');
 });

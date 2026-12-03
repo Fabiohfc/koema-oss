@@ -59,6 +59,14 @@ function turnosSoLendo(ev, ate) {
   return n;
 }
 
+// Missão s_668d (seq 1682): o juiz declarou o mod "Windows-only" inviável e rebaixou o objetivo para "só ler o README".
+const PERSISTE = ' Obstáculo não encerra nem encolhe o objetivo: se algo parece impossível aqui (outra plataforma, ferramenta ausente, falta de espaço), procure e tente um caminho equivalente (camada de compatibilidade, comando equivalente, passo manual, instalar o que falta) antes de concluir que não dá.';
+// Fecho de toda retomada de objetivo (juiz ou queda/reinício): não desistir e, depois de 2 turnos só lendo, agir.
+function empurra(ev, turno) {
+  const lendo = turnosSoLendo(ev, turno);
+  return PERSISTE + (lendo >= 2 ? ` Os últimos ${lendo} turnos só leram e anotaram: chega de leitura. O próximo passo tem de ser uma ação que muda algo rumo ao objetivo (copiar, instalar, criar, configurar, executar); se faltar um dado, siga com a hipótese mais provável e anote-a.` : '');
+}
+
 // Leituras simples de um comando de terminal: ls/cat/head/tail com alvos fixos. Devolve null se algum trecho faz outra coisa.
 const VERBOS_LEITURA = { ls: 'ls', cat: 'cat', head: 'head', tail: 'tail' };
 function leiturasDoComando(texto) {
@@ -212,8 +220,6 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   };
   // Retomada lembra dos achados: o contexto antigo vira índice sem saídas, e o modelo relia o que já tinha lido (missão 02/12).
   const LEMBRA_ACHADOS = '. Antes de repetir uma leitura, confira os achados anotados no [ESTADO]; ao descobrir algo importante, anote com tarefas.achado.';
-  // Missão s_668d (seq 1682): o juiz declarou o mod "Windows-only" inviável e rebaixou o objetivo para "só ler o README".
-  const PERSISTE = ' Obstáculo não encerra nem encolhe o objetivo: se algo parece impossível aqui (outra plataforma, ferramenta ausente, falta de espaço), procure e tente um caminho equivalente (camada de compatibilidade, comando equivalente, passo manual, instalar o que falta) antes de concluir que não dá.';
   let ocupado = null; // um turno por vez no motor (a GPU atende um pedido de cada vez)
   const arquivoDe = (id) => path.join(dir, 'sessoes', `${id}.jsonl`);
   // Uma leitura física da Agenda pode aquecer o prefixo sem retomar o turno.
@@ -1235,9 +1241,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       else if ((s.retomadasAuto || 0) < (L.retomadasMax ?? 5)) {
         const tentativa = s.retomadasAuto = (s.retomadasAuto || 0) + 1;
         if (ocupado === s.id) ocupado = null;
-        const lendo = turnosSoLendo(s.log.eventos(), turno);
-        const agir = lendo >= 2 ? ` Os últimos ${lendo} turnos só leram e anotaram: chega de leitura. O próximo passo tem de ser uma ação que muda algo rumo ao objetivo (copiar, instalar, criar, configurar, executar); se faltar um dado, siga com a hipótese mais provável e anote-a.` : '';
-        iniciaRetomada(s, `Continue o objetivo: ${objetivo.proximo}. Falta: ${motivo}${LEMBRA_ACHADOS}${PERSISTE}${agir}`, tentativa);
+        iniciaRetomada(s, `Continue o objetivo: ${objetivo.proximo}. Falta: ${motivo}${LEMBRA_ACHADOS}${empurra(s.log.eventos(), turno)}`, tentativa);
       } else s.log.acrescenta('task.updated', { estado: 'parou', motivo: `Teto de retomadas atingido: ${motivo}` }, { origem: 'servidor' });
       return { cumprido, motivo };
     } catch (e) {
@@ -1374,7 +1378,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         const semExecutar = aprovado && !ev.some((e) => e.seq > aprovado.seq && e.type === 'turn.start');
         if (!caiu && !semExecutar) continue;
         s.retomadasAuto = 0;
-        iniciaRetomada(s, caiu ? `O turno anterior não terminou (${ultimo.payload.reason === 'error' ? `erro: ${String(ultimo.payload.erro || '').slice(0, 160)}` : 'o app reiniciou no meio'}); o que estava em andamento pode não ter terminado. Confira e continue o objetivo: ${obj.proximo}${LEMBRA_ACHADOS}`
+        iniciaRetomada(s, caiu ? `O turno anterior não terminou (${ultimo.payload.reason === 'error' ? `erro: ${String(ultimo.payload.erro || '').slice(0, 160)}` : 'o app reiniciou no meio'}); o que estava em andamento pode não ter terminado. Confira e continue o objetivo: ${obj.proximo}${LEMBRA_ACHADOS}${empurra(ev, ultimo.turn)}`
           : `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
         return [{ sessao, turno: proj(s).turnos.length }];
       }
