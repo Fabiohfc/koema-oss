@@ -559,12 +559,15 @@ export async function respondePergunta(q: Pergunta, r: { opcao: number } | { tex
 
 /** Resposta ao cartão de aprovação: vai com o texto exato do cartão. "Sempre" tem dois tempos: sem `confirmacao_regra` o servidor
  *  devolve o texto exato da regra (`resumo`); com ele, cria a regra e aprova. Devolve o resumo quando é só a prévia. */
-const tokenDoCartao = new Map<string, string>();
+// Token do clique vale 2 min no servidor (TTL.token): guardado só enquanto novo, para não reenviar token vencido (missão 03/12, turno 66).
+const tokenDoCartao = new Map<string, { token: string; em: number }>();
+export const TOKEN_CARTAO_MS = 100e3;
 export async function respondeAprovacao(a: Aprovacao, escolha: string, regra?: Record<string, unknown>, confirmacao_regra?: string): Promise<{ resumo?: string; ok: boolean }> {
     // onda 18e (P2-7): o cartão é a tela de confirmação; o clique troca o pedido dele por token (o texto do cartão sozinho não responde mais)
     // o "Sempre" pede a prévia da regra antes (só confere o token do cartão, não gasta): o mesmo token serve até a resposta final
-    const token = tokenDoCartao.get(a.id) ?? (a.pedido ? await liberaPedido(a.pedido) : null);
-    if (token) tokenDoCartao.set(a.id, token);
+    const guardado = tokenDoCartao.get(a.id);
+    const token = guardado && Date.now() - guardado.em < TOKEN_CARTAO_MS ? guardado.token : (a.pedido ? await liberaPedido(a.pedido) : null);
+    if (token && token !== guardado?.token) tokenDoCartao.set(a.id, { token, em: Date.now() });
     const corpo = { id: a.id, escolha, texto: token ?? a.texto, ...(regra ? { regra } : {}), ...(confirmacao_regra ? { confirmacao_regra } : {}) };
     if (confirmacao_regra) await confirmacaoClicada(); // onda 18e: o botão do cartão (com o texto da regra à vista) libera o token
     let r = await pede('aprovacao/responder', corpo);
@@ -572,7 +575,7 @@ export async function respondeAprovacao(a: Aprovacao, escolha: string, regra?: R
     if (r.status === 428 && r.d.fora_da_conversa) {
         const sim = await confirma({ titulo: 'Este pedido foi aberto em outra janela', rotulo: 'Responder daqui mesmo', cancelar: 'Não responder',
             linhas: [`Conversa: ${r.d.conversa || 'sem título'}.`, `Quem abriu: ${r.d.aberto_por || 'outra janela'}. Você está respondendo de uma janela diferente.`, 'Se não foi você quem pediu isto, não responda: o pedido fecha negado sozinho no fim do prazo.'] });
-        if (!sim) return { ok: false };
+        if (!sim) { tokenDoCartao.delete(a.id); return { ok: false }; }
         r = await pede('aprovacao/responder', { ...corpo, fora_da_conversa: true });
     }
     // onda 18e: o texto da regra aparece no cartão (é a tela de confirmação dela): marca o pedido como aberto
