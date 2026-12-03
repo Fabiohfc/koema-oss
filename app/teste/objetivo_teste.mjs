@@ -103,6 +103,20 @@ test('dois turnos só lendo: a retomada exige ação; um turno só ainda não (m
   assert.match(retomadas[1].payload.text, /Os últimos 2 turnos só leram e anotaram: chega de leitura/);
 });
 
+test('ls com 2>&1 | head conta como leitura na contagem de turnos só lendo (missão s_668d turno 37)', async t => {
+  const ls = { tipo: 'chamada', nome: 'terminal_enviar', args: JSON.stringify({ terminal: 'kapp-x', texto: 'ls ~/jogo 2>&1 | head -20; echo ===; which proton' }) };
+  let passos = 0;
+  const m = mundo(t, { limites: { retomadasMax: 2 }, roteiro: (n, entrada) => {
+    if (!entrada.ferramentas.length) return [texto('{"cumprido":false,"motivo":"falta instalar"}')];
+    passos++;
+    return passos === 1 ? [ls] : [texto('Só li.')];
+  } });
+  m.objetivo(); await m.aguarda();
+  const ap = m.pendente(); if (ap) { m.responde(ap.id, 'uma_vez'); await m.aguarda(); }
+  const retomadas = m.eventos().filter(e => e.type === 'message.user' && e.payload.text.startsWith('Continue o objetivo'));
+  assert.match(retomadas.at(-1).payload.text, /chega de leitura/);
+});
+
 test('turno que grava arquivo zera a contagem de turnos só lendo', async t => {
   let passos = 0;
   const m = mundo(t, { limites: { retomadasMax: 2 }, roteiro: (n, entrada) => {

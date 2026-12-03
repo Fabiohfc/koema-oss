@@ -39,6 +39,7 @@ function telaLidaDepois(ev, origem, terminal, ok) {
 // passou turnos inteiros relendo e anotando sem nenhuma ação rumo ao objetivo.
 const SO_LEITURA = new Set(['ls', 'cat', 'head', 'tail', 'grep', 'egrep', 'rg', 'sed', 'awk', 'du', 'df', 'find', 'wc', 'file', 'stat', 'echo', 'less', 'which', 'pwd', 'tree', 'sort', 'uniq', 'cut', 'nl']);
 function soLeitura(texto) {
+  texto = String(texto).replace(/\s2>(&1|\/dev\/null)/g, ''); // missão s_668d turno 37: `ls X 2>&1` contava como ação
   if (/[>`]|\$\(/.test(texto) || /\bsed\s+-i/.test(texto)) return false;
   return String(texto).split(/;|&&|\|\||\|/).map((x) => x.trim()).filter(Boolean).every((parte) => SO_LEITURA.has(parte.split(/\s+/)[0]));
 }
