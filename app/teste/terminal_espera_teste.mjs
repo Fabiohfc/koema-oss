@@ -75,3 +75,10 @@ test('sistema diz como conferir pacote instalado sem rede nem pergunta (missão 
   const { sistemaDaMaquina } = await import('../servidor/onda2/terminais_app.mjs');
   assert.deepEqual(sistemaDaMaquina({ io, plataforma: 'linux', caminho: '/usr/bin' }), { nome: 'Fedora Linux 45', pacotes: 'dnf', conferir_instalado: 'rpm -q <pacote>' });
 });
+
+test('chamada sem o argumento terminal diz o que falta e lista os terminais (missão s_668d seq 2719: "não existe" confundiu o modelo)', async () => {
+  const { criarTerminaisDoApp } = await import('../servidor/onda2/terminais_app.mjs');
+  const T = criarTerminaisDoApp({ tmux: async (a) => (a[0] === 'list-sessions' ? 'kapp-0b18cc8c\tshell\tbash\t/home/x\n' : '') });
+  await assert.rejects(() => T.ver(undefined), (e) => /falta o argumento terminal/.test(e.message) && /kapp-0b18cc8c/.test(e.message));
+  await assert.rejects(() => T.ver('kapp-zzzz9999'), /não existe/);
+});

@@ -27,7 +27,8 @@ export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = n
     return ((await tmux(['list-sessions', '-F', FMT])) || '').split('\n').filter(Boolean).map((l) => l.split('\t')).filter(([n]) => DO_APP.test(n))
       .map(([nome, lancador, comando, pasta]) => ({ nome, rotulo: ROTULO, lancador: lancador || null, comando: comando || null, pasta: pasta || null }));
   }
-  const ver = async (nome) => (typeof nome === 'string' && NOME.test(nome) && DO_APP.test(nome) && (await listar()).find((t) => t.nome === nome)) || recusa(404, 'esse terminal não existe ou não foi aberto pelo app');
+  const ver = async (nome) => (nome === undefined || nome === '' ? recusa(400, `falta o argumento terminal; os abertos pelo app são: ${(await listar()).map((t) => t.nome).join(', ') || 'nenhum'}`) : null) // missão s_668d seq 2719
+    || (typeof nome === 'string' && NOME.test(nome) && DO_APP.test(nome) && (await listar()).find((t) => t.nome === nome)) || recusa(404, 'esse terminal não existe ou não foi aberto pelo app');
   return {
     rotulo: ROTULO, listar, ver,
     async ler(nome) { const t = await ver(nome), r = await lerSessao(t.nome, { tmux, manifesto: () => [t.nome] }); return { ...t, tela: r.tela, visto: r.visto, precisa: r.precisa }; },
