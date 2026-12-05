@@ -8,7 +8,7 @@ import type { NavGroup } from '../../nav';
 import { useVivo, espera, ha, nomeModelo, estadoModeloLocal } from '../../v2/api';
 import { useQuemResponde } from '../../v2/Modelo';
 import { Ponto, confirma } from '../../v2/kit';
-import { useLoja, novaConversa, abreConversa, apagaConversa, doHarness } from '../../v2/conversas';
+import { useLoja, novaConversa, abreConversa, apagaConversa, doHarness, carregaSessoes } from '../../v2/conversas';
 import { usePrefs } from '../../v2/prefs';
 import { emConstrucao, escondidaNoTime, usePortatil } from '../../v2/sala/construcao';
 
@@ -54,6 +54,9 @@ const Sidebar = ({ ativo, rota, onTabChange, recolhe, gaveta, controleRef }: { a
     const naoLidas = new Set(v.caixa?.sessoes.filter((s) => !s.lida && (s.sessao !== id || ativo !== 'conversa')).map((s) => s.sessao));
     const semDados = v.carregou && v.hoje == null && v.agentes == null;
     const mudadas = lista.filter((x) => naoLidas.has(x.id)).length;
+    // D1012: conversa que mudou em segundo plano e ainda não está na lista não entrava na conta; relê a lista uma vez por conjunto novo de ids.
+    const faltam = [...naoLidas].filter((s) => !lista.some((x) => x.id === s)).sort().join(',');
+    useEffect(() => { if (faltam) void carregaSessoes(); }, [faltam]);
     // onda 18d (P0-1): Configurações › Geral › Ordenar conversas (a lista chega da loja já pelas mais recentes)
     const ordemConversas = usePrefs().ordenarConversas, listaVista = ordemConversas === 'alfabetica' ? [...lista].sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR', { sensitivity: 'base' })) : lista;
     const idTelas = useId();
