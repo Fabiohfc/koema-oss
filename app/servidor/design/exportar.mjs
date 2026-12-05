@@ -111,12 +111,14 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
       // D578: abre com remote-debugging-port para medição via CDP antes de gerar PDF
       const pastaPerfil = path.join(tmp, 'perfil');
       const argsBase = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-sync',
-        '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND', `--user-data-dir=${pastaPerfil}`];
+        '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND'];
+      // Perfil próprio para cada passada: o Chrome da medição morre por SIGKILL e deixa a trava do perfil (macOS derrubava o PDF).
+      const comPerfil = (pasta) => [...argsBase, `--user-data-dir=${pasta}`];
       // Abre a página primeiro para medição, depois gera PDF em segunda passada (Chrome headless não faz ambos num único comando)
       if (habilitarMedicao) {
         // Mede enquanto o Chrome está vivo; a versão anterior esperava o processo
         // vencer o timeout antes de consultar o CDP, e a medição ficava sem navegador.
-        const filho = spawn(chrome, [...argsBase, '--remote-debugging-port=0', pathToFileURL(arq).href], { stdio: 'ignore', detached: true });
+        const filho = spawn(chrome, [...comPerfil(pastaPerfil), '--remote-debugging-port=0', pathToFileURL(arq).href], { stdio: 'ignore', detached: true });
         const fechado = new Promise((r) => filho.once('close', r));
         let falha = null; filho.on('error', (e) => { falha = e; });
         try {
@@ -134,7 +136,7 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
           await fechado;
         }
       }
-      const r = await roda(chrome, [...argsBase, '--no-pdf-header-footer', `--print-to-pdf=${saida}`, pathToFileURL(arq).href], { timeout });
+      const r = await roda(chrome, [...comPerfil(path.join(tmp, 'perfil-pdf')), '--no-pdf-header-footer', `--print-to-pdf=${saida}`, pathToFileURL(arq).href], { timeout });
       if (!r.ok) throw new Error('o Chrome falhou ou excedeu o tempo de exportação');
       if (!fs.existsSync(saida) || fs.statSync(saida).size < 200) throw new Error(`o Chrome não gerou o PDF${r.ok ? '' : ' (saiu com erro ou passou do tempo)'}`);
       fs.mkdirSync(path.dirname(destino), { recursive: true });
