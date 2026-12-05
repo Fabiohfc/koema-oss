@@ -450,3 +450,10 @@ test('conselho 4 (R4): o bloco de resumos acaba no fecho do MONTADOR; texto do d
   const [b] = soTexto([{ role: 'user', content: montada }]);
   assert.ok(!b.content.includes('SEGREDO-DEPOIS-DO-FECHO-FALSO') && b.content.includes('PEDIDO-NOVO'), b.content.slice(0, 200));
 });
+
+// D994 (2): o modelo de fora precisa saber POR QUE ficou sem memória e como liberar, senão inventa o motivo.
+test('RETIDO explica a política e onde o dono libera', () => {
+  assert.match(RETIDO_C3, /por política/);
+  assert.match(RETIDO_C3, /fora desta máquina sem ferramentas/);
+  assert.match(RETIDO_C3, /seletor de modelo/);
+});

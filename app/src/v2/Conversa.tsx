@@ -596,6 +596,7 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
     const [estadoConferido, setEstadoConferido] = useState<EstadoH | null>(null);
     const [ponteDisponivel, setPonteDisponivel] = useState(true);
     const estado = estadoConferido || estadoRecebido;
+    const fonteModo = useFonte(/^s_[a-f0-9]{16}$/.test(loja.id) ? loja.id : ''), soTextoFora = !!fonteModo && !fonteModo.local && !fonteModo.ferramentas; // D994 (1)
     const [aberto, setAberto] = useState(false), [prazo, setPrazo] = useState('conversa');
     const [areaTrabalho, setAreaTrabalho] = useState<{ preparar: boolean; raiz: string; motivos: string[] } | null>(null);
     const [preparando, setPreparando] = useState(false), [resultado, setResultado] = useState<{ texto: string; pronta: boolean } | null>(null);
@@ -651,6 +652,8 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
                         <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{total?.bypass && <Check size={14} />}</span>
                         <span className="min-w-0"><span className="block text-k-sm font-medium text-koema-warn">Sem cartão (bypass)</span><span className="block k-meta [overflow-wrap:anywhere]">Faz tudo sem perguntar, inclusive digitar nos terminais do app e seguir sozinha na retomada. Continua barrado: caminho de controle, segredo e mod que exige cartão. Com prazo; tecla enviada não se desfaz.</span></span></button>
                 </div>
+                {/* D994 (1): fonte de fora só texto não recebe ferramenta nenhuma; o bypass ligado aqui não muda o que ela pode fazer */}
+                {soTextoFora && <p data-bypass-nao-vale role="note" className="mx-2 my-1.5 pl-[26px] text-k-sm text-koema-warn [overflow-wrap:anywhere]">Não vale nesta fonte: ligue as ferramentas no seletor de modelo.</p>}
                 {/* núcleo 2 · o que a caixa de areia deixa e o que não deixa, em uma frase; com a chave desligada, diz que nenhum comando roda sem cartão */}
                 {pode && ct?.disponivel && <p data-caixa-explica className="mx-2 my-1.5 pl-[26px] k-meta [overflow-wrap:anywhere]">{ct.caixa
                     ? `Caixa de areia: o comando roda num processo isolado que lê e grava só em ${pastas}; não tem rede, não vê a sua casa e não altera as guardas do app nem a pasta .git.`

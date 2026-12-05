@@ -47,7 +47,7 @@ export function paraAnthropic(mensagens) {
 // Conselho 2 (2) · fonte FORA desta máquina com ferramentas desligadas: não segue nada do que ferramenta trouxe. Sai o resultado de
 // ferramenta, a chamada (vira o marcador), o bloco de resumos do começo da conversa e o bloco [ESTADO] (os dois são derivados do registro,
 // com o que as ferramentas leram). Fica o que você escreveu e o texto das respostas.
-export const RETIDO = '[conteúdo retido: ferramentas desligadas para esta fonte]';
+export const RETIDO = '[retido por política: fonte fora desta máquina sem ferramentas; o dono libera no seletor de modelo]';
 const ESTADO = /\[ESTADO DA SESSÃO[\s\S]*?\[\/ESTADO\]/g;
 // Conselho 3 (7): sai só o BLOCO de resumos (do cabeçalho ao último fecho), não a mensagem inteira: o montador do contexto cola os pedidos
 // seguintes do dono na mesma mensagem. Bloco sem fecho (cortado) = retém a mensagem inteira, como antes.
