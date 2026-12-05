@@ -58,10 +58,18 @@ export function gravadorLogin(arquivo) {
   };
 }
 
+// Pasta de trabalho das assinaturas: fora da home (lá dentro o programa subiria até o CLAUDE.md/AGENTS.md do dono).
+// No Windows o %TEMP% fica DENTRO da home (C:\Users\<u>\AppData\Local\Temp) e a guarda de raiz() recusava sempre: o login
+// nunca era conferido (elisbook, 04/12). Lá vai para <unidade>\KoemaArea\<usuário>; o install.ps1 deixa a pasta só do usuário.
+export function basePadrao(plataforma = process.platform, ambiente = process.env, usuario = () => os.userInfo().username) {
+  if (plataforma === 'win32') return path.win32.join(ambiente.SystemDrive || 'C:', '\\', 'KoemaArea', usuario(), 'assinaturas');
+  return path.join(ambiente.XDG_RUNTIME_DIR || os.tmpdir(), 'koema-assinaturas');
+}
+
 export function criarAssinaturas({
   lancadores = LANCADORES, instalado = instaladoReal, familias = FAMILIAS, mapa = LANCADOR, fora = FORA,
   lancadoresEnxame = [],
-  base = path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), 'koema-assinaturas'), home = os.homedir(),
+  base = basePadrao(), home = os.homedir(),
   marcaDe = () => [], registro = () => {}, agora = Date.now, ambiente = process.env,
   plataforma = process.platform, executarEstado = execFile, diagnosticoLogin = () => {},
   tempoLimite = 180e3, tetoEntrada = 96 << 10, tetoEntradaPorConversa = null, tetoSaida = 512 << 10, graca = 1500, validadeEstado = 60e3, guarda = 600e3, maxAtivas = 3,
