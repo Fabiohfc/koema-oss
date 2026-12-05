@@ -71,7 +71,7 @@ export function causaDaMarca(): string | null {
     if (!m?.length) return null;
     return m.map((x) => `marcada em ${new Date(x.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}: ${x.origem === 'tela' ? 'você marcou na tela' : `mensagem citou ${x.tipos.map((t) => TIPO_MARCA[t] || 'termo reservado').join(', ')}`}`).join('; ');
 }
-export interface EstadoH { escrita: boolean; motivos: string[]; raiz: string | null; limites: { fila: number; prazoAprovacaoMs: number }; controle?: { disponivel: boolean; pastas: string[]; prazos: { id: string; nome: string }[]; caixa?: boolean; fora?: { caminho: string; motivos: string[] }[] } }
+export interface EstadoH { escrita: boolean; modo_padrao?: 'leitura' | 'escrita_aprovada'; motivos: string[]; raiz: string | null; limites: { fila: number; prazoAprovacaoMs: number }; controle?: { disponivel: boolean; pastas: string[]; prazos: { id: string; nome: string }[]; caixa?: boolean; fora?: { caminho: string; motivos: string[] }[] } }
 
 /** Conversa da lista. `velha` = guardada antes do harness (rodada 5 ou app antigo): abre com o histórico e, na primeira mensagem nova, passa para o harness. */
 export interface Guardada { id: string; titulo: string; em: number; chat?: Msg[]; n?: number; velha?: boolean }

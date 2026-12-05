@@ -628,11 +628,13 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
     const total = h?.modo === 'controle_total' && h.controle ? h.controle : null, agora = useAgora(20_000), resta = !total ? 0 : total.ate == null ? Infinity : total.ate - agora;
     useEffect(() => { if (total && resta <= 0) relerConversa(); }, [total, resta]); // o prazo acabou: o servidor já voltou ao modo anterior, a tela só relê
     const ct = estado?.controle, pastas = (ct?.pastas || []).map(casa).join(' e ') || 'as pastas permitidas';
-    const escreve = h?.modo === 'escrita_aprovada', pode = ponteDisponivel && !!estado?.escrita, parada = !h || h.status === 'idle';
+    // D1020: conversa ainda sem sessão mostra o modo com que ela vai nascer (o servidor diz qual), não "Só leitura" por falta de dado.
+    const modoAtual = h?.modo ?? estado?.modo_padrao ?? 'leitura';
+    const escreve = modoAtual === 'escrita_aprovada', pode = ponteDisponivel && !!estado?.escrita, parada = !h || h.status === 'idle';
     const semEscrita = !ponteDisponivel ? 'O serviço local não respondeu. A escrita permanece indisponível.' : `A escrita não liga: ${areaTrabalho?.motivos.length ? areaTrabalho.motivos.join('; ') : estado?.motivos.join('; ') || 'o serviço local não respondeu'}.`;
-    const opcao = (modo: Proj['modo'], nome: string, sub: string, travada: boolean) => <button role="radio" aria-checked={(h?.modo ?? 'leitura') === modo && !(modo === 'controle_total' && total?.bypass)} disabled={travada || !parada}
-        onClick={() => { setAberto(false); if ((h?.modo ?? 'leitura') !== modo) void (modo === 'controle_total' ? ligaControle(prazo) : mudaModo(modo)); }} className="w-full text-left flex gap-2.5 px-2 py-2 rounded-k-sm hover:bg-koema-line/[0.06] disabled:opacity-50 disabled:hover:bg-transparent">
-        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{(h?.modo ?? 'leitura') === modo && !(modo === 'controle_total' && total?.bypass) && <Check size={14} />}</span>
+    const opcao = (modo: Proj['modo'], nome: string, sub: string, travada: boolean) => <button role="radio" aria-checked={modoAtual === modo && !(modo === 'controle_total' && total?.bypass)} disabled={travada || !parada}
+        onClick={() => { setAberto(false); if (modoAtual !== modo) void (modo === 'controle_total' ? ligaControle(prazo) : mudaModo(modo)); }} className="w-full text-left flex gap-2.5 px-2 py-2 rounded-k-sm hover:bg-koema-line/[0.06] disabled:opacity-50 disabled:hover:bg-transparent">
+        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{modoAtual === modo && !(modo === 'controle_total' && total?.bypass) && <Check size={14} />}</span>
         <span className="min-w-0"><span className="block text-k-sm font-medium text-koema-text">{nome}</span><span className="block k-meta [overflow-wrap:anywhere]">{sub}</span></span></button>;
     return <span className="relative min-w-0 flex">
         <button onClick={() => setAberto((x) => !x)} aria-expanded={aberto} aria-haspopup="dialog" {...(total ? { 'data-selo-controle': true } : {})} title={total ? 'Controle total ligado nesta conversa: abrir para ver o que libera ou desligar' : 'O que a Koema pode fazer nesta conversa'}
