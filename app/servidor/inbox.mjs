@@ -346,7 +346,18 @@ export function criarInbox({ dir = path.join(os.homedir(), '.local/share/koema-i
   let cache = null, rodando = false;
   const lista = async (fresca = false) => {
     if (!fresca && cache && agora() - cache.em < cacheMs) return cache.dado;
-    const dado = await listar({ daemon, estado: carregar(arq), politica: lerPolitica(politicaArquivo), agora: agora() });
+    const politica = lerPolitica(politicaArquivo);
+    const dado = await listar({ daemon, estado: carregar(arq), politica, agora: agora() });
+    // D1016: contato sem regra própria que pede algo entra na fila de pedidos de acesso (nada é executado; só o dono decide).
+    // Arquivo de política ilegível ou torto nunca é regravado: a fila espera o dono consertar.
+    const gravavel = politica.origem === politicaArquivo || politica.origem === 'padrão (sem arquivo)';
+    let novos = 0;
+    for (const i of dado.itens) {
+      if (!i.pede_resposta || Object.hasOwn(politica.contatos, `whatsapp:${i.chat}`)) continue;
+      const r = pedirAcesso(politica, { chat: i.chat, nome: i.nome, canal: 'whatsapp', motivo: i.texto }, agora());
+      if (r.ok) { i.acesso = 'pendente'; if (!r.repetido) novos++; }
+    }
+    if (novos && gravavel) salvarPolitica(politicaArquivo, politica);
     cache = { em: agora(), dado };
     return dado;
   };
