@@ -121,9 +121,11 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
         let falha = null; filho.on('error', (e) => { falha = e; });
         try {
           const ate = Date.now() + timeout, arquivoPorta = path.join(pastaPerfil, 'DevToolsActivePort');
-          while (!fs.existsSync(arquivoPorta) && !falha && filho.exitCode === null && filho.signalCode === null && Date.now() < ate) await new Promise((r) => setTimeout(r, 50));
-          if (fs.existsSync(arquivoPorta)) {
-            const portaDebug = Number(fs.readFileSync(arquivoPorta, 'utf8').split('\n')[0]);
+          // Windows: o Chrome cria o arquivo antes de escrever a porta e o segura aberto (EBUSY ou vazio): lê até sair uma porta válida.
+          const lerPorta = () => { try { const p = Number(fs.readFileSync(arquivoPorta, 'utf8').split('\n')[0]); return p > 0 && p < 65536 ? p : 0; } catch { return 0; } };
+          let portaDebug = 0;
+          while (!(portaDebug = lerPorta()) && !falha && filho.exitCode === null && filho.signalCode === null && Date.now() < ate) await new Promise((r) => setTimeout(r, 50));
+          if (portaDebug) {
             const errosMedicao = await medir(pathToFileURL(arq).href, portaDebug);
             if (Array.isArray(errosMedicao)) { medido = true; if (errosMedicao.length) return { arquivo: null, erros: errosMedicao }; }
           }
