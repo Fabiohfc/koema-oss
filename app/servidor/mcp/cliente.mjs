@@ -51,7 +51,8 @@ export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, ba
     });
   }
   function sobe(nome, pedido, rede) {
-    const q = protegerPrograma(pedido, { ligada: caixaLigada(), ambiente, rede, protecao: protecao({ rede }) });
+    // D1018: a recusa da quarentena (programa junto de dado privado) chega à tela com o motivo, não como "falha interna".
+    let q; try { q = protegerPrograma(pedido, { ligada: caixaLigada(), ambiente, rede, protecao: protecao({ rede }) }); } catch (e) { recusa(422, `não ligo "${nome}": ${curto(e.message, 300)}`); }
     const env = { PATH: ambiente.PATH ?? '', HOME: q?.casa ?? ambiente.HOME ?? '', LANG: ambiente.LANG ?? 'C.UTF-8', ...Object.fromEntries((pedido.variaveis ?? []).filter((v) => typeof ambiente[v] === 'string').map((v) => [v, ambiente[v]])) };
     const proc = spawn(q?.comando ?? pedido.comando, q?.args ?? pedido.args ?? [], { stdio: ['pipe', 'pipe', 'ignore'], env, shell: false, detached: false, ...(q ? { cwd: q.cwd } : {}) });
     const c = { nome, proc, estado: 'conectado', motivo: null, ferramentas: [], ...extras(), pedido, quarentena: q?.nota, apagar: q?.apagar, sha: sha(JSON.stringify(pedido)).slice(0, 16), desde: agora(), pendentes: new Map(), seq: 0 };
