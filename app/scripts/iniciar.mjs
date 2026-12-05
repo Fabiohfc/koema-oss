@@ -20,15 +20,19 @@ if (!fs.existsSync(web) || process.argv.includes('--rebuild')) {
   if (r.status !== 0) { console.error('A interface não foi gerada (veja o erro acima).'); process.exit(r.status || 1); }
 }
 
+function abrir(endereco) {
+  if (process.env.KOEMA_SEM_NAVEGADOR) return;
+  const [cmd, args] = WIN ? ['cmd', ['/c', 'start', '', endereco]] : process.platform === 'darwin' ? ['open', [endereco]] : ['xdg-open', [endereco]];
+  spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+}
 const porta = Number(process.env.KOEMA_UI_PORT || 3030), url = `http://127.0.0.1:${porta}`;
+// Já no ar (atalho clicado de novo): só abre o navegador, sem subir um segundo servidor na mesma porta.
+const jaNoAr = await fetch(url).then((r) => r.ok, () => false);
+if (jaNoAr) { abrir(url); process.exit(0); }
 // KOEMA_UI_PORTATIL=1: `npm start` é o lançador explícito que a guarda de partida pede (servidor/plataforma/partida.mjs);
 // os dados vão para a pasta de app do sistema (~/.local/share, ~/Library/Application Support ou %APPDATA%), nunca para o repositório.
 const servidor = spawn(process.execPath, [path.join(RAIZ, 'servidor', 'koema-ui.mjs')], { cwd: RAIZ, stdio: 'inherit', env: { KOEMA_UI_PORTATIL: '1', ...process.env, KOEMA_UI_PORT: String(porta) } });
-const abre = () => {
-  if (process.env.KOEMA_SEM_NAVEGADOR) return;
-  const [cmd, args] = WIN ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
-};
+const abre = () => abrir(url);
 // espera o servidor responder antes de abrir o navegador (até 30 s)
 const inicio = Date.now();
 const tenta = async () => {

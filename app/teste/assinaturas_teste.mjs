@@ -11,7 +11,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { fabricaFalso } from './_programa_falso.mjs';
-import { criarAssinaturas, trava, montar, RECUSA_CONFIDENCIAL } from '../servidor/assinaturas/assinaturas.mjs';
+import { criarAssinaturas, trava, montar, RECUSA_CONFIDENCIAL, basePadrao } from '../servidor/assinaturas/assinaturas.mjs';
 import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, SISTEMA } from '../servidor/assinaturas/tabela.mjs';
 import { proporAssinatura } from '../servidor/assinaturas/automatico.mjs';
 import { registrar, P } from '../servidor/assinaturas/rotas.mjs';
@@ -513,4 +513,11 @@ test('Windows: sistema grande vai por arquivo (--system-prompt-file), nunca na l
   assert.ok(c.args.every((x) => x.length < 8000), `argumento gigante na linha de comando: ${Math.max(...c.args.map((x) => x.length))} caracteres`);
   assert.ok(!c.args.includes('--system-prompt'), 'sistema não vai como argumento');
   assert.equal(c.sistema_arquivo, grande, 'o sistema chega inteiro pelo arquivo');
+});
+
+test('pasta padrão das assinaturas fica fora da home também no Windows (o %TEMP% de lá é dentro dela)', () => {
+  const win = basePadrao('win32', { SystemDrive: 'D:', TEMP: 'D:\\Users\\eli\\AppData\\Local\\Temp' }, () => 'eli');
+  assert.equal(win, 'D:\\KoemaArea\\eli\\assinaturas');
+  assert.ok(!win.toLowerCase().startsWith('d:\\users\\eli'), 'não pode cair dentro da home');
+  assert.equal(basePadrao('linux', { XDG_RUNTIME_DIR: '/run/user/1000' }), path.join('/run/user/1000', 'koema-assinaturas'));
 });
