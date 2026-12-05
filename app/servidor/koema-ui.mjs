@@ -41,7 +41,7 @@ import { criarRoteador as criarRoteadorEscrita, criarRegistro, recusa as recusaE
 import { criarServicoMemoria } from './memoria_servico.mjs';
 import * as modeloO2 from './onda2/modelo.mjs';
 import * as whatsappO2 from './onda2/whatsapp.mjs';
-import { criarArquivos } from './onda2/arquivos.mjs';
+import { criarArquivos, raizesDe } from './onda2/arquivos.mjs';
 import { criarMcp } from './onda2/mcp.mjs';
 import { lerConfigKoema } from './mcp/config_koema.mjs'; // D887-1: configuração de MCP da Koema (cliente próprio)
 import { criarSentidos, SENTIDOS as DEF_SENTIDOS } from './onda3/sentidos.mjs';
@@ -1157,6 +1157,8 @@ const LEITURAS_CAPACIDADES = CAP_OK || CAP_INDISPONIVEL ? Object.fromEntries(Obj
 }).map(([n, f]) => [n, CAP_OK ? f : { ...f, oculta: true }])) : {};
 const AREA_INICIAL = PARTIDA.portatil ? areaNaAbertura(OPC_AREA) : null;
 const RAIZ_DA_KOEMA = AREA_INICIAL?.raiz || process.env.KOEMA_HARNESS_RAIZ || (process.env.KOEMA_UI_DADOS ? path.join(DADOS, 'Koema-area') : path.join(HOME, 'Koema-area'));
+// D1013: sem raizes.json próprio, a área de trabalho da Koema também é navegável na tela Arquivos (o padrão era só ~/work).
+if (Object.keys(RAIZES).join() === 'work' && !RAIZES.koema) RAIZES.koema = RAIZ_DA_KOEMA;
 // Rodada 10C (D512) · Controle total. Pastas permitidas: <dados>/controle_total.json = { "pastas": ["~/Koema-area", "~/work"] } (mudar é por
 // arquivo, nunca pela tela; arquivo ausente ou torto = o padrão, relativo à casa de quem roda). Instância de ensaio: as duas ficam DENTRO da
 // pasta do ensaio. Os terminais do app chegam ao harness prontos (listar, ler, enviar, abrir), só os de prefixo reservado; não existe em só leitura.
@@ -1853,7 +1855,8 @@ registrarGrafoFluxos(ONDA2, FLUXOS, criarDesenhoFluxos({ dir: DIR_FLUXOS, acervo
 // WhatsApp: o estado sai de <dados>/whatsapp_daemon.log e do daemon de mentira (KOEMA_INBOX_PORTA); sem ela, reconectar recusa. A instância
 // de ensaio nunca chama o systemd.
 const ENSAIO = Boolean(process.env.KOEMA_UI_DADOS);
-const ARQ_O2 = criarArquivos();
+// D1013: sem KOEMA_UI_RAIZES_ESCRITA, a tela Arquivos escreve só na área da Koema (antes recusava tudo; o app desktop nunca define a variável).
+const ARQ_O2 = criarArquivos({ raizes: raizesDe(process.env.KOEMA_UI_RAIZES_ESCRITA || RAIZ_DA_KOEMA) });
 for (const acao of ['editar', 'criar', 'mover', 'lixeira', 'restaurar']) ONDA2.escrita(`/api/k/o2/arquivo/${acao}`, async (c) => ARQ_O2[acao](c));
 ONDA2.leitura('/api/k/o2/arquivo/raizes', () => ({ raizes: ARQ_O2.raizes, escrita: !SO_LEITURA }));
 const notaEnsaio = (arq, o) => { fs.mkdirSync(DADOS, { recursive: true }); fs.appendFileSync(path.join(DADOS, arq), (typeof o === 'string' ? `${new Date().toISOString()} ${o}` : JSON.stringify({ em: new Date().toISOString(), ...o })) + '\n', { mode: 0o600 }); return true; };
