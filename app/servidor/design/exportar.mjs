@@ -17,19 +17,26 @@ const rodaPadrao = (cmd, args, { timeout }) => new Promise((ok) => execFile(cmd,
 export class NaoDisponivel extends Error { constructor(motivo) { super(`não disponível: ${motivo}`); this.naoDisponivel = true; } }
 
 /** D578: mede contraste AA e transbordo de texto via CDP no Chrome headless que já está aberto.
- *  Retorna array de erros [{ tipo, id, detalhe }] ou [] se tudo OK. Falha silenciosa = [] (medição é best-effort). */
+ *  Retorna array de erros [{ tipo, id, detalhe }], [] se mediu e está tudo OK, ou null se não conseguiu medir
+ *  (quem chama marca "nao_feita": medição que não aconteceu nunca vira aprovação). */
 async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
   try {
-    const lista = await new Promise((ok, falha) => {
+    const listar = () => new Promise((ok, falha) => {
       const req = http.get(`http://127.0.0.1:${porta}/json`, { timeout: timeoutMs }, (res) => {
         let d = ''; res.on('data', (c) => d += c); res.on('end', () => { try { ok(JSON.parse(d)); } catch { falha(new Error('CDP: resposta inválida')); } });
       }); req.on('error', falha); req.on('timeout', () => { req.destroy(); falha(new Error('CDP: timeout')); });
     });
-    const alvo = Array.isArray(lista) && lista.find((t) => t.url === url && t.webSocketDebuggerUrl);
-    if (!alvo) return []; // sem aba correspondente = pula medição
-    // Sem ws nativo no Node stdlib até 22; se não tiver módulo ws, pula medição silencioso
-    const WebSocket = await classeWebSocket(); if (!WebSocket) return []; // onda 26: pacote ws ou o WebSocket do Node
-    const erros = [];
+    // A aba aparece no /json um pouco depois do DevToolsActivePort (no Windows, às vezes segundos): espera por ela.
+    const mesma = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+    let alvo = null;
+    for (const fim = Date.now() + timeoutMs; !alvo && Date.now() < fim;) {
+      const lista = await listar().catch(() => []);
+      alvo = Array.isArray(lista) && lista.find((t) => t.type === 'page' && t.webSocketDebuggerUrl && mesma(t.url, url));
+      if (!alvo) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!alvo) return null;
+    const WebSocket = await classeWebSocket(); if (!WebSocket) return null; // onda 26: pacote ws ou o WebSocket do Node
+    const erros = []; let completo = false;
     await new Promise((ok) => {
       const ws = new WebSocket(alvo.webSocketDebuggerUrl);
       let id = 1; const pendentes = new Map();
@@ -38,7 +45,10 @@ async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
       ws.on('open', async () => {
         try {
           await enviar('Runtime.enable');
+          // A aba pode aparecer no /json com o documento ainda carregando: medir DOM vazio dava "nenhum erro" (falso aprovado).
+          await enviar('Runtime.evaluate', { expression: `new Promise((r) => document.readyState === 'complete' ? r(true) : addEventListener('load', () => r(true), { once: true }))`, awaitPromise: true, returnByValue: true });
           await enviar('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => true)', awaitPromise: true, returnByValue: true });
+          const rQtd = await enviar('Runtime.evaluate', { expression: `document.querySelectorAll('[data-element-id]').length`, returnByValue: true });
           // Contraste: varre elementos com data-element-id, lê cor do texto e do fundo computados, calcula razão
           const rContraste = await enviar('Runtime.evaluate', { expression: `(() => {
             const els = [...document.querySelectorAll('[data-element-id]')].filter(el => ['titulo','texto','numero'].includes(el.dataset.elementType)).flatMap(el => el.dataset.elementType === 'numero' ? [...el.children] : [el]);
@@ -79,13 +89,14 @@ async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
             return JSON.stringify(erros);
           })()`, returnByValue: true });
           if (rTransbordo?.result?.value) for (const e of JSON.parse(rTransbordo.result.value)) erros.push(e);
+          completo = rQtd?.result?.value > 0 && typeof rContraste?.result?.value === 'string' && typeof rTransbordo?.result?.value === 'string';
         } catch {} finally { ws.close(); ok(); }
       });
       ws.on('error', () => ok());
       setTimeout(() => { try { ws.close(); } catch {} ok(); }, timeoutMs);
     });
-    return erros;
-  } catch { return []; } // qualquer falha na medição = silencioso, não bloqueia exportação
+    return completo ? erros : null;
+  } catch { return null; } // falha na medição não bloqueia a exportação, mas sai como "nao_feita"
 }
 
 export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_CHROME || noPath(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'], env) || achar('chrome', { env }).caminho, // + lugares conhecidos (Windows, macOS)
@@ -103,29 +114,33 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
       // D578: abre com remote-debugging-port para medição via CDP antes de gerar PDF
       const pastaPerfil = path.join(tmp, 'perfil');
       const argsBase = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-sync',
-        '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND', `--user-data-dir=${pastaPerfil}`];
+        '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND'];
+      // Perfil próprio para cada passada: o Chrome da medição morre por SIGKILL e deixa a trava do perfil (macOS derrubava o PDF).
+      const comPerfil = (pasta) => [...argsBase, `--user-data-dir=${pasta}`];
       // Abre a página primeiro para medição, depois gera PDF em segunda passada (Chrome headless não faz ambos num único comando)
       if (habilitarMedicao) {
         // Mede enquanto o Chrome está vivo; a versão anterior esperava o processo
         // vencer o timeout antes de consultar o CDP, e a medição ficava sem navegador.
-        const filho = spawn(chrome, [...argsBase, '--remote-debugging-port=0', pathToFileURL(arq).href], { stdio: 'ignore', detached: true });
+        const filho = spawn(chrome, [...comPerfil(pastaPerfil), '--remote-debugging-port=0', pathToFileURL(arq).href], { stdio: 'ignore', detached: true });
         const fechado = new Promise((r) => filho.once('close', r));
         let falha = null; filho.on('error', (e) => { falha = e; });
         try {
           const ate = Date.now() + timeout, arquivoPorta = path.join(pastaPerfil, 'DevToolsActivePort');
-          while (!fs.existsSync(arquivoPorta) && !falha && filho.exitCode === null && filho.signalCode === null && Date.now() < ate) await new Promise((r) => setTimeout(r, 50));
-          if (fs.existsSync(arquivoPorta)) {
-            const portaDebug = Number(fs.readFileSync(arquivoPorta, 'utf8').split('\n')[0]);
-            const errosMedicao = await medir(pathToFileURL(arq).href, portaDebug); medido = true;
-            if (errosMedicao.length) return { arquivo: null, erros: errosMedicao };
+          // Windows: o Chrome cria o arquivo antes de escrever a porta e o segura aberto (EBUSY ou vazio): lê até sair uma porta válida.
+          const lerPorta = () => { try { const p = Number(fs.readFileSync(arquivoPorta, 'utf8').split('\n')[0]); return p > 0 && p < 65536 ? p : 0; } catch { return 0; } };
+          let portaDebug = 0;
+          while (!(portaDebug = lerPorta()) && !falha && filho.exitCode === null && filho.signalCode === null && Date.now() < ate) await new Promise((r) => setTimeout(r, 50));
+          if (portaDebug) {
+            const errosMedicao = await medir(pathToFileURL(arq).href, portaDebug);
+            if (Array.isArray(errosMedicao)) { medido = true; if (errosMedicao.length) return { arquivo: null, erros: errosMedicao }; }
           }
         } finally {
           mataGrupo(filho.pid, 'SIGKILL'); // Windows: sem grupo de processo, o kill(-pid) falhava calado e o await do fechamento travava
           await fechado;
         }
       }
-      const r = await roda(chrome, [...argsBase, '--no-pdf-header-footer', `--print-to-pdf=${saida}`, pathToFileURL(arq).href], { timeout });
-      if (!r.ok) throw new Error('o Chrome falhou ou excedeu o tempo de exportação');
+      const r = await roda(chrome, [...comPerfil(path.join(tmp, 'perfil-pdf')), '--no-pdf-header-footer', `--print-to-pdf=${saida}`, pathToFileURL(arq).href], { timeout });
+      if (!r.ok) throw new Error(`o Chrome falhou ou excedeu o tempo de exportação${r.saida ? `: ${String(r.saida).trim().slice(-400)}` : ''}`);
       if (!fs.existsSync(saida) || fs.statSync(saida).size < 200) throw new Error(`o Chrome não gerou o PDF${r.ok ? '' : ' (saiu com erro ou passou do tempo)'}`);
       fs.mkdirSync(path.dirname(destino), { recursive: true });
       fs.copyFileSync(saida, destino);
