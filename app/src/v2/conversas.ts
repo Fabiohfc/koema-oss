@@ -512,7 +512,9 @@ export async function enviarAssinatura(texto: string, imagens: { imagem?: { id: 
 export async function respondeLocal(t: TurnoA) {
     if (!(await escolheAssinatura(null))) return;
     loja.fioA[loja.id] = (loja.fioA[loja.id] || []).filter((x) => x !== t); pinta();
-    await enviar(t.pergunta);
+    // D1022: a troca dispara a releitura da escolha; enviar no meio dela voltava false calado e a pergunta sumia
+    for (let i = 0; i < 100 && (conferindoAssinatura() || loja.enviando); i++) await new Promise((r) => window.setTimeout(r, 100));
+    if (!(await enviar(t.pergunta)) && !assinaturaDe()) avisa('A pergunta não seguiu para o modelo local. Mande de novo pelo campo de mensagem.', true);
 }
 export const guiaItem = (item: string) => age('fila/guiar', { item });
 export const tiraDaFila = (item: string) => age('fila/remover', { item });
