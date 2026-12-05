@@ -1065,7 +1065,7 @@ function fechaDecisao(t, modeloDevolvido, terminal = null) {
   const f = MODELOS.fecharTurno(resultado, { modeloDevolvido });
   HARNESS0.logDe(t.id).acrescenta('ui.modelo', { ok: resultado.ok, linha: f.linha, regra: resultado.regra, modo: resultado.modo, selo: resultado.selo ?? null, divergente: f.evento.divergente, sugestao: f.sugestao ?? null }, { turno: t.turno });
 }
-const TERMINAIS_APP = SO_LEITURA ? null : criarTerminaisDoApp({ tmux: tmuxDoTerminal(SESSAO_REAL.tmux), ...(process.env.KOEMA_UI_TERMINAL_PREFIXO ? { prefixo: process.env.KOEMA_UI_TERMINAL_PREFIXO } : {}), prepararAbrir: (c) => TERMINAL.prepararAbrir(c) });
+const TERMINAIS_APP = SO_LEITURA ? null : criarTerminaisDoApp({ tmux: tmuxDoTerminal(SESSAO_REAL.tmux), ...(process.env.KOEMA_UI_TERMINAL_PREFIXO ? { prefixo: process.env.KOEMA_UI_TERMINAL_PREFIXO } : {}), prepararAbrir: (c) => TERMINAL.prepararAbrir(c), raizes: () => TERMINAL.catalogo().raizes });
 // Onda servidor 3 · a conversa enxerga as habilidades que o dono LIGOU em Personalizar. São leitura EXTERNA para o harness: o que volta
 // entra no contexto dentro do envelope de conteúdo de fora e marca a conversa (depois disso, sem "Nesta sessão" nem "Sempre").
 const LEITURAS_HABILIDADE = {

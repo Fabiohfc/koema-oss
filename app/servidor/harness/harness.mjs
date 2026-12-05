@@ -597,7 +597,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     if (c.name === 'terminal_abrir') {
       const pasta = typeof c.args.pasta === 'string' ? c.args.pasta : recusa(400, 'falta a pasta'), abertura = await T.prepararAbrir(pasta);
       // Núcleo 2 (aperto): abrir um shell do dono numa pasta pede cartão sempre (o shell dele pode rodar programa configurado na pasta: prompt com git, direnv)
-      return { abrir: abertura, resumo: abertura.resumo, livre: motivoDoCaminho(pasta, { pastas: ct.pastas, home }) ?? 'abrir terminal do dono pede cartão' };
+      return { abrir: abertura, resumo: abertura.resumo, livre: motivoDoCaminho(abertura.pasta ?? pasta, { pastas: ct.pastas, home }) ?? 'abrir terminal do dono pede cartão' };
     }
     return recusa(403, 'escrita sem executor nesta onda');
   }

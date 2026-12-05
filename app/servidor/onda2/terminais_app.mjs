@@ -2,7 +2,9 @@
 // Sessão de fora (dos outros agentes) não entra aqui: nem lista, nem lê, nem escreve. Tudo por lista de argumentos ao tmux, sem shell.
 // Mora fora de servidor/harness de propósito: o harness não executa processo; recebe isto pronto em `efeitos.terminais` (e as leituras em `leitura`).
 import { ler as lerSessao, TECLAS, NOME } from './sessao.mjs';
-import { recusa } from './comum.mjs';
+import { recusa, Recusa } from './comum.mjs';
+import os from 'node:os';
+import path from 'node:path';
 import fs from 'node:fs';
 
 // Sistema da máquina para o modelo escolher o comando certo (missão s_668d seq 2478: apt-cache num Fedora). Lido uma vez.
@@ -21,7 +23,7 @@ export const ROTULO = 'aberto por você no app';
 // pode ser a do servidor tmux (o shell não trocou de pasta): nesse instante o envio pede cartão, que é o lado seguro.
 const FMT = '#{session_name}\t#{@kapp_lancador}\t#{pane_current_command}\t#{pane_current_path}';
 
-export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = null }) {
+export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = null, raizes = () => [], casa = os.homedir() }) {
   const DO_APP = new RegExp(`^${prefixo}[a-z0-9]{1,24}$`);
   async function listar() {
     return ((await tmux(['list-sessions', '-F', FMT])) || '').split('\n').filter(Boolean).map((l) => l.split('\t')).filter(([n]) => DO_APP.test(n))
@@ -48,7 +50,13 @@ export function criarTerminaisDoApp({ tmux, prefixo = 'kapp-', prepararAbrir = n
     },
     async prepararAbrir(pasta) {
       if (!prepararAbrir) recusa(503, 'esta instância não abre terminal');
-      return prepararAbrir({ lancador: 'shell', pasta });
+      // D994b: `~` vira a casa do dono; recusa de pasta diz quais são liberadas (sem isso o modelo chuta /home/<outro>, /, /tmp).
+      const real = typeof pasta === 'string' && (pasta === '~' || pasta.startsWith('~/')) ? path.join(casa, pasta.slice(1)) : pasta;
+      try { return await prepararAbrir({ lancador: 'shell', pasta: real }); } catch (e) {
+        const lista = e instanceof Recusa && (e.status === 400 || e.status === 403) ? (() => { try { return raizes(); } catch { return []; } })() : [];
+        if (!lista.length) throw e;
+        throw new Recusa(e.status, `${e.message} · pastas liberadas: ${lista.join(', ')} (use caminho absoluto dentro de uma delas)`, e.extra);
+      }
     },
   };
 }
