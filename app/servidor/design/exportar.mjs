@@ -17,19 +17,26 @@ const rodaPadrao = (cmd, args, { timeout }) => new Promise((ok) => execFile(cmd,
 export class NaoDisponivel extends Error { constructor(motivo) { super(`não disponível: ${motivo}`); this.naoDisponivel = true; } }
 
 /** D578: mede contraste AA e transbordo de texto via CDP no Chrome headless que já está aberto.
- *  Retorna array de erros [{ tipo, id, detalhe }] ou [] se tudo OK. Falha silenciosa = [] (medição é best-effort). */
+ *  Retorna array de erros [{ tipo, id, detalhe }], [] se mediu e está tudo OK, ou null se não conseguiu medir
+ *  (quem chama marca "nao_feita": medição que não aconteceu nunca vira aprovação). */
 async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
   try {
-    const lista = await new Promise((ok, falha) => {
+    const listar = () => new Promise((ok, falha) => {
       const req = http.get(`http://127.0.0.1:${porta}/json`, { timeout: timeoutMs }, (res) => {
         let d = ''; res.on('data', (c) => d += c); res.on('end', () => { try { ok(JSON.parse(d)); } catch { falha(new Error('CDP: resposta inválida')); } });
       }); req.on('error', falha); req.on('timeout', () => { req.destroy(); falha(new Error('CDP: timeout')); });
     });
-    const alvo = Array.isArray(lista) && lista.find((t) => t.url === url && t.webSocketDebuggerUrl);
-    if (!alvo) return []; // sem aba correspondente = pula medição
-    // Sem ws nativo no Node stdlib até 22; se não tiver módulo ws, pula medição silencioso
-    const WebSocket = await classeWebSocket(); if (!WebSocket) return []; // onda 26: pacote ws ou o WebSocket do Node
-    const erros = [];
+    // A aba aparece no /json um pouco depois do DevToolsActivePort (no Windows, às vezes segundos): espera por ela.
+    const mesma = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+    let alvo = null;
+    for (const fim = Date.now() + timeoutMs; !alvo && Date.now() < fim;) {
+      const lista = await listar().catch(() => []);
+      alvo = Array.isArray(lista) && lista.find((t) => t.type === 'page' && t.webSocketDebuggerUrl && mesma(t.url, url));
+      if (!alvo) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!alvo) return null;
+    const WebSocket = await classeWebSocket(); if (!WebSocket) return null; // onda 26: pacote ws ou o WebSocket do Node
+    const erros = []; let completo = false;
     await new Promise((ok) => {
       const ws = new WebSocket(alvo.webSocketDebuggerUrl);
       let id = 1; const pendentes = new Map();
@@ -79,13 +86,14 @@ async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
             return JSON.stringify(erros);
           })()`, returnByValue: true });
           if (rTransbordo?.result?.value) for (const e of JSON.parse(rTransbordo.result.value)) erros.push(e);
+          completo = typeof rContraste?.result?.value === 'string' && typeof rTransbordo?.result?.value === 'string';
         } catch {} finally { ws.close(); ok(); }
       });
       ws.on('error', () => ok());
       setTimeout(() => { try { ws.close(); } catch {} ok(); }, timeoutMs);
     });
-    return erros;
-  } catch { return []; } // qualquer falha na medição = silencioso, não bloqueia exportação
+    return completo ? erros : null;
+  } catch { return null; } // falha na medição não bloqueia a exportação, mas sai como "nao_feita"
 }
 
 export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_CHROME || noPath(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'], env) || achar('chrome', { env }).caminho, // + lugares conhecidos (Windows, macOS)
@@ -116,8 +124,8 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
           while (!fs.existsSync(arquivoPorta) && !falha && filho.exitCode === null && filho.signalCode === null && Date.now() < ate) await new Promise((r) => setTimeout(r, 50));
           if (fs.existsSync(arquivoPorta)) {
             const portaDebug = Number(fs.readFileSync(arquivoPorta, 'utf8').split('\n')[0]);
-            const errosMedicao = await medir(pathToFileURL(arq).href, portaDebug); medido = true;
-            if (errosMedicao.length) return { arquivo: null, erros: errosMedicao };
+            const errosMedicao = await medir(pathToFileURL(arq).href, portaDebug);
+            if (Array.isArray(errosMedicao)) { medido = true; if (errosMedicao.length) return { arquivo: null, erros: errosMedicao }; }
           }
         } finally {
           mataGrupo(filho.pid, 'SIGKILL'); // Windows: sem grupo de processo, o kill(-pid) falhava calado e o await do fechamento travava
