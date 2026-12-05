@@ -1137,7 +1137,7 @@ process.on('exit', fecharNavegador); // também fecha uma sessão aberta pelo pa
 registrarMods(ONDA2, MODS); // estado e ativos (leitura); instalar, ligar, desligar, remover e desfazer (escrita, em dois tempos, com o texto exato)
 const PACOTES_MODS = criarPacotesMods({ dir: path.join(DADOS, 'mods', 'pacotes'), mods: MODS });
 registrarPacotesMods(ONDA2, PACOTES_MODS);
-const CONTEUDOS = criarConteudos({ habilidades: path.join(DADOS, 'habilidades'), pacotes: path.join(DADOS, 'mods', 'pacotes'), mods: MODS, soLeitura: SO_LEITURA, legadas: () => HABILIDADES_PZ.carregadas() });
+const CONTEUDOS = criarConteudos({ habilidades: path.join(DADOS, 'habilidades'), oficina: path.join(DADOS, 'oficina'), pacotes: path.join(DADOS, 'mods', 'pacotes'), mods: MODS, soLeitura: SO_LEITURA, legadas: () => HABILIDADES_PZ.carregadas() });
 CONTEUDOS.previaMod = (c) => PACOTES_MODS.previa(c);
 registrarConteudos(ONDA2, CONTEUDOS);
 ONDA2.leitura('/api/k/mods/ativos', () => { const r = MODS.ativos(); return { ...r, comandos: [...r.comandos, ...CONTEUDOS.comandos()] }; });
