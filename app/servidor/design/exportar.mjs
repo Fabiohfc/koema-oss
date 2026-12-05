@@ -45,7 +45,10 @@ async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
       ws.on('open', async () => {
         try {
           await enviar('Runtime.enable');
+          // A aba pode aparecer no /json com o documento ainda carregando: medir DOM vazio dava "nenhum erro" (falso aprovado).
+          await enviar('Runtime.evaluate', { expression: `new Promise((r) => document.readyState === 'complete' ? r(true) : addEventListener('load', () => r(true), { once: true }))`, awaitPromise: true, returnByValue: true });
           await enviar('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => true)', awaitPromise: true, returnByValue: true });
+          const rQtd = await enviar('Runtime.evaluate', { expression: `document.querySelectorAll('[data-element-id]').length`, returnByValue: true });
           // Contraste: varre elementos com data-element-id, lê cor do texto e do fundo computados, calcula razão
           const rContraste = await enviar('Runtime.evaluate', { expression: `(() => {
             const els = [...document.querySelectorAll('[data-element-id]')].filter(el => ['titulo','texto','numero'].includes(el.dataset.elementType)).flatMap(el => el.dataset.elementType === 'numero' ? [...el.children] : [el]);
@@ -86,7 +89,7 @@ async function medirQualidade(url, porta = 9222, timeoutMs = 8000) {
             return JSON.stringify(erros);
           })()`, returnByValue: true });
           if (rTransbordo?.result?.value) for (const e of JSON.parse(rTransbordo.result.value)) erros.push(e);
-          completo = typeof rContraste?.result?.value === 'string' && typeof rTransbordo?.result?.value === 'string';
+          completo = rQtd?.result?.value > 0 && typeof rContraste?.result?.value === 'string' && typeof rTransbordo?.result?.value === 'string';
         } catch {} finally { ws.close(); ok(); }
       });
       ws.on('error', () => ok());
@@ -137,7 +140,7 @@ export function criarExportador({ env = process.env, chrome = env.KOEMA_DESIGN_C
         }
       }
       const r = await roda(chrome, [...comPerfil(path.join(tmp, 'perfil-pdf')), '--no-pdf-header-footer', `--print-to-pdf=${saida}`, pathToFileURL(arq).href], { timeout });
-      if (!r.ok) throw new Error('o Chrome falhou ou excedeu o tempo de exportação');
+      if (!r.ok) throw new Error(`o Chrome falhou ou excedeu o tempo de exportação${r.saida ? `: ${String(r.saida).trim().slice(-400)}` : ''}`);
       if (!fs.existsSync(saida) || fs.statSync(saida).size < 200) throw new Error(`o Chrome não gerou o PDF${r.ok ? '' : ' (saiu com erro ou passou do tempo)'}`);
       fs.mkdirSync(path.dirname(destino), { recursive: true });
       fs.copyFileSync(saida, destino);
