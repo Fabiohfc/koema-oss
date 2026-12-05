@@ -60,6 +60,8 @@ export default function Inbox() {
         );
     }, []);
     useEffect(() => { leAcessos(); }, [leAcessos]);
+    // D1017: a listagem do canal é que põe contato sem regra na fila; relê a fila quando ela chega.
+    useEffect(() => { if (e.d) leAcessos(); }, [e.d, leAcessos]);
     const decideAcesso = async (id: string, decisao: 'aprovado' | 'recusado') => {
         try {
             await manda('inbox/acessos/decidir', { id, decisao });
