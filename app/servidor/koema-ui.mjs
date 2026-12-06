@@ -86,6 +86,7 @@ import { copiaPorCleanroom } from './predador/entrega.mjs';
 import { criarFerramentas as criarFerramentasPredador, registrar as registrarFerramentasPredador, paraHarness as predadorNoHarness, SERVIDOR_HARNESS as SERVIDOR_PREDADOR } from './predador/ferramentas.mjs';
 import { criarModelos } from './modelos/loja.mjs';
 import { registrar as registrarModelos } from './modelos/rotas.mjs';
+import { criarBakeoffAuto } from './modelos/bakeoff_auto.mjs';
 import { falaDoUsuario, detectar } from './modelos/escolher.mjs';
 import { decidirAutomatico } from './modelos/automatico.mjs'; // onda 29c (defeito 2): regra única de quem responde sem modelo local
 import { criarMotor as criarMotorFluxos } from './fluxos/motor.mjs';
@@ -1672,7 +1673,12 @@ for (const rot of [ONDA2, H_LEITURA].filter(Boolean)) {
 // Instância de ensaio (KOEMA_UI_DADOS) sem pasta própria declarada: modelos e fluxos ficam DENTRO da pasta do ensaio, como o harness (rodada 8:
 // um ensaio antigo, sem as variáveis novas, criou ~/.koema/modelos e ~/.koema/fluxos de verdade).
 const MODELOS_LOJA = criarModelos({ llm: LLM, ...(process.env.KOEMA_UI_DADOS && !process.env.KOEMA_MODELOS_DIR ? { dir: path.join(DADOS, 'modelos') } : {}), ...(process.env.KOEMA_MODELOS_SEMENTE ? { semente: process.env.KOEMA_MODELOS_SEMENTE } : {}), ...(MODELO_SIM ? { filas: () => MODELO_SIM.filas() } : {} /* rodada 10: a fila de ensaio (filas_ensaio.json) vale também para o catálogo */) });
-registrarModelos(ONDA2, MODELOS_LOJA);
+// D1034: bake-off automático. Ocioso = nenhum turno de modelo nos últimos 30 min e motor sem pedido em curso.
+const BAKEOFF_AUTO = criarBakeoffAuto({ loja: MODELOS_LOJA, llm: LLM, arquivo: path.join(process.env.KOEMA_UI_DADOS ? path.join(DADOS, 'modelos') : path.join(os.homedir(), '.koema/modelos'), 'bakeoff_auto.json'),
+  log: (l) => console.log(`[koema] ${l}`),
+  ocioso: async () => { const e = MODELOS_LOJA.historico({ n: 1 }).eventos[0]; return (!e || Date.now() - Date.parse(e.em) > 30 * 60e3) && !(await MODELOS_LOJA.vivo()).ocupado; } });
+registrarModelos(ONDA2, MODELOS_LOJA, BAKEOFF_AUTO);
+if (!SO_LEITURA && !process.env.KOEMA_SEM_BAKEOFF_AUTO) BAKEOFF_AUTO.iniciar();
 const MODELOS = SO_LEITURA ? null : MODELOS_LOJA;
 // ── Rodada 10 · Assinaturas (D503): conversa com o programa da assinatura (Claude Code, Codex, Gemini) pelas rotas /api/k/a, no mesmo roteador.
 // O registro é o da onda 2 (em ensaio, dentro da pasta do ensaio); a pasta de trabalho fica fora da home ($XDG_RUNTIME_DIR). Nada em ~/.koema.

@@ -24,7 +24,7 @@ export interface EsforcoDoTurno {
     solicitado: { nivel: string; valor: string } | null;
     observado: { nivel: string; valor: string } | null;
 }
-export interface Turno { rotaPrivada?: {motivo: string; modelo: string}; turno: number; estado: 'rodando' | 'completed' | 'interrupted' | 'error' | 'steered'; erro: string | null; inicio: number; fim: number | null; guiado: boolean; arquivos: Arquivo[]; nao_desfaz: { tipo: string; texto: string }[]; mods?: { mod: string; quando: string; acao: string; texto: string | null }[]; desfeito: boolean;
+export interface Turno { tempo?: { passos: number; primeira_ms: number | null; tokens: number; gera_ms: number; fonte: string | null }; rotaPrivada?: {motivo: string; modelo: string}; turno: number; estado: 'rodando' | 'completed' | 'interrupted' | 'error' | 'steered'; erro: string | null; inicio: number; fim: number | null; guiado: boolean; arquivos: Arquivo[]; nao_desfaz: { tipo: string; texto: string }[]; mods?: { mod: string; quando: string; acao: string; texto: string | null }[]; desfeito: boolean;
     chamadas: number; usos?: number; esforco?: EsforcoDoTurno;
     carga?: { modelo: string; estado: 'starting' | 'ready'; desde: number };
     recibo_local?: { versao: 1; espera_ms: number | null; pedido_ms: number | null; total_ms: number; desfecho: string;

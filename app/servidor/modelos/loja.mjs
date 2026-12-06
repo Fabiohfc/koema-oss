@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { busca, tenta } from '../onda1/comum.mjs';
 import { exigeConfirmacao, recusa, sha } from '../onda2/comum.mjs';
 import { filasVivas } from '../onda2/modelo.mjs';
-import { CLASSES, PISO_NUMERO_REA, escolher, evidencia, linha } from './escolher.mjs';
+import { CLASSES, PISO_NUMERO_REA, escolher, evidencia, linha, placar } from './escolher.mjs';
 import { modeloInelegivel } from './espera.mjs';
 import { contratoEsforco } from '../harness/motor.mjs';
 import { criarMedidor } from './medir.mjs'; // D688: medição real de tok/s alimenta R4
@@ -251,6 +251,20 @@ export function criarModelos({
     return { feito: resumo, catalogo: ARQ_CATALOGO };
   }
 
+  // D1034 · bake-off automático: grava o registro medido na pasta da política e o cadastra em `evaluations` (path + sha256).
+  // É medida, não decisão: a tabela continua mudando só pelo clique (editarPolitica). Cópia da política antes de gravar.
+  function registrarAvaliacao(r) {
+    if (r?.kind !== 'local-task-evaluation' || !ID.test(r.model ?? '') || !/^[a-z]+$/.test(r.task ?? '')) recusa(400, 'registro de avaliação inválido');
+    const p = politica(), raiz = path.dirname(path.resolve(arqPolitica)), rel = path.join('evidence', 'auto', `${r.model}__${r.task}__${r.measured_at.replace(/[:.+]/g, '')}.json`);
+    const texto = JSON.stringify(r, null, 2) + '\n';
+    fs.mkdirSync(path.join(raiz, 'evidence', 'auto'), { recursive: true });
+    fs.writeFileSync(path.join(raiz, rel), texto, { flag: 'wx', mode: 0o600 });
+    fs.copyFileSync(arqPolitica, `${arqPolitica}.bak-${hoje().replace(/[:.]/g, '')}`);
+    const models = r.model in p.models ? p.models : { ...p.models, [r.model]: { role: 'candidate-measured-auto', context: catalogo().modelos[r.model]?.capacidades?.contexto?.valor ?? null } };
+    grava(arqPolitica, { ...p, models, evaluations: [...(p.evaluations ?? []), { path: rel, sha256: sha(texto) }] });
+    return { arquivo: path.join(raiz, rel), sha256: sha(texto) };
+  }
+
   // N12: arquivo de política ou catálogo mudou desde a última escrita confirmada por aqui?
   function integridade() {
     const s = json(arq('selos.json'), {});
@@ -276,10 +290,10 @@ export function criarModelos({
     return { arquivo: arqPolitica, padrao: p.default_model, avaliacoes_cadastradas: (p.evaluations ?? []).length, erro_avaliacoes: av.erro ?? null, avisos: integridade(),
       fixo: [`R0 privacidade: calculada em todo turno e gravada; nesta onda não muda a escolha (não há motor de nuvem). Não é editável.`,
         `Piso de Número: só modelo com nota REA medida de ${PISO_NUMERO_REA} ou mais. Não é editável.`],
-      classes: Object.entries(CLASSES).map(([id, c]) => ({ id, nome: c.nome, editavel: Boolean(c.tarefa), fixo: c.fixo ?? null, modelo: p.tabela?.[id] ?? p.default_model,
+      classes: Object.entries(CLASSES).map(([id, c]) => ({ id, nome: c.nome, editavel: Boolean(c.tarefa), fixo: c.fixo ?? null, modelo: p.tabela?.[id] ?? p.default_model, placar: placar(id, e),
         // lista filtrada pelo servidor: só o padrão e quem tem avaliação que vale agora
         opcoes: c.tarefa ? Object.keys(p.models).map((m) => ({ modelo: m, ...(m === p.default_model ? { ok: true, resumo: 'padrão' } : evidencia(id, m, e)) })) : [] })) };
   }
 
-  return { catalogo, politica, avaliacoes, vivo, estado, modo, preferenciaEsforco, definirModo, iniciarTurno, lerRunning, revalidarFixado, fecharTurno, historico, editarPolitica, proporBakeoff, aplicarBakeoff, integridade, telaCatalogo, telaPolitica, registrarMedicaoReal: MEDIDOR.registrarMedicaoReal, medicoesReais: MEDIDOR.medicoesReais }; // D688
+  return { catalogo, politica, avaliacoes, vivo, estado, modo, preferenciaEsforco, definirModo, iniciarTurno, lerRunning, revalidarFixado, fecharTurno, historico, editarPolitica, registrarAvaliacao, proporBakeoff, aplicarBakeoff, integridade, telaCatalogo, telaPolitica, registrarMedicaoReal: MEDIDOR.registrarMedicaoReal, medicoesReais: MEDIDOR.medicoesReais }; // D688
 }

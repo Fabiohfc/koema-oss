@@ -1103,6 +1103,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         const sinteseNativa = Boolean(leitura?.dadoNativo && modo === 'leitura' && pj.plano.fase !== 'planejando');
         const sinteseDiretaArea = Boolean(leitura?.leu && modo === 'leitura' && pj.plano.fase !== 'planejando');
         let texto = '', tokens = null, estourou = false, medida = {}, motivoFim = null, esforco = null, raciocinio = 0;
+        const t0Passo = performance.now(); // D1034: tempo até a 1ª resposta e duração do passo, medidos aqui para toda fonte (local e assinatura)
         const pedidas = [];
         const sintese = !contextoArea && ctx?.sintetizarEntrega?.(s.log, turno, modo, pj.plano.fase);
         let efetivas = sintese ? new Set() : null; // Conselho 2 (1): o motor por fonte diz quais ferramentas foram de fato oferecidas ao provedor neste passo
@@ -1138,6 +1139,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         })) {
           if (s.ctl.signal.aborted) break;
           if (!['oferta', 'retencao'].includes(parte.tipo)) recebeuSaida = true;
+          if (['texto', 'raciocinio', 'chamada'].includes(parte.tipo)) medida.primeira_ms ??= Math.round(performance.now() - t0Passo);
+          medida.ms = Math.round(performance.now() - t0Passo);
           if (parte.tipo === 'texto') { texto += parte.delta; s.texto = texto; s.log.parcial({ turno, texto: parte.delta }); } // parcial: fora do log
           else if (parte.tipo === 'raciocinio') { raciocinio += String(parte.delta).length; s.log.parcial({ turno, raciocinio: parte.delta }); }
           else if (parte.tipo === 'fim') { motivoFim = parte.motivo ?? null; esforco = parte.esforco ?? null; }

@@ -178,6 +178,9 @@ function Resposta({ t, no, h, ctx, ultima, versoes, cadeia }: { t: Turno; no?: N
                     return <a key={k} className="k-btn k-btn-sm" href="#/config/motor">Configurar motor</a>;
                 })}
             </div>}
+            {/* D1034: tempo medido do turno, igual para modelo local e assinatura */}
+            {!vivo && t.tempo && t.fim && <p className="k-meta mt-1" aria-label="Tempo do turno">
+                {`1ª resposta em ${num((t.tempo.primeira_ms ?? 0) / 1000, 1)} s · ${t.tempo.passos} ${t.tempo.passos === 1 ? 'passo' : 'passos'}${t.tempo.tokens && t.tempo.gera_ms ? ` · ${t.tempo.tokens} tokens a ${num(t.tempo.tokens / (t.tempo.gera_ms / 1000), 1)} tok/s` : ' · a fonte não informou tokens'} · total ${num((t.fim - t.inicio) / 1000, 1)} s`}</p>}
             {t.recibo_local?.versao === 1 && <details className="k-meta mt-2">
                 <summary>Tempos do turno local</summary>
                 <dl><dt>Espera de carga</dt><dd>{dur(t.recibo_local.espera_ms) || 'Sem medição'}</dd>

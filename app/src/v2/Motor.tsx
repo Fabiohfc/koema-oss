@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useVivo, useRota, manda, erroLegivel, ha, hora, num, casa, milTokens, nomeModelo } from './api';
 import type { Fila } from './api';
 import { useModelos, ListaModelos, useQuemResponde } from './Modelo';
+import AutomaticoTabela from './AutomaticoTabela';
 import { Vazio, Esqueleto, Fonte, Chip, Detalhe, Dobra, useAbertos } from './kit';
 import type { Tom } from './kit';
 
@@ -171,6 +172,7 @@ export default function Motor() {
                     <ListaModelos m={mods} />
                 </Dobra>
                 <MedicaoRealTokS />
+                <Dobra titulo="Automático: tabela por avaliação" resumo="bake-off automático, tempo até a 1ª resposta, tok/s e a tabela classe → modelo" aberta={aberto('aut')} alterna={() => alterna('aut')}><AutomaticoTabela /></Dobra>
             </div>
             <Fonte partes={[d.fontes?.llm, d.fontes?.maquina, d.fontes?.filas]} />
         </div>
