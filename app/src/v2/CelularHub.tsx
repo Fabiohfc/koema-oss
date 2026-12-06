@@ -52,7 +52,7 @@ export default function CelularHub() {
                 <h2 className="font-semibold text-koema-text mb-2">{aberta ? 'Continuar daqui' : 'Nova conversa'}</h2>
                 <ol className="space-y-2 max-h-[420px] overflow-y-auto mb-3">{msgs.map((m) => <li key={m.id} className={`text-k-sm whitespace-pre-wrap ${m.papel === 'user' ? 'text-koema-text' : 'text-koema-muted'}`}>
                     <b>{m.papel === 'user' ? 'Você' : 'Koema'}</b> <span className="k-meta">({m.por})</span>: {m.texto}</li>)}</ol>
-                <textarea className="k-input w-full" rows={2} value={texto} onChange={(x) => setTexto(x.target.value)} placeholder="Escreva; a conversa vai para o celular" />
+                <textarea className="glass-input w-full" rows={2} value={texto} onChange={(x) => setTexto(x.target.value)} placeholder="Escreva; a conversa vai para o celular" />
                 <div className="flex gap-2 mt-2"><button className="k-btn" onClick={envia}>Enviar</button>{aberta && <button className="k-btn k-btn-ghost" onClick={() => { setAberta(null); setMsgs([]); }}>Nova</button>}</div>
             </section>
         </div>

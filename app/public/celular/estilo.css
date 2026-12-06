@@ -21,7 +21,7 @@ section{flex:1;display:flex;flex-direction:column;padding:12px 16px;gap:12px;min
 #mensagens li{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word;background:var(--cartao);border:1px solid var(--linha)}
 #mensagens li.user{align-self:flex-end;background:var(--acento);color:var(--acento-texto);border:0}
 #mensagens small{display:block;font-size:11px;opacity:.75;margin-top:4px}
-.compositor{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:0;background:var(--fundo);padding-top:6px}
+.compositor{margin-top:auto;display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:0;background:var(--fundo);padding-top:6px}
 textarea,input{font:inherit;width:100%;background:var(--cartao);color:var(--texto);border:1px solid var(--linha);border-radius:12px;padding:12px}
 button{font:inherit;background:var(--acento);color:var(--acento-texto);border:0;border-radius:12px;padding:12px 16px;font-weight:600;min-height:44px;cursor:pointer}
 button.ghost{background:none;color:var(--fraco);padding:6px 0;align-self:flex-start;min-height:0}
