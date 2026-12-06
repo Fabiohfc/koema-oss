@@ -49,10 +49,18 @@ export function criarSessaoRemota({ sshConfig = path.join(os.homedir(), '.ssh', 
         if (r.code !== 0) return null;
         try { return JSON.parse(r.out); } catch { return null; }
     };
+    // Conexão ociosa fica sem CurAddr mesmo com caminho direto: o ping da Tailscale (pacotes de descoberta, sem dado do usuário) acorda o caminho
+    // e diz por onde respondeu. "via <ip>:<porta>" = direto; "via DERP(...)" = relay, que continua recusado.
+    const acorda = async (h, e) => {
+        if (!e.online || e.direto) return e;
+        const r = await executar('tailscale', ['ping', '-c', '3', '--until-direct', '--timeout', '3s', h.ip], { timeout: 15_000 });
+        const via = String(r.out).match(/via (\d{1,3}(?:\.\d{1,3}){3}:\d+)/g)?.pop()?.slice(4);
+        return via ? { ...e, direto: true, caminho: via } : e;
+    };
     const lerHistorico = () => { try { return fs.readFileSync(historico, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
     async function situacao() {
         const st = await status();
-        return { tailscale: Boolean(st), eu: st?.Self?.HostName ?? null, hosts: hosts().map((h) => ({ ...h, ...estadoPar(st, h.ip) })), ultimas: lerHistorico().slice(-5).reverse() };
+        return { tailscale: Boolean(st), eu: st?.Self?.HostName ?? null, hosts: await Promise.all(hosts().map(async (h) => ({ ...h, ...await acorda(h, estadoPar(st, h.ip)) }))), ultimas: lerHistorico().slice(-5).reverse() };
     }
     async function rodar(corpo = {}) {
         const h = hosts().find((x) => x.nome === corpo.host);
@@ -61,7 +69,7 @@ export function criarSessaoRemota({ sshConfig = path.join(os.homedir(), '.ssh', 
         if (!comando || comando.length > 500 || /[\x00-\x08\x0a-\x1f\x7f]/.test(comando)) recusa(400, 'tarefa: um comando de 1 a 500 caracteres, numa linha só');
         const st = await status();
         if (!st) recusa(409, 'a Tailscale não respondeu nesta máquina: sem ela a sessão remota não abre');
-        const e = estadoPar(st, h.ip);
+        const e = await acorda(h, estadoPar(st, h.ip));
         if (!e.online) recusa(409, `${h.nome} (${h.ip}) não está online na Tailscale: a sessão não abre`);
         if (!e.direto) recusa(409, `${h.nome} só é alcançável por relay da Tailscale (${e.caminho}): a sessão não abre, para nenhum dado passar por servidor de terceiro`);
         const resumo = `Rodar uma tarefa em ${h.nome} (${e.nome_ts}, ${h.ip}) pela Tailscale.\nCaminho direto: ${e.caminho} (sem relay: nenhum servidor de terceiro no meio).\nssh sem agente nem túnel; o comando roda com os poderes do seu usuário lá.\nComando: ${comando}`;
