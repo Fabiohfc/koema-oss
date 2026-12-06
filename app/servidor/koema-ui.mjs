@@ -33,7 +33,7 @@ import { salvar as salvarSessao } from './onda1/sessoes.mjs';
 import { criarInbox, clienteDaemon, numeroProprio, lerPolitica, salvarPolitica, listarAcessos, pedirAcesso, decidirAcesso, definirNivel, definirCanal, POLITICA_PADRAO } from './inbox.mjs';
 import { criarFilaCanal } from './fila_canal.mjs';
 import { criarEfeitoNavegador, fechar as fecharNavegador } from './navegador/ferramentas_navegador.mjs';
-import { criarCanalTelegram } from './canais/telegram.mjs';
+import { criarCanalTelegram, enviarTelegramServico } from './canais/telegram.mjs';
 import { slack, discord, listarTodos, criarPrefCanais } from './canais/conectores.mjs';
 import { criarArquivoQuadro } from './hoje/arquivo_quadro.mjs';
 import { kernelQuadro } from './onda2/quadro.mjs';
@@ -790,7 +790,7 @@ const filaCanalRota = (fn) => async (_q, r, c) => { const res = fn(c); json(r, r
 const POLITICA_ARQ = process.env.KOEMA_INBOX_DIR ? path.join(process.env.KOEMA_INBOX_DIR, 'politica.json') : POLITICA_PADRAO;
 const politicaRota = (fn, grava = (r) => r.ok) => inboxRota((c) => { const p = lerPolitica(POLITICA_ARQ); const r = fn(p, c); if (grava(r)) salvarPolitica(POLITICA_ARQ, p); return r; });
 // ── Onda 18: canais Telegram, Slack e Discord na mesma caixa de entrada ────────────────────────────────────
-const CANAL_TG = criarCanalTelegram({ ...(process.env.KOEMA_INBOX_DIR ? { dir: path.join(process.env.KOEMA_INBOX_DIR, 'canais/telegram') } : {}) });
+const CANAL_TG = criarCanalTelegram({ ...(process.env.KOEMA_INBOX_DIR ? { dir: path.join(process.env.KOEMA_INBOX_DIR, 'canais/telegram') } : {}), enviarServico: enviarTelegramServico() });
 const canalRota = (canal, fn) => async (_q, r, c) => { const { status, ...d } = await fn(c); json(r, status, d); };
 const CANAIS_ROUTES = {
   '/api/k/inbox/canais/telegram': async (q, r) => { const { status, ...d } = await CANAL_TG.listar(q?.fresca === '1'); json(r, status, { ...d, envio: !SO_LEITURA }); },
