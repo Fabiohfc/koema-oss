@@ -28,7 +28,8 @@ export function tabelaAbsorcao(texto) {
   const col = linhas[i].findIndex((x) => plano(x).includes('veredito')), dados = linhas.slice(i + 1).filter((l) => !l.every((c) => /^:?-*:?$/.test(c))).slice(0, 200), por = {};
   if (!dados.length) return { ok: false, erro: 'a tabela não tem nenhuma linha' };
   for (const [n, l] of dados.entries()) {
-    const v = VEREDITOS.find((x) => plano(x) === plano(l[col] ?? '').replace(/[*_`]/g, ''));
+    // a palavra da lista pode vir seguida de uma ressalva: "ADAPTAR (só se houver necessidade)" ou "NÃO VALE — já temos"
+    const cel = plano(l[col] ?? '').replace(/[*_`]/g, '').trim(), v = VEREDITOS.find((x) => cel === plano(x) || new RegExp(`^${plano(x)}\\s*[(—–:;-]`).test(cel));
     if (!v) return { ok: false, erro: `veredito fora da lista (${VEREDITOS.join(', ')}) na linha ${n + 1}` };
     por[v] = (por[v] || 0) + 1;
   }
