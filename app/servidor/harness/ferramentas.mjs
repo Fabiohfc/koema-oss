@@ -35,7 +35,7 @@ export const PROIBIDOS = Object.freeze({
 });
 // Leituras cuja saída é dado da casa. Qualquer outra leitura conta como conteúdo externo e contamina a sessão (A1).
 // `sessao_ler` (D489) relê o log da própria sessão: o que nele veio de fora já contaminou a sessão quando entrou e volta em envelope.
-export const LEITURA_INTERNA = Object.freeze(['quadro', 'decisoes', 'motor', 'sessao_ler']);
+export const LEITURA_INTERNA = Object.freeze(['quadro', 'decisoes', 'motor', 'sessao_ler', 'delegar_tarefa']); // D1038: o subagente só usa as internas
 
 const dentro = (p, base) => p === base || p.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
 const real = (p) => tenta(() => fs.realpathSync(p), null);

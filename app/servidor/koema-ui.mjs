@@ -1304,6 +1304,7 @@ const HARNESS0 = criarHarnessContinuo({
     skills: CONTEUDOS }, // D716 · catálogo de skills para a ferramenta instalar_skill; Boolean(ef.skills) libera o registro
   ...(ENSAIO_H ? { ...(ENSAIO_H.arrependimentoMs ? { limitesRegra: { arrependimentoMs: ENSAIO_H.arrependimentoMs } } : {}), ...(ENSAIO_H.contexto ? { contexto: ENSAIO_H.contexto } : {}) } : {}),
   controle: { pastas: PASTAS_CONTROLE },
+  subagente: true, // D1038: delegar_tarefa (subagente de leitura, até 2 níveis, nós na árvore)
   // Onda 18f (C6): isolamento por tarefa (cópia da pasta de trabalho por conversa); a tela cria, lista e descarta, sempre com confirmação
   worktree: { pasta: pastaDasCopias(DADOS, HOME) }, // leitura só confere isolamento existente; escrita continua condicionada no harness
   // Onda núcleo 1 · memória contínua. Chaves de servidor em <dados>/memoria_continua.json = { "entregaAtiva", "livro", "entreConversas", "lembrarDoHub" }

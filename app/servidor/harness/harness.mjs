@@ -16,7 +16,7 @@ import { diffLinhas } from './diff.mjs';
 import { itensDaSessao, juntar, LIMITES_CAIXA } from './caixa.mjs';
 import { arvore, trajetoria, trajetoriaMd } from './arvore.mjs';
 import { INTERNAS, achadoValido, SISTEMA_PLANO, LIMITES_PLANO, normalizarPlano, normalizarTarefas, foraDoPlano, trechosExternos, notaDaTela, revisarEvidencias } from './plano.mjs';
-import { NIVEL, ORIGEM, criarRegistro, conferirRaiz, prepararGravacao, validarGravacaoLogica, gravar, prepararPendencia, prepararMemoria, prepararSkill, kernelMcp, lerQuadroReal, envelope, proibido, normalizarPergunta, LIMITES_PERGUNTA } from './ferramentas.mjs';
+import { NIVEL, ORIGEM, LEITURA_INTERNA, criarRegistro, conferirRaiz, prepararGravacao, validarGravacaoLogica, gravar, prepararPendencia, prepararMemoria, prepararSkill, kernelMcp, lerQuadroReal, envelope, proibido, normalizarPergunta, LIMITES_PERGUNTA } from './ferramentas.mjs';
 import { ALVOS } from './regras.mjs';
 import { PRAZOS, PASTAS_PADRAO, pastasPermitidas, motivoDoCaminho, classificaEnvio, textoDeLigar, textoDeLigarBypass, rotaDoComando } from './controle.mjs';
 import { criarWorktree } from './worktree.mjs';
@@ -174,7 +174,7 @@ const dentro = (p, base) => p === base || p.startsWith(base + path.sep);
 const chaveObservacao = valor => JSON.stringify(valor, (_nome, item) => item && typeof item === 'object' && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
 
-export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false, home = os.homedir(), motor, leitura = {}, efeitos = {}, agora = Date.now, limites = {}, limiteMensagemPorSessao = null, soLeitura = false, sincronizadas, contexto: ctx = null, reciboLocal = null, tarefas = false, sempre = false, limitesRegra = {}, controle: cfgControle = {}, guarda = null, guardaReal = null, worktree: cfgWorktree = null, area = null } = {}) {
+export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false, home = os.homedir(), motor, leitura = {}, efeitos = {}, agora = Date.now, limites = {}, limiteMensagemPorSessao = null, soLeitura = false, sincronizadas, contexto: ctx = null, reciboLocal = null, tarefas = false, sempre = false, limitesRegra = {}, controle: cfgControle = {}, guarda = null, guardaReal = null, worktree: cfgWorktree = null, area = null, subagente: comSubagente = false } = {}) {
   // `guardaReal` (onda servidor 3): função (caminho REAL do alvo) → motivo | null. A ponte entrega `motivoDeEscrita`: guarda do app, em
   // qualquer árvore dele (a que roda, a fonte, uma cópia), não é escrita por ferramenta, com ou sem cartão.
   // `guarda` (auto-melhoria, D516): função (caminho relativo à raiz de escrita) → motivo | null. Quando a raiz de escrita é a cópia de uma
@@ -187,7 +187,41 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   // existe para o teste trocar o roteador por um dublê; a segurança não depende dele.
   const roteia = typeof cfgControle.roteia === 'function' ? cfgControle.roteia : rotaDoComando;
   if (Object.keys(leitura).some(n => n.startsWith('area_'))) throw new Error('Prefixo area_ reservado.');
-  const registro = criarRegistro({ ...leitura, ...(area ? criarLeiturasArea({ home, sincronizadas, guarda, guardaReal, ...area.dependencias, raizDe: sessao => raizArea(sessao) }) : {}) }, { forja: Boolean(ef.forja), mcp: Boolean(ef.mcp), caixa: Boolean(ef.caixa), navegador: Boolean(ef.navegador), skill: Boolean(ef.skills), frenteLocal: Boolean(area?.selecionar && ef.frenteLocal), rotinaLocal: Boolean(area?.selecionar && ef.rotinaLocal), capacidades: Boolean(ef.capacidades), capacidadesOcultas: Boolean(ef.capacidades?.indisponivel), portatil }), ROTULO = ef.terminais?.rotulo ?? 'do app';
+  // D1038 · subagente: `delegar_tarefa` roda um laço curto próprio (só as leituras internas, até SUB_MAX níveis). Cada passo dele vira nó
+  // node.start/node.end pendurado na chamada-mãe (parent_id): a árvore mostra filho de filho e a falha dele, com o erro do servidor. Esses nós
+  // não são tool.end, então não entram no contexto do modelo principal; ele recebe só o resultado do subagente.
+  const SUB_MAX = 2, SUB_PASSOS = 6, SUB_SISTEMA = 'Você é um subagente da Koema, só de leitura. Cumpra a tarefa usando as ferramentas e responda em até 5 linhas com o resultado. Se uma ferramenta falhar, diga qual falhou e o erro; não invente o que ela não devolveu.';
+  async function subagenteRoda(args, onde, prof, pai) {
+    const tarefa = String(args?.tarefa ?? '').trim().slice(0, 2000);
+    if (tarefa.length < 3) recusa(400, 'delegar_tarefa: falta a tarefa (texto de 3 a 2000 caracteres)');
+    const nomes = Object.keys(registro).filter((n) => (n === 'delegar_tarefa' ? prof < SUB_MAX : LEITURA_INTERNA.includes(n)));
+    const ferramentas = nomes.map((n) => ({ type: 'function', function: { name: n, description: registro[n].descricao, parameters: { type: 'object', properties: registro[n].parametros || {}, required: registro[n].obrigatorios || [] } } }));
+    const msgs = [{ role: 'system', content: SUB_SISTEMA }, { role: 'user', content: tarefa }];
+    let falhas = 0, k = 0;
+    for (let passo = 1; passo <= SUB_PASSOS; passo++) {
+      let texto = ''; const pedidas = [];
+      for await (const p of motor({ mensagens: msgs, ferramentas, sinal: onde.sinal })) { if (p.tipo === 'texto') texto += p.delta; else if (p.tipo === 'chamada') pedidas.push(p); }
+      if (!pedidas.length) return { ok: true, nivel: prof, resposta: texto.trim().slice(0, 3000), passos: passo, falhas_abaixo: falhas };
+      const chamadas = pedidas.slice(0, 4).map((c, i) => ({ id: `${pai}_s${passo}_${i + 1}`, nome: String(c.nome ?? ''), args: typeof c.args === 'string' ? tenta(() => JSON.parse(c.args || '{}'), {}) : (c.args ?? {}) }));
+      msgs.push({ role: 'assistant', content: texto || null, tool_calls: chamadas.map((c) => ({ id: c.id, type: 'function', function: { name: c.nome, arguments: JSON.stringify(c.args) } })) });
+      for (const c of chamadas) {
+        const id = `${pai}.${++k}`, t0 = agora();
+        onde.registra('node.start', { id, kind: c.nome === 'delegar_tarefa' ? 'subagente' : 'ferramenta', name: curto(c.nome, 60) }, pai);
+        let saida, motivo = null;
+        try {
+          if (!nomes.includes(c.nome)) recusa(403, `fora da lista do subagente: ${curto(c.nome, 60)}`);
+          saida = c.nome === 'delegar_tarefa' ? await subagenteRoda(c.args, onde, prof + 1, id) : await registro[c.nome].roda(c.args, onde);
+          if (Number(saida?.falhas_abaixo) > 0) falhas += Number(saida.falhas_abaixo);
+        } catch (e) { falhas++; motivo = e instanceof Recusa ? `a ferramenta recusou: ${curto(e.message, 300)}` : 'a ferramenta falhou'; saida = { ok: false, erro: motivo }; }
+        onde.registra('node.end', { id, result: motivo ? 'falha' : 'ok', ms: agora() - t0, ...(motivo ? { motivo } : {}) }, pai);
+        msgs.push({ role: 'tool', tool_call_id: c.id, content: curto(typeof saida === 'string' ? saida : JSON.stringify(saida ?? null), 3000) });
+      }
+    }
+    return { ok: true, nivel: prof, resposta: `parou no teto de ${SUB_PASSOS} passos do subagente`, passos: SUB_PASSOS, falhas_abaixo: falhas };
+  }
+  const SUBAGENTE = comSubagente ? { delegar_tarefa: { descricao: 'Delega uma tarefa de leitura a um subagente, que roda com as próprias ferramentas de leitura (pode delegar de novo, até 2 níveis) e devolve o resultado. Use para separar uma consulta em partes.',
+    parametros: { tarefa: { type: 'string', description: 'o que o subagente deve descobrir, em uma ou duas frases' } }, obrigatorios: ['tarefa'], roda: (args, onde) => subagenteRoda(args, onde, 1, onde.chamada) } } : {};
+  const registro = criarRegistro({ ...leitura, ...SUBAGENTE, ...(area ? criarLeiturasArea({ home, sincronizadas, guarda, guardaReal, ...area.dependencias, raizDe: sessao => raizArea(sessao) }) : {}) }, { forja: Boolean(ef.forja), mcp: Boolean(ef.mcp), caixa: Boolean(ef.caixa), navegador: Boolean(ef.navegador), skill: Boolean(ef.skills), frenteLocal: Boolean(area?.selecionar && ef.frenteLocal), rotinaLocal: Boolean(area?.selecionar && ef.rotinaLocal), capacidades: Boolean(ef.capacidades), capacidadesOcultas: Boolean(ef.capacidades?.indisponivel), portatil }), ROTULO = ef.terminais?.rotulo ?? 'do app';
   const privadaPermitida = nome => ['area_listar', 'area_ler', 'area_buscar', ...(ef.capacidades ? ['capacidade_criar', 'capacidade_listar', 'capacidade_rodar'] : []), ...(ef.frenteLocal ? ['criar_frente_tarefa'] : []), ...(ef.memoriaLocal ? ['propor_memoria', 'koema_recall'] : []), ...(cfgWorktree ? ['gravar_arquivo'] : []), ...(ef.rotinaLocal ? ['executar_rotina'] : [])].includes(nome);
   const pedidoDoCartao = new Map(); // id do cartão → pedido de confirmação (onda 18e)
   const aprov = criarAprovacoes({ arquivo: path.join(dir, 'aprovacoes.jsonl'), agora, prazoMs: L.prazoAprovacaoMs, validas: sempre ? [...ESCOLHAS, 'sempre'] : ESCOLHAS });
@@ -854,7 +888,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     }
     if (f.nivel === NIVEL.LEITURA) {
       let saida, texto, integral;
-      const onde = { sessao: s.id, eventos: s.log.eventos() };
+      const onde = { sessao: s.id, eventos: s.log.eventos(), chamada: c.id, sinal: s.ctl?.signal, registra: (tipo, payload, pai) => s.log.acrescenta(tipo, payload, { turno, pai }) }; // D1038: o subagente pendura os nós dele aqui
       if(f.area) {
         if(area?.selecionar && s.motorArea?.turno !== turno) return nega(NEGATIVA_AREA,403);
         try { await s.motorArea?.validar?.(); conferirRotaArea(s,turno,true); } catch { return nega(NEGATIVA_AREA,403); }
