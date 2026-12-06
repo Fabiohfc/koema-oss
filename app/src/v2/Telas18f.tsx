@@ -237,14 +237,14 @@ export function ImportarHistorico() {
 
 // ── D692 · Fila durável de canal: estado visível (só leitura, sem ação). Lê /api/k/fila-canal/estado.
 interface FilaCanalItem { id: string; chave: string; direcao: string; canal: string; criado_em: number; tentativas: number; resumo: string }
-interface FilaCanalFalha extends FilaCanalItem { ultimo_erro: string | null }
-interface FilaCanalEstadoD { contagem: { pendente: number; enviando: number; enviado: number; falha: number; total: number }; pendentes: FilaCanalItem[]; falhas: FilaCanalFalha[] }
+interface FilaCanalFalha extends FilaCanalItem { ultimo_erro: string | null; situacao?: string }
+interface FilaCanalEstadoD { contagem: { pendente: number; enviando: number; enviado: number; falha: number; incerto?: number; total: number }; pendentes: FilaCanalItem[]; falhas: FilaCanalFalha[] }
 export function FilaCanalEstado() {
     const r = useRota<FilaCanalEstadoD>('fila-canal/estado');
     if (!r.dado) return r.erro ? <Vazio erro titulo="Sem resposta da fila de canal" sub="O serviço local não respondeu." /> : <Esqueleto linhas={3} oQue="a fila de canal" />;
     const { contagem, pendentes, falhas } = r.dado;
     return <div className="space-y-4" data-fila-canal>
-        <Bloco titulo="Fila de mensagens do canal" sub={`${contagem.total} itens no total · ${contagem.enviado} enviados · ${contagem.pendente + contagem.enviando} aguardando · ${contagem.falha} com falha`}>
+        <Bloco titulo="Fila de mensagens do canal" sub={`${contagem.total} itens no total · ${contagem.enviado} enviados · ${contagem.pendente + contagem.enviando} aguardando · ${contagem.falha} com falha · ${contagem.incerto ?? 0} incertos`}>
             {!pendentes.length && !falhas.length
                 ? <p className="k-meta">Nenhuma mensagem pendente ou com falha agora.</p>
                 : <>
@@ -254,9 +254,9 @@ export function FilaCanalEstado() {
                             <span className="min-w-0 flex-1 truncate text-koema-text">{p.resumo}</span>
                             <span className="k-meta">{p.canal} · {plural(p.tentativas, 'tentativa', 'tentativas')} · {ha(p.criado_em)}</span>
                         </li>)}</ul></div>}
-                    {falhas.length > 0 && <div className="mt-3"><p className="text-k-sm font-medium text-koema-warn mb-1">Com falha ({falhas.length})</p>
+                    {falhas.length > 0 && <div className="mt-3"><p className="text-k-sm font-medium text-koema-warn mb-1">Com falha ou envio incerto ({falhas.length})</p>
                         <ul>{falhas.map((f) => <li key={f.id} className="k-rowline py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-k-sm">
-                            <Chip tom="vermelho">{f.direcao}</Chip>
+                            <Chip tom="vermelho">{f.situacao === 'incerto' ? `${f.direcao} · incerto` : f.direcao}</Chip>
                             <span className="min-w-0 flex-1 truncate text-koema-text">{f.resumo}</span>
                             <span className="k-meta">{f.canal} · {plural(f.tentativas, 'tentativa', 'tentativas')} · {f.ultimo_erro || 'sem detalhe'}</span>
                         </li>)}</ul></div>}
