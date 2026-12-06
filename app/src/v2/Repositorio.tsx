@@ -101,6 +101,7 @@ export default function Repositorio() {
     const [msgCommit, setMsgCommit] = useState('');
     const [soPreparado, setSoPreparado] = useState(false);
     const [tituloPr, setTituloPr] = useState('');
+    const [nomeRamo, setNomeRamo] = useState('');
     const [basePr, setBasePr] = useState('main');
     const [alvoOpen, setAlvoOpen] = useState('.');
 
@@ -125,6 +126,7 @@ export default function Repositorio() {
         if (ok) { setMsgCommit(''); setSoPreparado(false); recarregar(); }
     };
     const push = async () => { if (await acaoComCartao(raiz, 'push', { remoto: 'origin', ...(ramo ? { ramo } : {}) }, 'Enviar ao remoto')) recarregar(); };
+    const novoRamo = async () => { const nome = nomeRamo.trim(); if (!nome) { avisa('Escreva o nome do ramo.', true); return; } if (await acaoComCartao(raiz, 'ramo', { nome }, 'Abrir ramo')) { setNomeRamo(''); recarregar(); } };
     const pull = async () => { if (await acaoComCartao(raiz, 'pull', { remoto: 'origin', ...(ramo ? { ramo } : {}) }, 'Puxar do remoto')) recarregar(); };
     const prepara = async (arquivo: string, tirar: boolean) => { if (await acaoComCartao(raiz, 'preparar', { arquivo, tirar }, 'Preparar')) statusQ.denovo(); };
     const guarda = async () => { if (await acaoComCartao(raiz, 'stash_guardar', { mensagem: msgCommit.trim() }, 'Guardar as mudanças')) { setMsgCommit(''); recarregar(); } };
@@ -199,6 +201,10 @@ export default function Repositorio() {
                                     <button className="k-btn" onClick={pull} title="Traz o que há de novo no remoto, só por avanço rápido (sem merge nem rebase)"><ArrowDownToLine className="w-4 h-4" aria-hidden />Pull</button>
                                     <button className="k-btn" onClick={push}><Send className="w-4 h-4" aria-hidden />Push</button>
                                     <button className="k-btn" onClick={guarda} disabled={status.itens.length === 0} title="Tira as mudanças da pasta e guarda na pilha (stash); a mensagem acima vira o nome"><Archive className="w-4 h-4" aria-hidden />Guardar</button>
+                                </div>
+                                <div className="flex flex-wrap items-end gap-2">
+                                    <span className="min-w-0 flex-1 basis-[220px]"><Campo rotulo="Novo ramo (a partir de onde você está)"><input className={campo} value={nomeRamo} onChange={(e) => setNomeRamo(e.target.value)} placeholder="ex.: ajuste-titulo" /></Campo></span>
+                                    <button className="k-btn" onClick={novoRamo} disabled={!nomeRamo.trim()}><GitBranch className="w-4 h-4" aria-hidden />Abrir ramo</button>
                                 </div>
                                 <Detalhe rotulo="Pull request e abrir no editor">
                                     <div className="grid gap-3 sm:grid-cols-2 pt-2">

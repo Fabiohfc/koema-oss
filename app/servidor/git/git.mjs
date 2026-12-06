@@ -476,6 +476,20 @@ export async function gitAcao(raiz, acao, corpo = {}, { confirmacao } = {}) {
             const r = tirar ? await execGit(raiz, ['reset', '-q', '--', arq]) : await execGit(raiz, ['update-index', '--add', '--remove', '-z', '--stdin'], { entrada: `${arq}\0` });
             return { ok: r.code === 0, feito: tirar ? `${arq} saiu do preparado` : `${arq} preparado para o commit`, erro: r.code ? r.err || 'o git recusou' : undefined };
         }
+        case 'ramo': { // D1035 · abre um ramo novo a partir de onde você está e passa para ele; o que mudou na pasta vai junto
+            const nome = String(corpo.nome || '').trim();
+            if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/.test(nome) || /\.\.|\/\/|\/$|\.$|\.lock$|\/\./.test(nome) || /^head$/i.test(nome))
+                recusa(400, `nome de ramo não aceito: "${nome.slice(0, 60)}" (letras, números, ponto, hífen e barra)`);
+            if ((await execGit(raiz, ['check-ref-format', '--branch', nome])).code) recusa(400, `o git não aceita "${nome}" como nome de ramo`);
+            if (!(await execGit(raiz, ['show-ref', '--verify', '--quiet', `refs/heads/${nome}`])).code) recusa(409, `o ramo "${nome}" já existe`);
+            await exigeConfigPermitida(raiz, 'Ramo');
+            const atual = (await execGit(raiz, ['symbolic-ref', '-q', '--short', 'HEAD'])).out.trim() || 'commit solto';
+            const resumo = `Abrir o ramo "${nome}" a partir de ${atual} no repositório ${path.basename(raiz)} e passar para ele.\nNada sai desta máquina; o que mudou na pasta continua como está, agora no ramo novo.`;
+            if (!confirmacao) return { precisaConfirmar: true, resumo, pedido: pedirConfirmacao(resumo) };
+            exigeConfirmacao({ confirmacao }, resumo);
+            const r = await execGit(raiz, ['switch', '--no-track', '-c', nome]);
+            return { ok: r.code === 0, feito: `ramo ${nome} aberto (antes: ${atual})`, erro: r.code ? r.err || 'o git recusou' : undefined };
+        }
         case 'stash_guardar': {
             const msg = String(corpo.mensagem || '').trim().replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 200);
             await exigeConfigPermitida(raiz, 'Guardar');
