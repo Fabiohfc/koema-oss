@@ -2162,9 +2162,9 @@ const AUTO_TG = SO_LEITURA ? null : criarAutoTelegram({ arquivo: path.join(DIR_T
   log: (linha) => { try { fs.mkdirSync(DIR_TG, { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(DIR_TG, 'envios.jsonl'), `${JSON.stringify(linha)}\n`, { mode: 0o600 }); } catch { /* registro não derruba a resposta */ } } });
 if (AUTO_TG) {
   setInterval(() => { AUTO_TG.tique().catch(() => {}); }, 4000).unref();
-  ONDA2.leitura('/api/k/inbox/canais/telegram/auto', () => AUTO_TG.estado());
-  ONDA2.escrita('/api/k/inbox/canais/telegram/auto/ligar', (c) => AUTO_TG.ligar(c));
-  ONDA2.escrita('/api/k/inbox/canais/telegram/auto/desligar', (c) => AUTO_TG.desligar(c));
+  ONDA2.leitura('/api/k/conectores/telegram-auto', () => AUTO_TG.estado());
+  ONDA2.escrita('/api/k/conectores/telegram-auto/ligar', (c) => AUTO_TG.ligar(c));
+  ONDA2.escrita('/api/k/conectores/telegram-auto/desligar', (c) => AUTO_TG.desligar(c));
 }
 if (BOTS && TERMINAL) ONDA2.escrita('/api/k/sala/falar-terminais', falarTerminais({ terminal: TERMINAL, bots: BOTS })); // D773: "Enviar a todos" também nos terminais do koema-aba
 // ── Onda servidor · item D: Fontes de modelo (por chave de API, por servidor local em outro endereço, por conta) e o catálogo agrupado.

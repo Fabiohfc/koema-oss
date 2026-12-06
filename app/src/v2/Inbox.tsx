@@ -292,10 +292,10 @@ export default function Inbox() {
 // D1042 · resposta automática no Telegram: a Koema responde sozinha cada mensagem nova sua no bot. Liga e desliga pelo cartão.
 function AutoTelegram() {
     const [a, setA] = useState<{ ligado: boolean; ultima: { em: string; ok: boolean; por: string | null; erro?: string } | null } | null>(null);
-    const le = useCallback(() => { pega<NonNullable<typeof a>>('inbox/canais/telegram/auto').then(setA, () => setA(null)); }, []);
+    const le = useCallback(() => { pega<NonNullable<typeof a>>('conectores/telegram-auto').then(setA, () => setA(null)); }, []);
     useEffect(() => { le(); const t = setInterval(le, 5000); return () => clearInterval(t); }, [le]);
     if (!a) return null;
-    const troca = () => doisTempos<{ feito: string }>(`inbox/canais/telegram/auto/${a.ligado ? 'desligar' : 'ligar'}`, {},
+    const troca = () => doisTempos<{ feito: string }>(`conectores/telegram-auto/${a.ligado ? 'desligar' : 'ligar'}`, {},
         (resumo) => confirma({ titulo: a.ligado ? 'Desligar a resposta automática?' : 'Ligar a resposta automática no Telegram?', linhas: resumo.split('\n'), rotulo: a.ligado ? 'Desligar' : 'Ligar' }))
         .then((r) => { if (r) { avisa(`${r.feito}.`); le(); } }, (e: Error) => avisa(e.message, true));
     return <section aria-label="Resposta automática no Telegram" data-auto-telegram className="mb-3 k-card px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
