@@ -172,7 +172,7 @@ test('personalizar (item F) na ponte: carga de conexões e de habilidades entra 
   fs.mkdirSync(path.join(FONTE, 'habilidade_teste'), { recursive: true }); fs.writeFileSync(path.join(FONTE, 'habilidade_teste', 'SKILL.md'), '---\nname: habilidade_teste\ndescription: só para o teste da ponte\n---\n\ncorpo\n');
   const h1 = await pede('/api/k/pz/habilidades/carregar', { corpo: { pasta: FONTE, escolhidos: ['habilidade_teste'] } }); assert.equal(h1.status, 428, JSON.stringify(h1.dado));
   const h2 = await pede('/api/k/pz/habilidades/carregar', { corpo: { pasta: FONTE, escolhidos: ['habilidade_teste'], confirmacao: await tk(h1.dado) } }); assert.equal(h2.status, 200, JSON.stringify(h2.dado));
-  assert.ok(fs.existsSync(path.join(DADOS, 'habilidades', 'habilidade_teste', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(DADOS, 'habilidades_app', 'habilidade_teste', 'SKILL.md')));
   const suas = (await pede('/api/k/pz/lista')).dado;
   assert.deepEqual(suas.itens.map((i) => [i.tipo, i.nome, i.estado, i.procedencia.registrada]), [['mcp', 'conexao_teste', 'desligada', true], ['skill', 'habilidade_teste', 'desligada', true]]); assert.equal(typeof suas.ms, 'number');
   assert.equal((await pede('/api/k/pz/verificar', { corpo: { tipo: 'skill', nome: 'habilidade_teste' } })).dado.igual, true);
