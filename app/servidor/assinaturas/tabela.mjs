@@ -79,15 +79,15 @@ export function cotaClaude(info) {
   const l = Object.entries(w).map(([k, v]) => ({ janela: JANELA[k] ?? k, usado_pct: pct(v?.utilization), renova_em: quando(v?.resetsAt) })).filter((x) => x.usado_pct != null);
   return l.length ? l : null;
 }
-// codex (texto): o stderr termina com "tokens used\n16,098"; o cabeçalho traz "session id: <uuid>".
+// codex (texto): o stderr termina com "tokens used\n16,098".
 export function usoCodex(stderr) {
   const t = /tokens used\s*\n\s*([\d.,]+)/i.exec(String(stderr || ''))?.[1];
   return t ? { tokens: Number(t.replace(/[.,]/g, '')) } : null;
 }
-export const sessaoCodex = (stderrInicio) => /^session id:\s*([0-9a-f-]{36})\s*$/im.exec(String(stderrInicio || ''))?.[1] ?? null;
-// rate_limits do arquivo da sessão do codex (rollout): used_percent e janela em minutos.
+// `codex app-server` › account/rateLimits/read: usedPercent e windowDurationMins (só leitura da conta; nenhum conteúdo vai junto).
 export function cotaCodex(rl) {
-  const l = ['primary', 'secondary'].map((k) => rl?.[k]).filter(Boolean).map((v) => ({ janela: n0(v.window_minutes) ? (v.window_minutes % 1440 === 0 ? `${v.window_minutes / 1440} dias` : `${Math.round(v.window_minutes / 60)} horas`) : 'janela', usado_pct: n0(v.used_percent), renova_em: quando(v.resets_at) })).filter((x) => x.usado_pct != null);
+  const l = ['primary', 'secondary'].map((k) => rl?.[k]).filter(Boolean).map((v) => { const m = n0(v.windowDurationMins);
+    return { janela: m ? (m % 1440 === 0 ? `${m / 1440} dias` : `${Math.round(m / 60)} horas`) : 'janela', usado_pct: n0(v.usedPercent), renova_em: quando(v.resetsAt) }; }).filter((x) => x.usado_pct != null);
   return l.length ? l : null;
 }
 export function modeloObservado(familia, stderrInicio) {

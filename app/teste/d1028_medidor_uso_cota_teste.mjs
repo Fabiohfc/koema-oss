@@ -1,13 +1,13 @@
 // D1028 · Medidor: custo e tokens como a assinatura informa (claude: evento `result`; codex: "tokens used"), cota restante
-// (claude: `rate_limit_event`; codex: `rate_limits` do arquivo da sessão) e a soma de hoje/do mês. Nada é estimado.
+// (claude: `rate_limit_event`; codex: account/rateLimits/read do `codex app-server`) e a soma de hoje/do mês. Nada é estimado.
 // Rodar: node --test teste/d1028_medidor_uso_cota_teste.mjs
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FAMILIAS, usoClaude, cotaClaude, usoCodex, sessaoCodex } from '../servidor/assinaturas/tabela.mjs';
-import { criarAssinaturas, cotaDoRollout } from '../servidor/assinaturas/assinaturas.mjs';
+import { FAMILIAS, usoClaude, cotaClaude, usoCodex, cotaCodex } from '../servidor/assinaturas/tabela.mjs';
+import { criarAssinaturas, cotaAppServer } from '../servidor/assinaturas/assinaturas.mjs';
 import { motorAssinatura } from '../servidor/assinaturas/motor.mjs';
 import { usoPorFonte, usoPeriodo } from '../servidor/harness/log.mjs';
 import { fabricaFalso } from './_programa_falso.mjs';
@@ -29,29 +29,20 @@ test('claude: result vira tokens e US$; rate_limit_event vira cota por janela', 
   assert.equal(mem.uso.custo_usd, 0.01); assert.equal(mem.cota[0].usado_pct, 50);
 });
 
-test('codex: tokens do fim do stderr, sessão do cabeçalho, cota do rollout; sem dado, null', () => {
+test('codex: tokens do fim do stderr; cota da resposta do app-server; sem dado, null', () => {
   assert.deepEqual(usoCodex('codex\nok\ntokens used\n16,098\n'), { tokens: 16098 });
   assert.equal(usoCodex('nada'), null);
-  assert.equal(sessaoCodex(`model: x\nsession id: ${SID}\n`), SID);
-  const agora = new Date(2026, 11, 5, 12), dir = path.join(TMP, 'cx', 'sessions', '2026', '12', '05');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `rollout-2026-12-05T12-11-58-${SID}.jsonl`), [
-    JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', rate_limits: { primary: { used_percent: 3, window_minutes: 43200, resets_at: 1799075477 } } } }),
-    JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', rate_limits: { primary: { used_percent: 7, window_minutes: 43200, resets_at: 1799075477 }, secondary: null } } }), ''].join('\n'));
-  assert.deepEqual(cotaDoRollout(path.join(TMP, 'cx'), SID, agora), [{ janela: '30 dias', usado_pct: 7, renova_em: new Date(1799075477e3).toISOString() }]);
-  assert.equal(cotaDoRollout(path.join(TMP, 'cx'), '00000000-0000-0000-0000-000000000000', agora), null);
+  assert.deepEqual(cotaCodex({ primary: { usedPercent: 9, windowDurationMins: 43200, resetsAt: 1799075477 }, secondary: null }), [{ janela: '30 dias', usado_pct: 9, renova_em: new Date(1799075477e3).toISOString() }]);
+  assert.equal(cotaCodex({ primary: null }), null);
 });
 
-const FALSO = `const fs = require('fs'), path = require('path');
-process.stdin.on('data', () => {}); process.stdin.on('end', () => {
-  const h = process.env.CODEX_HOME || path.join(process.env.HOME, '.codex'), d = new Date(), dir = path.join(h, 'sessions', String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0'));
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'rollout-x-${SID}.jsonl'), JSON.stringify({ payload: { rate_limits: { primary: { used_percent: 40, window_minutes: 300, resets_at: 1799075477 } } } }) + '\\n');
-  process.stderr.write('OpenAI Codex\\nmodel: falso\\nsession id: ${SID}\\n'); process.stdout.write('resposta'); process.stderr.write('tokens used\\n1.234\\n'); });
+const FALSO = `const args = process.argv.slice(2);
+if (args[0] === 'app-server') { let b = ''; process.stdin.on('data', (d) => { b += d; if (b.includes('rateLimits/read')) { process.stdout.write(JSON.stringify({ id: 1, result: {} }) + '\\n' + JSON.stringify({ id: 2, result: { rateLimits: { primary: { usedPercent: 40, windowDurationMins: 300, resetsAt: 1799075477 } } } }) + '\\n'); } }); }
+else { process.stdin.on('data', () => {}); process.stdin.on('end', () => { process.stderr.write('OpenAI Codex\\nmodel: falso\\n'); process.stdout.write('resposta'); process.stderr.write('tokens used\\n1.234\\n'); }); }
 `;
 test('executor + motor: codex falso devolve uso e cota no fim do pedido e no passo do harness', async () => {
   const bin = (await fabricaFalso(FALSO))(path.join(TMP, 'falso'));
-  const a = criarAssinaturas({ lancadores: [{ id: 'codex', nome: 'F codex', bin }], base: BASE, registro: () => {}, graca: 200, ambiente: { ...process.env, HOME: TMP, CODEX_HOME: undefined } });
+  const a = criarAssinaturas({ lancadores: [{ id: 'codex', nome: 'F codex', bin }], base: BASE, registro: () => {}, graca: 200, lerCota: cotaAppServer });
   const medida = {}; let s = ''; for await (const p of a.fluxo({ assinatura: 'codex', conversa: 'c1', mensagens: [{ role: 'user', content: 'oi' }] }, { medida })) s += p;
   assert.equal(s, 'resposta');
   assert.deepEqual(medida.uso, { entrada: null, saida: null, tokens: 1234, custo_usd: null });

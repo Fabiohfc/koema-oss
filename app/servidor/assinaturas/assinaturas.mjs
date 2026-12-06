@@ -12,7 +12,7 @@ import { LANCADORES } from '../onda2/terminal.mjs';
 import { recusa, limpa, tenta, semLinkDoSistema } from '../onda2/comum.mjs';
 import { mataGrupo } from '../plataforma/processo.mjs';
 import { detectar } from '../modelos/escolher.mjs';
-import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, ESFORCO_CLI, FAMILIAS_COM_ESFORCO, esforcoObservado, modeloObservado, usoCodex, sessaoCodex, cotaCodex } from './tabela.mjs';
+import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, ESFORCO_CLI, FAMILIAS_COM_ESFORCO, esforcoObservado, modeloObservado, usoCodex, cotaCodex } from './tabela.mjs';
 
 export const RECUSA_CONFIDENCIAL = 'Conversa confidencial: só modelo local. Nada foi enviado à assinatura.';
 // Variáveis que o filho recebe. Nada de token do app, chave de API ou variável da sessão que subiu a ponte.
@@ -25,21 +25,23 @@ const instaladoReal = (bin) => tenta(() => { fs.accessSync(bin, fs.constants.X_O
 // Trava: o critério é o `detectar` de modelos/escolher.mjs, sem regra nova. Olha a frente e TODAS as mensagens, no texto
 // como veio e em minúsculas (as marcas "business plan" e "plano de negócios" de lá só casam em minúsculas).
 // `marca` = a marca que a conversa já tem no servidor. `confidencial: true` da tela só sobe; `false` é ignorado.
-// D1028 · cota do codex: o `exec` em texto não a imprime; o arquivo da sessão (rollout) guarda `rate_limits` a cada contagem de tokens.
-// Lê só esse campo da ÚLTIMA ocorrência; o arquivo tem a conversa, que não é guardada nem devolvida.
-export function cotaDoRollout(codexHome, sessao, agora = new Date()) {
-  if (!codexHome || !sessao) return null;
-  for (const d of [agora, new Date(agora.getTime() - 864e5)]) {
-    const dir = path.join(codexHome, 'sessions', String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0'));
-    const f = tenta(() => fs.readdirSync(dir).find((n) => n.endsWith(`${sessao}.jsonl`)), null);
-    if (!f) continue;
-    const linhas = tenta(() => fs.readFileSync(path.join(dir, f), 'utf8').split('\n'), []);
-    for (let i = linhas.length - 1; i >= 0; i--) if (linhas[i].includes('"rate_limits"')) { const rl = tenta(() => JSON.parse(linhas[i]).payload?.rate_limits, null); if (rl) return cotaCodex(rl); }
-    return null;
-  }
-  return null;
+// D1028 · cota do codex: o `exec` não a imprime e roda --ephemeral (sem arquivo de sessão). O `app-server` do mesmo programa responde
+// account/rateLimits/read; só esse pedido vai, sem conversa. Sem resposta em `prazo`, cota fica null (não informada).
+export function cotaAppServer(bin, env, { prazo = 10e3, gerar = spawn } = {}) {
+  return new Promise((ok) => {
+    let filho, buf = '', feito = false;
+    const fim = (v) => { if (feito) return; feito = true; clearTimeout(t); tenta(() => filho?.kill('SIGKILL')); ok(v); };
+    const t = setTimeout(() => fim(null), prazo);
+    try { filho = gerar(bin, ['app-server'], { env, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }); } catch { return fim(null); }
+    filho.on('error', () => fim(null)); filho.on('close', () => fim(null));
+    filho.stdout.on('data', (d) => {
+      buf += d; const ls = buf.split('\n'); buf = ls.pop();
+      for (const l of ls) { const m = tenta(() => JSON.parse(l), null); if (m?.id === 2) return fim(cotaCodex(m.result?.rateLimits)); if (m?.id === 1 && !m.result) return fim(null); }
+    });
+    filho.stdin.on('error', () => {});
+    filho.stdin.write(['{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"koema","version":"1"}}}', '{"jsonrpc":"2.0","method":"initialized"}', '{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read"}', ''].join('\n'));
+  });
 }
-
 export function trava({ mensagens = [], frente, confidencial, conteudos = [] } = {}, marca = []) {
   const textos = [frente, ...(Array.isArray(mensagens) ? mensagens : []).map((m) => m?.content)].filter((t) => typeof t === 'string');
   const achados = detectar({ conteudos: [...textos.flatMap((t) => [{ texto: t }, { texto: t.toLowerCase() }]), ...(Array.isArray(conteudos) ? conteudos : [])] });
@@ -81,9 +83,11 @@ export function criarAssinaturas({
   plataforma = process.platform, executarEstado = execFile, diagnosticoLogin = () => {},
   tempoLimite = 180e3, tetoEntrada = 96 << 10, tetoEntradaPorConversa = null, tetoSaida = 512 << 10, graca = 1500, validadeEstado = 60e3, guarda = 600e3, maxAtivas = 3,
   politica = () => ({ modo: 'leitura', pastas: [] }),
+  lerCota = undefined, // D1028: consulta de cota do codex; padrão só com os lançadores reais (programa falso de teste não tem app-server)
   pool = null, // onda 18f (C7): fila de contas por família (assinaturas/pool.mjs); sem pool, a conta é a da casa, como antes
 } = {}) {
   const pedidos = new Map(), visto = new Map(), cacheEstado = new Map();
+  const leCota = lerCota === undefined ? (lancadores === LANCADORES ? cotaAppServer : null) : lerCota;
   const valorEnv = k => ambiente[k] ?? (plataforma === 'win32' ? ambiente[Object.keys(ambiente).find(nome => nome.toUpperCase() === k.toUpperCase())] : undefined);
   const env = (conta = null) => ({ ...Object.fromEntries(AMBIENTE.map(k => [k, valorEnv(k)]).filter(([, v]) => v != null)), TERM: 'dumb', NO_COLOR: '1',
     // conta do pool: a pasta de configuração dela (só o caminho; login é feito pelo dono no Terminal)
@@ -260,14 +264,16 @@ export function criarAssinaturas({
         if (p.esforco) p.esforco.observado = esforcoObservado(a.familia, stderrInicio);
         p.modelo = modeloObservado(a.familia, stderrInicio);
         if (a.familia === 'claude') { p.uso = mem.uso ?? null; p.cota = mem.cota ?? null; }
-        else if (a.familia === 'codex') { p.uso = usoCodex(stderr); p.cota = cotaDoRollout(ambienteDaConta.CODEX_HOME || path.join(ambienteDaConta.HOME || home, '.codex'), sessaoCodex(stderrInicio)); }
+        else if (a.familia === 'codex') p.uso = usoCodex(stderr);
         if (idConta && p.estado === 'erro' && (p.precisa_entrar || pool.ehLimite(p.erro, p.texto.slice(-2000)))) tenta(() => pool.marcarLimite(idConta, p.precisa_entrar ? 'precisa de login' : 'perto do limite')); // a próxima vai para outra conta
         if (plataforma !== 'win32') mataGrupo(filho.pid, 'SIGKILL'); // neto que ficou para trás no grupo depois de o programa sair (Windows: pai morto, pid pode ser reusado; não se mata árvore de pid alheio)
         if (p.estado === 'fim' || p.precisa_entrar) { visto.set(a.id, { estado: p.estado === 'fim' ? 'conectado' : 'precisa_entrar', em: new Date(p.fim).toISOString() }); cacheEstado.delete(a.id); }
         tenta(() => fs.rmSync(cwd, { recursive: true, force: true }));
         // Registro: tamanhos e desfecho. Nunca o texto, a saída de erro, os argumentos ou o ambiente.
         nota({ assinatura: a.id, familia: a.familia, nuvem: a.nuvem, pedido: p.id, ...(idConta ? { conta: idConta } : {}), desfecho: p.precisa_entrar ? 'precisa_entrar' : p.estado, entrada_bytes: bytes, saida_bytes: p.bytes, ms: p.fim - p.inicio });
-        ok(p);
+        // D1028: a cota do codex vem de uma consulta à parte; o pedido só "acaba" (saida/terminou) depois dela, com ou sem resposta
+        if (a.familia === 'codex' && p.estado === 'fim' && leCota) { p.cotaPendente = true; leCota(a.bin, ambienteDaConta).catch(() => null).then((c) => { p.cota = c; p.cotaPendente = false; ok(p); }); }
+        else ok(p);
       };
       filho.on('error', (e) => fecha(null, `não deu para rodar o programa (${e.code || 'erro'})`));
       filho.on('close', (codigo) => fecha(codigo));
@@ -279,7 +285,7 @@ export function criarAssinaturas({
   // Leitura em fluxo por pedaços: a tela chama de novo com `desde` = `proximo` até `acabou`.
   function saida(id, desde = 0) {
     const p = pega(id), de = Math.max(0, Math.min(Number(desde) || 0, p.texto.length));
-    const acabou = p.estado !== 'andando' && p.fim != null;
+    const acabou = p.estado !== 'andando' && p.fim != null && !p.cotaPendente;
     return { pedido: p.id, assinatura: p.assinatura, estado: p.estado, acabou, texto: p.texto.slice(de), proximo: p.texto.length, aviso: p.aviso, erro: p.erro, precisa_entrar: Boolean(p.precisa_entrar), esforco: acabou ? p.esforco ?? null : null, modelo: acabou ? p.modelo ?? null : null, uso: acabou ? p.uso ?? null : null, cota: acabou ? p.cota ?? null : null };
   }
   function cancelar(corpo = {}) {
