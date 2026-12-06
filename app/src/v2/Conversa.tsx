@@ -530,6 +530,7 @@ function RespostaA({ t }: { t: TurnoA }) {
                 {t.texto && !t.erro && <OuvirResposta texto={t.texto} />}
                 {t.texto && !t.erro && htmlDe(t.texto) && <PublicarArtefato html={htmlDe(t.texto) as string} />}
                 <span>{t.nome} · assinatura · {t.nuvem ? 'nuvem' : 'local'}</span>
+                {t.esforco && <span data-esforco-turno>{t.esforco.solicitado ? `Esforço solicitado: ${nomeEsforco(t.esforco.solicitado.nivel)}` : `Esforço ${nomeEsforco(t.esforco.preferencia)} não se aplica a esta assinatura`}{t.esforco.observado ? ` · observado: ${nomeEsforco(t.esforco.observado.nivel)}` : ' · observado: não informado'}</span>}
             </p>}
         </article>
     );

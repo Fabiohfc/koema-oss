@@ -1502,13 +1502,18 @@ function rotasRodada7(rot) {
 rotasRodada7(ONDA2);
 // M4 (rodada 10): a tela entrega cada troca com assinatura já fechada e a ponte a guarda no registro da própria conversa (em disco, na pasta
 // de dados). Só campos conhecidos, com teto de tamanho; o registro mascara segredo como em qualquer outro evento.
+// D1027: o esforço que a tela devolve (lido da rota de saída) só entra com níveis e valores conhecidos.
+const esforcoDaTela = (e) => {
+  const nv = (x) => x && typeof x === 'object' && ['baixo', 'medio', 'alto'].includes(x.nivel) && ['low', 'medium', 'high'].includes(x.valor) ? { nivel: x.nivel, valor: x.valor } : null;
+  return e && typeof e === 'object' && ['baixo', 'medio', 'alto'].includes(e.preferencia) ? { preferencia: e.preferencia, solicitado: nv(e.solicitado), observado: nv(e.observado) } : null;
+};
 ONDA2.escrita('/api/k/h/assinatura/turno', (c) => {
   const id = ID_SESSAO.test(c.sessao || '') ? c.sessao : recusaEscrita(400, 'sessão inválida'), t = c.turno && typeof c.turno === 'object' ? c.turno : recusaEscrita(400, 'falta o turno');
   const txt = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null);
   if (!fs.existsSync(arquivoSessao(id))) recusaEscrita(404, 'conversa não encontrada: nada é guardado fora de uma conversa que existe');
   if (!txt(t.pergunta, 1) || !['fim', 'erro', 'cancelada', 'tempo', 'cortada', 'recusada'].includes(t.estado)) recusaEscrita(400, 'turno inválido: falta a pergunta ou o desfecho');
   HARNESS.logDe(id).acrescenta('ui.assinatura', { id: txt(t.id, 40), nome: txt(t.nome, 80), nuvem: t.nuvem === true, apos: Number.isInteger(t.apos) && t.apos >= 0 ? t.apos : 0, pergunta: txt(t.pergunta, 8000), texto: txt(t.texto, 20000) || '',
-    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true }, { origem: 'tela' });
+    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true, ...(esforcoDaTela(t.esforco) ? { esforco: esforcoDaTela(t.esforco) } : {}) }, { origem: 'tela' });
   return { feito: 'conversa: troca com assinatura guardada no registro da conversa', sessao: id };
 });
 // Apagar de verdade, em dois tempos: sem `confirmacao` volta 428 com a lista do que some e do que NÃO some; com o mesmo texto, apaga.
@@ -1700,6 +1705,8 @@ const ASSINATURAS = { ...ASSINATURAS_BASE,
   escolher: (c, x) => ESCOLHA_ASSINATURA.definir(c, x?.origem),
   // Antes de conversar: o que a trava achou fica gravado para a conversa. Se a gravação falhar, nada segue (a trava não pode valer só neste turno).
   conversar: async (corpo = {}, opc) => {
+    // D1027: o esforço escolhido para a conversa vale também no caminho direto da tela (o Codex responde por aqui, sem o harness)
+    if (corpo?.esforco == null && typeof corpo?.conversa === 'string') { const e = MODELOS?.preferenciaEsforco(corpo.conversa); if (e) corpo = { ...corpo, esforco: e }; }
     // A assinatura de texto também contorna motorVisto: recusar antes de anexos/recall/envio.
     let areaPedida = null; // D917: com motor local no pacote a recusa é imediata (r21); na leve a decisão vem DEPOIS de gravar a marca de confidencial (abaixo)
     if (PARTIDA.portatil) {

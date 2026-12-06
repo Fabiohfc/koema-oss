@@ -261,7 +261,8 @@ export function criarAssinaturas({
   // Leitura em fluxo por pedaços: a tela chama de novo com `desde` = `proximo` até `acabou`.
   function saida(id, desde = 0) {
     const p = pega(id), de = Math.max(0, Math.min(Number(desde) || 0, p.texto.length));
-    return { pedido: p.id, assinatura: p.assinatura, estado: p.estado, acabou: p.estado !== 'andando' && p.fim != null, texto: p.texto.slice(de), proximo: p.texto.length, aviso: p.aviso, erro: p.erro, precisa_entrar: Boolean(p.precisa_entrar) };
+    const acabou = p.estado !== 'andando' && p.fim != null;
+    return { pedido: p.id, assinatura: p.assinatura, estado: p.estado, acabou, texto: p.texto.slice(de), proximo: p.texto.length, aviso: p.aviso, erro: p.erro, precisa_entrar: Boolean(p.precisa_entrar), esforco: acabou ? p.esforco ?? null : null };
   }
   function cancelar(corpo = {}) {
     const p = pega(corpo.pedido);

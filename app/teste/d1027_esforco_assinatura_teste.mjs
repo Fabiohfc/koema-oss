@@ -55,3 +55,13 @@ test('executor: Codex falso recebe model_reasoning_effort e o fim do pedido traz
   assert.ok(JSON.parse(fs.readFileSync(`${bin}.args.json`, 'utf8')).includes('model_reasoning_effort=high'));
   assert.deepEqual(medida.esforco, { preferencia: 'alto', solicitado: { nivel: 'alto', valor: 'high' }, observado: { nivel: 'alto', valor: 'high' } });
 });
+
+test('rota de saída (caminho direto da tela): esforço só aparece quando o pedido acabou', async () => {
+  const bin = (await fabricaFalso(FALSO))(path.join(TMP, 'falso2'));
+  const a = criarAssinaturas({ lancadores: [{ id: 'codex', nome: 'F codex', bin }], base: BASE, registro: () => {}, graca: 200 });
+  const r = await a.conversar({ assinatura: 'codex', conversa: 'c2', esforco: 'medio', mensagens: [{ role: 'user', content: 'oi' }] });
+  await r.terminou;
+  const s = a.saida(r.pedido, 0);
+  assert.equal(s.acabou, true);
+  assert.deepEqual(s.esforco, { preferencia: 'medio', solicitado: { nivel: 'medio', valor: 'medium' }, observado: { nivel: 'medio', valor: 'medium' } });
+});
