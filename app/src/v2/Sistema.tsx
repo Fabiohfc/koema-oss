@@ -285,7 +285,7 @@ function PedirHabilidade() {
 // conversa abriu cada uma) e "Voltar à anterior" quando uma atualização guardou a versão de antes. Ligar, desligar e voltar pedem o texto do servidor.
 interface Oficina { dias: number; habilidades: { nome: string; ligada: boolean; descricao: string | null; versao: { sha256: string; em: string | null }; anterior: { sha256: string; em: string | null } | null; uso: { total: number; no_periodo: number; ultima: number | null } }[] }
 function OficinaHabilidades() {
-    const r = useRota<Oficina>('pz/habilidades/uso'), itens = r.dado?.habilidades ?? [];
+    const r = useRota<Oficina>('pz/habilidades/uso'), itens = [...(r.dado?.habilidades ?? [])].sort((a, b) => (b.versao.em ?? '').localeCompare(a.versao.em ?? '')); // D1032: a mais recente primeiro
     if (!itens.length) return null; // sem habilidade carregada no app não há o que mostrar (o catálogo abaixo continua igual)
     const age = async (rota: string, nome: string, titulo: string, rotulo: string) => {
         try { const d = await doisTempos<{ feito: string }>(`pz/habilidades/${rota}`, { nome }, (resumo) => confirma({ titulo, linhas: resumo.split('\n'), rotulo })); if (d) { avisa(`${d.feito}.`); r.denovo(); } }
