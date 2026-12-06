@@ -34,7 +34,7 @@ const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } 
 export function achados(pastas) {
   const arvores = new Set(), gits = new Set(); let vistas = 0;
   const anda = (d, nivel) => {
-    if (++vistas > LIMITES_AREIA.pastas) throw new Error('pastas permitidas grandes demais para conferir (teto de pastas visitadas)');
+    if (++vistas > LIMITES_AREIA.pastas) throw new Recusa(413, 'caixa de areia: pasta permitida grande demais para conferir (teto de pastas visitadas)');
     if (fs.existsSync(path.join(d, 'servidor', 'koema-ui.mjs'))) { arvores.add(d); return; } // a árvore inteira fica somente leitura: não precisa descer
     let itens = [];
     try { itens = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
@@ -59,7 +59,7 @@ export function segredosEm(pastas, segredo) {
   const arquivos = [], dirs = []; let vistas = 0;
   if (typeof segredo !== 'function') return { arquivos, dirs };
   const anda = (d, nivel) => {
-    if (++vistas > LIMITES_AREIA.pastas) throw new Error('pastas permitidas grandes demais para conferir (teto de pastas visitadas)');
+    if (++vistas > LIMITES_AREIA.pastas) throw new Recusa(413, 'caixa de areia: pasta permitida grande demais para conferir (teto de pastas visitadas)');
     let itens = [];
     try { itens = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
     for (const e of itens) {
@@ -104,9 +104,12 @@ export function planoDaCaixa({ pastas, cwd, home = os.homedir(), segredo = null,
   const casa = real(home) ?? home, onde = real(cwd);
   if (autorizadas.some(p => dentro(casa, p))) throw new Error('caixa de areia: a casa do dono não pode ficar dentro de uma pasta permitida');
   const cruzaDocumentos = fronteiraDaCaixa(casa, cofre, documentosPrivados);
-  const rw = autorizadas.filter(p => !cruzaDocumentos(p));
-  if (onde && (emDocumentosPrivados(onde) || (autorizadas.some(p => dentro(onde, p)) && !rw.some(p => dentro(onde, p))))) throw conflitoDocumentos();
-  if (!onde || !rw.some(p => dentro(onde, p))) throw new Error('caixa de areia: a pasta atual tem de estar dentro de uma pasta permitida');
+  const gravaveis = autorizadas.filter(p => !cruzaDocumentos(p));
+  if (onde && (emDocumentosPrivados(onde) || (autorizadas.some(p => dentro(onde, p)) && !gravaveis.some(p => dentro(onde, p))))) throw conflitoDocumentos();
+  if (!onde || !gravaveis.some(p => dentro(onde, p))) throw new Error('caixa de areia: a pasta atual tem de estar dentro de uma pasta permitida');
+  // D1025: só a pasta permitida que CONTÉM a pasta atual entra na caixa. Montar (e levantar a cada comando) todas fazia `~/work`, com milhões
+  // de pastas, estourar o teto de pastas visitadas: NENHUM comando rodava e o harness dizia só "a escrita falhou".
+  const rw = gravaveis.filter(p => dentro(onde, p));
   const { arvores, gits } = achados(rw), a = ['--unshare-all', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
     '--setenv', 'PATH', '/usr/bin:/usr/sbin', '--setenv', 'HOME', casa, '--setenv', 'LANG', 'C.UTF-8', '--setenv', 'TMPDIR', '/tmp',
     '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/sbin', '/sbin', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64'];
