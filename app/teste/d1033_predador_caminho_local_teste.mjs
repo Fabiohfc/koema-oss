@@ -13,3 +13,11 @@ test('caminho local inteiro é um pedaço só; frase com caminho ainda corta nos
   assert.deepEqual(I.oracoes('olhe /tmp/x; depois rode'), { principal: 'olhe /tmp/x', aMais: ['rode'] });
   assert.equal(I.oracoes('leia isto e/ou aquilo').aMais.length > 0, true, 'barra solta no meio da frase continua cortando');
 });
+
+test('o que se escreve vira item: endereço = url, caminho absoluto = caminho (a pasta), resto = texto', () => {
+  assert.deepEqual(I.entradaDoTexto('https://ex.invalid/a'), { url: 'https://ex.invalid/a' });
+  assert.deepEqual(I.entradaDoTexto('/home/ana/alvo'), { caminho: '/home/ana/alvo' });
+  assert.deepEqual(I.entradaDoTexto('C:\\Users\\ana\\app'), { caminho: 'C:\\Users\\ana\\app' });
+  assert.deepEqual(I.entradaDoTexto('estude /home/ana/alvo'), { texto: 'estude /home/ana/alvo' });
+  assert.deepEqual(I.entradaDoTexto('~/alvo'), { texto: '~/alvo' }, 'sem ~: o servidor exige caminho absoluto');
+});

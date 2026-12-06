@@ -13,7 +13,7 @@ import type { Tom } from './kit';
 import { Chave } from './Config';
 import BotConversa from './BotConversa';
 import type { Classificacao, Escopo as EscopoBot } from './BotConversa';
-import { novoRascunho, responder, proximo, intencaoDoServidor, TIPO_NOME, comModelo, normalizar, riscosDoTexto } from './PredadorIntencao';
+import { novoRascunho, responder, proximo, intencaoDoServidor, TIPO_NOME, comModelo, normalizar, riscosDoTexto, entradaDoTexto } from './PredadorIntencao';
 import type { Rascunho } from './PredadorIntencao';
 import PredadorFerramentas from './PredadorFerramentas';
 
@@ -98,7 +98,7 @@ function Alvo({ sobre }: { sobre: Sobre }) {
     const [texto, setTexto] = useState(() => { const t = pedidoPredador.texto; pedidoPredador.texto = ''; return t; }), [soltos, setSoltos] = useState<{ rotulo: string; item: Entrada }[]>([]), [rec, setRec] = useState<Rec | null>(null);
     const [intencao, setIntencao] = useState(() => sobre.intencoes.find((i) => i.padrao)?.id || sobre.intencoes[0]?.id), [melhorar, setMelhorar] = useState('');
     const [apelido, setApelido] = useState(''), [conf, setConf] = useState(false), [ocupado, setOcupado] = useState(false), [arrasta, setArrasta] = useState(false), arq = useRef<HTMLInputElement>(null);
-    const itens = (s = soltos): Entrada[] => { const t = normalizar(texto); return [...s.map((x) => x.item), ...(t ? [/^https?:\/\/\S+$/i.test(t) ? { url: t } : { texto: t }] : [])]; };
+    const itens = (s = soltos): Entrada[] => { const t = normalizar(texto); return [...s.map((x) => x.item), ...(t ? [entradaDoTexto(t)] : [])]; };
     const reconhece = async (s = soltos) => { const l = itens(s); if (!l.length) return; setOcupado(true); try { setRec(await manda<Rec>('p/reconhecer', { itens: l })); } catch (e) { setRec(null); falhou(e); } setOcupado(false); };
     const recebe = async (arqs: File[]) => {
         const novos: typeof soltos = [];
@@ -465,7 +465,7 @@ function ConteudoPredador({ id }: { id: string }) {
         const doServidor = intencaoDoServidor(escopo.intencao), intencao = sobre.intencoes.some((i) => i.id === doServidor) ? doServidor : sobre.intencoes.find((i) => i.padrao)?.id || sobre.intencoes[0]?.id;
         const texto = normalizar(textoDe(escopo));
         if (!texto) { avisa('Escreva em "O caso abre com este texto" o que o caso deve estudar.', true); return; }
-        const itens: Entrada[] = /^https?:\/\/\S+$/i.test(texto) ? [{ url: texto }] : [{ texto }];
+        const itens: Entrada[] = [entradaDoTexto(texto)];
         try {
             // "até onde" e "não fazer" vão como id (o servidor tem os rótulos e respeita: "não baixar" fecha baixar e executar deste caso)
             const d = await manda<{ caso: { id: string } }>('p/abrir', { itens, texto_confirmado: await marcaDoTexto(itens), intencao, ate_onde: escopo.extra?.ateOndeId, nao_fazer: (escopo.extra?.naoFazerIds || '').includes(',') ? escopo.extra?.naoFazerIds?.split(',') : escopo.extra?.naoFazerId, /* onda 18i: todas as restrições */ ...(escopo.extra?.melhorar ? { melhorar: escopo.extra.melhorar } : {}) });
