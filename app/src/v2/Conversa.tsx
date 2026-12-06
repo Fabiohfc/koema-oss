@@ -581,7 +581,9 @@ function Modelos({ atual }: { atual?: string }) {
                         if (await largaFonte(id)) return true;
                         await escolheAssinatura(anterior, id);
                         return false;
-                    }), causa }} />
+                    }), causa, esforco: modo.esforco,
+                    // D1027: o esforço da conversa vale também para a assinatura (Claude Code e Codex aceitam; o Codex diz o que usou)
+                    mudaEsforco: (e) => void troca(async () => { const id = conversa || await sessaoGarantida(); return !!id && id === loja.id && !!await modo.escolhe(modo.modo, async () => id, e); }) }} />
                 <GrupoFontes conversa={conversa} garante={sessaoGarantida} fecha={() => setAberto(false)} troca={troca}
                     preferencia={modo.esforco} antes={async (id) => !loja.assinatura[id] || escolheAssinatura(null, id)} causa={causa} />
             </div>

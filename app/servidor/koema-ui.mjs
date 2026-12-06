@@ -1007,7 +1007,7 @@ async function* motorVisto(a) {
   if (agente) {
     visto.modelo = agente.nome;
     const imagens = (agente.imagens || []).map(id => lerImagem(id, { anexos: path.join(DADOS, 'anexos') }));
-    yield* motorAssinatura({ assinaturas: ASSINATURAS_BASE, assinatura: agente.id, sessao: t.id, identidade: identidadeAtual(), imagens, foraDaMaquina: agente.nuvem === true })(a);
+    yield* motorAssinatura({ assinaturas: ASSINATURAS_BASE, assinatura: agente.id, sessao: t.id, identidade: identidadeAtual(), imagens, foraDaMaquina: agente.nuvem === true, esforco: MODELOS?.preferenciaEsforco(t.id) ?? null })(a); // D1027
     return;
   }
   const imgs = t ? VISAO.doTurno(t.id, t.turno) : null, comImg = imgs ? { ...a, mensagens: comImagens(a.mensagens, imgs) } : a;

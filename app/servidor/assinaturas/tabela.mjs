@@ -50,12 +50,23 @@ function leLoginClaude(saida) {
   return null;
 }
 
+// D1027 · esforço por assinatura: nível da tela → valor do CLI; e o valor que o programa diz ter usado → nível. Só Claude e Codex aceitam.
+export const ESFORCO_CLI = Object.freeze({ baixo: 'low', medio: 'medium', alto: 'high' });
+export const FAMILIAS_COM_ESFORCO = new Set(['claude', 'codex']);
+export function esforcoObservado(familia, stderrInicio) {
+  if (familia !== 'codex') return null;
+  const valor = /^reasoning effort:\s*([a-z]+)\s*$/im.exec(String(stderrInicio || ''))?.[1];
+  const nivel = Object.keys(ESFORCO_CLI).find((n) => ESFORCO_CLI[n] === valor);
+  return nivel ? { nivel, valor } : null;
+}
+
 export const FAMILIAS = Object.freeze({
   claude: {
     nome: 'Claude Code', entrada: 'stdin', porLinha: true, le: claudeJson,
     // 18/11 (bancada): o sistema dizia só "Você é um assistente" e a identidade ia colada na mensagem da pessoa; o modelo dava razão ao
     // sistema e às instruções da organização e largava a Koema ("eu sou o Claude"). Com `sistema` (a identidade do app), ela vai no sistema também.
-    args: (_texto, sistema, { imagens = [], esquema = null } = {}) => ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--input-format', imagens.length ? 'stream-json' : 'text',
+    args: (_texto, sistema, { imagens = [], esquema = null, esforco = null } = {}) => ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--input-format', imagens.length ? 'stream-json' : 'text',
+      ...(esforco ? ['--effort', esforco] : []), // D1027: o claude aceita, mas não devolve o esforço usado (observado fica "não informado")
       '--tools', '', '--strict-mcp-config', '--setting-sources', 'project', '--disable-slash-commands', '--no-session-persistence',
       ...(esquema ? ['--json-schema', JSON.stringify(esquema)] : []),
       '--system-prompt', esquema ? sistema : typeof sistema === 'string' && sistema.trim() ? `${SISTEMA}\n\n${sistema.slice(0, 20000)}` : SISTEMA],
@@ -64,7 +75,8 @@ export const FAMILIAS = Object.freeze({
   },
   codex: {
     nome: 'Codex', entrada: 'stdin', le: cru,
-    args: (_texto, _sistema, { modo = 'leitura', pastas = [], imagens = [], esquemaArquivo = null } = {}) => ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
+    args: (_texto, _sistema, { modo = 'leitura', pastas = [], imagens = [], esquemaArquivo = null, esforco = null } = {}) => ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
+      ...(esforco ? ['-c', `model_reasoning_effort=${esforco}`] : []), // D1027: o codex devolve no cabeçalho do stderr "reasoning effort: <valor>"
       ...(esquemaArquivo ? ['--output-schema', esquemaArquivo] : []), // D887-3: saída estruturada pelo Codex (o arquivo do esquema nasce na pasta do pedido)
       '-s', !esquemaArquivo && modo === 'controle_total' && pastas.length ? 'workspace-write' : 'read-only', // saída estruturada (esquema) é SEMPRE read-only: só planeja, quem executa é o harness
       ...(!esquemaArquivo && modo === 'controle_total' ? pastas.flatMap((p) => ['--add-dir', p]) : []),

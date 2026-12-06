@@ -12,7 +12,7 @@ import { LANCADORES } from '../onda2/terminal.mjs';
 import { recusa, limpa, tenta, semLinkDoSistema } from '../onda2/comum.mjs';
 import { mataGrupo } from '../plataforma/processo.mjs';
 import { detectar } from '../modelos/escolher.mjs';
-import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN } from './tabela.mjs';
+import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, ESFORCO_CLI, FAMILIAS_COM_ESFORCO, esforcoObservado } from './tabela.mjs';
 
 export const RECUSA_CONFIDENCIAL = 'Conversa confidencial: só modelo local. Nada foi enviado à assinatura.';
 // Variáveis que o filho recebe. Nada de token do app, chave de API ou variável da sessão que subiu a ponte.
@@ -181,6 +181,8 @@ export function criarAssinaturas({
     if (corpo.esquema && !['claude', 'codex'].includes(a.familia)) recusa(422, 'saída estruturada disponível apenas para Claude Code e Codex');
     const ambienteDaConta = env(enxame && a.home ? { provedor: a.familia, home: a.home } : conta);
     const entrada = a.familia === 'claude' && fotos.length ? JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: texto }, ...fotos.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.dados.toString('base64') } }))] } }) + '\n' : a.familia === 'codex' && corpo.esquema && typeof corpo.sistema === 'string' && corpo.sistema.trim() ? `${corpo.sistema.slice(0, 20000)}\n\n----- CONVERSA -----\n${texto}` : texto; // o Codex não tem opção de instrução de sistema: com esquema ela vai à frente do texto
+    // D1027: nível pedido pela conversa; só vai ao programa que aceita (Claude, Codex). Os outros respondem sem e a linha diz "não se aplica".
+    const pedidoEsforco = Object.hasOwn(ESFORCO_CLI, corpo.esforco ?? '') && FAMILIAS_COM_ESFORCO.has(a.familia) ? { nivel: corpo.esforco, valor: ESFORCO_CLI[corpo.esforco] } : null;
     let fd, filho, esquemaArquivo = null;
     try {
       if (corpo.esquema && a.familia === 'codex') { esquemaArquivo = path.join(cwd, 'esquema.json'); fs.writeFileSync(esquemaArquivo, JSON.stringify(corpo.esquema), { mode: 0o600 }); } // o Codex lê o esquema de um arquivo, na pasta do pedido (removida no fim ou se isto falhar)
@@ -192,7 +194,7 @@ export function criarAssinaturas({
         fd = fs.openSync(tmp, 'r');
         tenta(() => fs.unlinkSync(tmp)); // no Windows, o cleanup do cwd depois do close cobre arquivo aberto.
       }
-      const argv = a.f.args(porArg ? texto : undefined, typeof corpo.sistema === 'string' ? corpo.sistema : undefined, { ...permissao, imagens: fotos, esquema: corpo.esquema, esquemaArquivo });
+      const argv = a.f.args(porArg ? texto : undefined, typeof corpo.sistema === 'string' ? corpo.sistema : undefined, { ...permissao, imagens: fotos, esquema: corpo.esquema, esquemaArquivo, esforco: pedidoEsforco?.valor ?? null });
       // maquina-b r18 (28/11): identidade + catálogo de ferramentas passaram o limite de ~32 mil caracteres da linha de comando do Windows
       // (spawn ENAMETOOLONG). O sistema vai por arquivo na pasta própria do pedido (apagada no fim), em toda plataforma.
       const iSis = argv.indexOf('--system-prompt');
@@ -204,9 +206,10 @@ export function criarAssinaturas({
       throw e;
     } finally { if (fd != null) fs.closeSync(fd); }
     const p = { id: crypto.randomBytes(12).toString('hex'), assinatura: a.id, nome: a.nome, familia: a.familia, nuvem: a.nuvem, conversa: typeof corpo.conversa === 'string' ? corpo.conversa.slice(0, 80) : null,
-      filho, estado: 'andando', texto: '', bytes: 0, aviso: null, erro: null, inicio: agora(), fim: null };
+      filho, estado: 'andando', texto: '', bytes: 0, aviso: null, erro: null, inicio: agora(), fim: null,
+      esforco: Object.hasOwn(ESFORCO_CLI, corpo.esforco ?? '') ? { preferencia: corpo.esforco, solicitado: pedidoEsforco, observado: null } : null };
     pedidos.set(p.id, p);
-    const mem = { estruturada: Boolean(corpo.esquema) }, dec = new StringDecoder('utf8'), decErr = new StringDecoder('utf8'); let resto = '', stderr = '', erroPrograma = null;
+    const mem = { estruturada: Boolean(corpo.esquema) }, dec = new StringDecoder('utf8'), decErr = new StringDecoder('utf8'); let resto = '', stderr = '', erroPrograma = null, stderrInicio = '';
     const emite = (s) => {
       if (!s || p.estado !== 'andando') return;
       const cabe = tetoSaida - p.bytes, b = Buffer.from(s);
@@ -221,7 +224,7 @@ export function criarAssinaturas({
       if (resto.length > (4 << 20)) resto = ''; // linha sem fim: descarta em vez de crescer sem teto
       for (const l of linhas) if (l.trim()) le(l);
     });
-    filho.stderr.on('data', (d) => { stderr = (stderr + decErr.write(d)).slice(-4000); });
+    filho.stderr.on('data', (d) => { const t = decErr.write(d); stderr = (stderr + t).slice(-4000); if (stderrInicio.length < 8000) stderrInicio += t; }); // o cabeçalho (esforço do codex) vem no começo
     filho.stdin?.on('error', () => {}); // o programa pode fechar a entrada antes de ler tudo
     filho.stdin?.end(porArg ? '' : entrada);
     const relogio = setTimeout(() => { if (p.estado !== 'andando') return; p.estado = 'tempo'; p.aviso = `sem resposta completa em ${prazo / 1000} s: o programa foi encerrado`; mata(p); }, prazo);
@@ -239,6 +242,7 @@ export function criarAssinaturas({
           } else p.estado = 'fim';
         }
         p.fim = agora();
+        if (p.esforco) p.esforco.observado = esforcoObservado(a.familia, stderrInicio);
         if (idConta && p.estado === 'erro' && (p.precisa_entrar || pool.ehLimite(p.erro, p.texto.slice(-2000)))) tenta(() => pool.marcarLimite(idConta, p.precisa_entrar ? 'precisa de login' : 'perto do limite')); // a próxima vai para outra conta
         if (plataforma !== 'win32') mataGrupo(filho.pid, 'SIGKILL'); // neto que ficou para trás no grupo depois de o programa sair (Windows: pai morto, pid pode ser reusado; não se mata árvore de pid alheio)
         if (p.estado === 'fim' || p.precisa_entrar) { visto.set(a.id, { estado: p.estado === 'fim' ? 'conectado' : 'precisa_entrar', em: new Date(p.fim).toISOString() }); cacheEstado.delete(a.id); }
@@ -267,7 +271,7 @@ export function criarAssinaturas({
   }
   // O mesmo executor como fluxo assíncrono, para o servidor consumir sem passar pela rota (ex.: o motor do harness).
   // `sinal` abortado ou consumidor que desiste = cancelamento. Falha, tempo e cancelamento viram exceção com o texto da tela.
-  async function* fluxo(corpo, { sinal } = {}) {
+  async function* fluxo(corpo, { sinal, medida } = {}) { // D1027: `medida.esforco` recebe o esforço pedido/observado ao terminar
     const fila = []; let acorda = () => {}, fim = null;
     const r = await conversar(corpo, { aoTexto: (t) => { fila.push(t); acorda(); } });
     const para = () => tenta(() => cancelar({ pedido: r.pedido }));
@@ -279,6 +283,7 @@ export function criarAssinaturas({
         if (fim) break;
         await new Promise((ok) => { acorda = ok; });
       }
+      if (medida) medida.esforco = fim.esforco ?? null;
       if (fim.estado === 'cortada') yield `\n\n[${fim.aviso}]`;
       else if (fim.estado !== 'fim') throw Object.assign(new Error(fim.erro || fim.aviso), { estado: fim.estado, precisa_entrar: Boolean(fim.precisa_entrar) });
     } finally { sinal?.removeEventListener('abort', para); if (!fim) para(); }

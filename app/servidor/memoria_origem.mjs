@@ -49,7 +49,7 @@ export function propostasNaBusca(notas, termos) {
   if (!termos.length) return [];
   return notas.filter((p) => !p.esquecida).map((p) => {
     const baixo = p.titulo.toLowerCase(), casam = termos.filter((t) => baixo.includes(t)).length;
-    return casam >= Math.min(2, termos.length) ? { id: `proposta-${p.chave}`, pontos: casam * 10, tag: 'proposta', data: p.em ? new Date(p.em).toISOString().slice(0, 10) : null, desc: p.titulo,
+    return casam >= Math.min(2, termos.length) ? { id: `proposta-${p.chave}`, pontos: casam * 10, tag: 'proposta', data: p.em ? new Date(p.em - new Date(p.em).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : null /* dia local, não UTC */, desc: p.titulo,
       trecho: `proposta enviada à quarentena pela conversa "${p.sessao_titulo || p.sessao}"; ainda não está no hub` } : null;
   }).filter(Boolean);
 }
