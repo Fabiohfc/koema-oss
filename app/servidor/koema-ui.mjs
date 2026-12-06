@@ -35,6 +35,8 @@ import { criarFilaCanal } from './fila_canal.mjs';
 import { criarEfeitoNavegador, fechar as fecharNavegador } from './navegador/ferramentas_navegador.mjs';
 import { criarCanalTelegram, enviarTelegramServico, leitorTelegram } from './canais/telegram.mjs';
 import { criarAutoTelegram } from './canais/telegram_auto.mjs';
+import { criarHub, configurarRede, PORTA_ENTRADA } from './hub/hub_servidor.mjs';
+import { criarEntrada, criarEstado as criarEstadoCelular } from './hub/entrada.mjs';
 import { slack, discord, listarTodos, criarPrefCanais } from './canais/conectores.mjs';
 import { criarArquivoQuadro } from './hoje/arquivo_quadro.mjs';
 import { kernelQuadro } from './onda2/quadro.mjs';
@@ -242,7 +244,7 @@ const TMUX = programa('tmux'), TEM_TMUX = Boolean(acharPrograma('tmux', { casa: 
 // Token por inicialização: só a página servida por este processo o recebe (no HTML, nunca em URL); todo POST exige.
 export const TOKEN = crypto.randomBytes(32).toString('hex');
 const PUBLIC = process.env.KOEMA_UI_DIST || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist-web');
-const MIME = { '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.woff': 'font/woff', '.map': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.woff': 'font/woff', '.map': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' };
 
 // Lista fechada de estáticos: o que não está aqui não é servido (sem path traversal).
@@ -2160,6 +2162,30 @@ if (BOTS) registrarBots(ONDA2, BOTS);
 const AUTO_TG = SO_LEITURA ? null : criarAutoTelegram({ arquivo: path.join(DIR_TG, 'auto.json'), leitor: leitorTelegram(), enviar: enviarTelegramServico(), exigeConfirmacao,
   responder: ({ texto }) => responderColega({ colega: { nome: 'Koema', papel: 'você é a Koema conversando com o dono pelo Telegram (ele está no celular): responda direto, curto, em português, sem markdown pesado', origem: 'subagente', motor: 'koema' }, texto }),
   log: (linha) => { try { fs.mkdirSync(DIR_TG, { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(DIR_TG, 'envios.jsonl'), `${JSON.stringify(linha)}\n`, { mode: 0o600 }); } catch { /* registro não derruba a resposta */ } } });
+// D1043 · hub do celular: este computador é DESTINO (o celular guarda memórias e conversas). Tudo sobe sozinho, sem pergunta:
+// réplica em ~/.koema/hub, entrada do celular em 127.0.0.1:3040 e, se houver Tailscale com login, o serve aponta para ela e o dono entra
+// pelo próprio login. Conversa que chega de qualquer aparelho é respondida aqui (mesmo roteamento do colega da Sala), com o histórico.
+const HISTORICO_HUB = (h) => ['Conversa do dono com a Koema no app do celular (as mensagens podem ter sido escritas no celular ou no computador).',
+  ...h.slice(0, -1).map((m) => `${m.papel === 'user' ? 'Dono' : 'Koema'}: ${m.texto}`), `Responda à última mensagem do dono:\n${h.at(-1).texto}`].join('\n\n');
+const PASTA_HUB_CEL = ENSAIO ? path.join(process.env.KOEMA_UI_DADOS, 'hub') : PARTIDA.portatil ? path.join(PARTIDA.dados, 'hub') : path.join(HOME, '.koema/hub'); // portátil: nada em ~/.koema
+const HUB_CEL = SO_LEITURA ? null : criarHub({ arquivo: path.join(PASTA_HUB_CEL, 'registros.jsonl'),
+  responder: ({ historico }) => responderColega({ colega: { nome: 'Koema', papel: 'você é a Koema conversando com o dono no app do celular: responda direto, em português', origem: 'subagente', motor: 'koema' }, texto: HISTORICO_HUB(historico) }) });
+let REDE_HUB = { rede: false, motivo: veioDoApp() ? 'ainda configurando' : 'só o app instalado abre o caminho do celular' };
+// porta 3040 e Tailscale só no app de verdade (lançado pelo Electron); teste e cópia de trabalho não mexem na rede (KOEMA_HUB_ENTRADA=1 força)
+if (HUB_CEL && (veioDoApp() ? process.env.KOEMA_HUB_ENTRADA !== '0' : process.env.KOEMA_HUB_ENTRADA === '1')) {
+  configurarRede().then(async (r) => {
+    REDE_HUB = r;
+    const origem = r.rede ? r.origem : `http://127.0.0.1:${PORTA_ENTRADA}`;
+    const entradaHub = criarEntrada({ origem, estado: criarEstadoCelular(PARTIDA.portatil ? path.join(PARTIDA.dados, 'celular/estado.json') : path.join(HOME, '.koema/celular/estado.json')), dono: () => REDE_HUB.dono || null, hub: HUB_CEL, upstream: `http://127.0.0.1:${PORT}` });
+    entradaHub.on('error', (e) => { REDE_HUB = { ...REDE_HUB, entrada: false, motivo: e.code === 'EADDRINUSE' ? `a porta ${PORTA_ENTRADA} já está em uso por outro programa` : String(e.message) }; });
+    entradaHub.listen(PORTA_ENTRADA, '127.0.0.1', () => { REDE_HUB = { ...REDE_HUB, entrada: true }; });
+  }, (e) => { REDE_HUB = { rede: false, motivo: String(e?.message || e) }; });
+}
+if (HUB_CEL) {
+  ONDA2.leitura('/api/k/hub/estado', () => ({ ...HUB_CEL.sobre(), rede: { rede: REDE_HUB.rede, origem: REDE_HUB.origem || null, serve: REDE_HUB.serve || null, entrada: REDE_HUB.entrada === true, motivo: REDE_HUB.motivo || null }, conversas: HUB_CEL.conversas(), memorias: HUB_CEL.memorias().slice(0, 50) }));
+  ONDA2.leitura('/api/k/hub/conversa', (q) => ({ mensagens: HUB_CEL.mensagens(String(q?.get?.('id') ?? q?.id ?? '')) }));
+  ONDA2.escrita('/api/k/hub/escrever', (c) => HUB_CEL.escrever(c?.conversa || null, c?.texto));
+}
 if (AUTO_TG) {
   setInterval(() => { AUTO_TG.tique().catch(() => {}); }, 4000).unref();
   ONDA2.leitura('/api/k/conectores/telegram-auto', () => AUTO_TG.estado());
@@ -2492,7 +2518,7 @@ export const servidor = http.createServer(async (req, res) => {
     if (H_LEITURA && req.method === 'POST' && CONVERSAR.has(url.pathname) && await H_LEITURA.atende(req, res)) return;
     if (url.pathname.startsWith('/api/k/imagens/arquivo/') && await IMAGENS_ROTAS.atendeArquivo(req, res)) return; // os bytes da imagem (o roteador só devolve JSON)
 
-    if (/^\/api\/k\/(hoje\/pendencia|o2|o3|h|modelos|f|a|p|voz|imagens|d|sala|fontes|pz|melhorias|mcpc|mods|reunioes|notas-voz|reservas|consumo|sync|fluxos|repos|git|conectores|remoto)\//.test(url.pathname) && await ONDA2.atende(req, res)) return;
+    if (/^\/api\/k\/(hoje\/pendencia|o2|o3|h|modelos|f|a|p|voz|imagens|d|sala|fontes|pz|melhorias|mcpc|mods|reunioes|notas-voz|reservas|consumo|sync|fluxos|repos|git|conectores|remoto|hub)\//.test(url.pathname) && await ONDA2.atende(req, res)) return;
     if (req.method === 'POST' && ESCRITA[url.pathname]) {
       const origem = req.headers.origin, tk = Buffer.from(String(req.headers['x-koema-token'] || ''));
       if (!origem || !HOSTS.has(origem.replace(/^http:\/\//, '')) || !/^application\/json/.test(req.headers['content-type'] || ''))
@@ -2548,10 +2574,12 @@ export const servidor = http.createServer(async (req, res) => {
     if (url.pathname === '/api/k/memoria') return json(res, 200, { resultados: buscar((url.searchParams.get('q') || '').slice(0, 200)), fonte: HUB, total_notas: notas().length });
     if (url.pathname === '/api/k/nota') { const n = nota(url.searchParams.get('id') || ''); return n ? json(res, 200, n) : json(res, 404, { erro: 'nota não encontrada' }); }
     if (url.pathname.startsWith('/api/k/')) return json(res, 404, { erro: 'não encontrado' });
-    const arq = estatico(url.pathname === '/' ? '/index.html' : url.pathname);
+    const arq = estatico(url.pathname.endsWith('/') ? `${url.pathname}index.html` : url.pathname);
     if (!arq) return json(res, 404, { erro: 'não encontrado' });
     // chunk com hash no nome pode ficar em cache; o index.html (que leva o token) nunca
-    res.writeHead(200, { ...CABECALHOS, 'content-type': MIME[path.extname(arq)] || 'application/octet-stream',
+    // D1043: o app do celular sincroniza também com um servidor próprio que a pessoa escolher (outro endereço HTTPS)
+    const csp = url.pathname.startsWith('/celular/') ? { 'content-security-policy': CABECALHOS['content-security-policy'].replace("connect-src 'self'", "connect-src 'self' https:") } : {};
+    res.writeHead(200, { ...CABECALHOS, ...csp, 'content-type': MIME[path.extname(arq)] || 'application/octet-stream',
       ...(url.pathname.startsWith('/assets/') ? { 'cache-control': 'public, max-age=31536000, immutable' } : {}) });
     if (arq.endsWith('index.html')) return res.end(fs.readFileSync(arq, 'utf8').replace('__KOEMA_TOKEN__', TOKEN).replace('__KOEMA_VERSAO__', IDENTIDADE.versao_app || ''));
     fs.createReadStream(arq).pipe(res);

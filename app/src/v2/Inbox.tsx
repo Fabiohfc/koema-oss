@@ -6,8 +6,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { pega, manda, ha, plural, semCaminho, doisTempos } from './api';
 import { Vazio, Chip, avisa, confirma } from './kit';
 import { ChevronRight } from 'lucide-react';
+import CelularHub from './CelularHub';
 
-type Canal = 'whatsapp' | 'telegram' | 'slack' | 'discord';
+type Canal = 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'celular';
 interface Item { chat: string; nome: string; msg: string; quando: string; tipo?: string; texto: string; pede_resposta: boolean; estacionado: boolean; politica: string; canal?: Canal }
 interface Lista { itens: Item[]; parcial: boolean; contagem: { sem_resposta: number; estacionadas: number; falhas: number }; envio: boolean; motivos_desligados?: string[] }
 interface Pedido { id: string; chat: string; nome: string; pergunta: string; rascunho: string; canal?: Canal }
@@ -38,6 +39,7 @@ const CANAIS: { id: Canal; rotulo: string }[] = [
     { id: 'telegram', rotulo: 'Telegram' },
     { id: 'slack', rotulo: 'Slack' },
     { id: 'discord', rotulo: 'Discord' },
+    { id: 'celular', rotulo: 'Celular' },
 ];
 
 export default function Inbox() {
@@ -73,12 +75,13 @@ export default function Inbox() {
     const prefixoRota = canal === 'whatsapp' ? 'inbox' : `inbox/canais/${canal}`;
 
     const le = useCallback((fresca = false) => {
+        if (canal === 'celular') return; // D1043: a aba Celular tem a própria tela (CelularHub)
         setE((a) => ({ ...a, erro: undefined, lendo: true, desde: Date.now() }));
         pega<Lista>(`${rotaLista}${fresca ? '?fresca=1' : ''}`).then(
             (d) => setE({ d, lendo: false, desde: 0 }),
             (x: Error & { detalhe?: string }) => setE((a) => ({ d: a.d, erro: x.message, detalhe: x.detalhe, lendo: false, desde: 0 }))
         );
-    }, [rotaLista]);
+    }, [rotaLista, canal]);
 
     useEffect(() => { le(); }, [le]);
     useEffect(() => { if (!e.lendo) return; const t = window.setInterval(() => setSeg(Math.round((Date.now() - e.desde) / 1000)), 1000); return () => window.clearInterval(t); }, [e.lendo, e.desde]);
@@ -126,6 +129,13 @@ export default function Inbox() {
     };
 
     const nomeCanal = CANAIS.find((c) => c.id === canal)?.rotulo || canal;
+    if (canal === 'celular') return <section aria-label="Caixa de entrada — Celular" className="min-w-0">
+        <span className="inline-flex gap-1 flex-wrap mb-2" role="group" aria-label="Filtrar por canal">
+            {CANAIS.map((c) => <button key={c.id} aria-pressed={canal === c.id} onClick={() => { setCanal(c.id); setResp(null); }}
+                className={`px-3 min-h-[32px] rounded-k-md text-k-sm ${canal === c.id ? 'bg-koema-line/10 text-koema-text font-medium' : 'text-koema-muted hover:bg-koema-line/[0.06]'}`}>{c.rotulo}</button>)}
+        </span>
+        <CelularHub />
+    </section>;
     return (
         <section aria-label={`Caixa de entrada — ${nomeCanal}`} className="min-w-0">
             <header className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
