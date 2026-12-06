@@ -89,12 +89,15 @@ export function criarModelos({
     if (!Array.isArray(lista?.data) || !Array.isArray(rod?.running)) return { ok: false, modelos: {}, carregado: null, ocupado: false, fonte: llm };
     const prontos = rod.running.filter(r => r.state === 'ready'), pronto = prontos[0];
     const portas = [...new Set((fixado ? prontos : prontos.slice(0, 1)).map(r => LOOPBACK.exec(r.proxy || '')?.[1]))];
-    const slots = await Promise.all(portas.map(porta => porta ? busca(`http://127.0.0.1:${porta}/slots`, opcoes) : null));
+    // D1023: o llama-swap não repassa `architecture`; o servidor do modelo carregado (mesma porta dos slots) declara as entradas
+    const [slots, doMotor] = await Promise.all([Promise.all(portas.map(porta => porta ? busca(`http://127.0.0.1:${porta}/slots`, opcoes) : null)),
+      Promise.all(portas.map(porta => porta ? busca(`http://127.0.0.1:${porta}/v1/models`, opcoes) : null))]);
     sinal?.throwIfAborted();
+    const arquitetura = new Map(doMotor.flatMap(r => Array.isArray(r?.data) ? r.data : []).filter(m => m?.architecture).map(m => [String(m.id), m.architecture]));
     const modelos = Object.fromEntries(lista.data.map((m) => [String(m.id), {
       estado: rod.running.find((r) => r.model === m.id)?.state ?? m.status?.value ?? null,
       contexto: m.context_length ?? null, ferramentas: m.capabilities?.function_calling ?? null,
-      visao: m.architecture?.input_modalities ? m.architecture.input_modalities.includes('image') : null, esforco: contratoEsforco(m.capabilities?.reasoning_effort) }]));
+      visao: ((a) => Array.isArray(a?.input_modalities) ? a.input_modalities.includes('image') : null)(m.architecture ?? arquitetura.get(String(m.id))), esforco: contratoEsforco(m.capabilities?.reasoning_effort) }]));
     return { ok: true, modelos, carregado: pronto ? String(pronto.model) : null, ocupado: slots.some(lista => Array.isArray(lista) && lista.some(s => s?.is_processing === true)),
       ...(fixado && { estadoFixado: rod.running.find(r => r.model === fixado)?.state ?? null, observadoEm,
         slotsIncertos: slots.some(lista => !Array.isArray(lista) || !lista.length || lista.some(s => typeof s?.is_processing !== 'boolean')) }),
