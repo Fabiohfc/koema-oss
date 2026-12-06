@@ -65,3 +65,10 @@ test('rota de saída (caminho direto da tela): esforço só aparece quando o ped
   assert.equal(s.acabou, true);
   assert.deepEqual(s.esforco, { preferencia: 'medio', solicitado: { nivel: 'medio', valor: 'medium' }, observado: { nivel: 'medio', valor: 'medium' } });
 });
+
+test('modelo observado: só o id curto do cabeçalho do codex', async () => {
+  const { modeloObservado } = await import('../servidor/assinaturas/tabela.mjs');
+  assert.equal(modeloObservado('codex', 'OpenAI Codex\nmodel: gpt-x.1\nreasoning effort: low\n'), 'gpt-x.1');
+  assert.equal(modeloObservado('codex', 'model: um texto qualquer com espaço\n'), null);
+  assert.equal(modeloObservado('claude', 'model: a\n'), null);
+});

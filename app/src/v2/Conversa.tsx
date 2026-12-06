@@ -393,6 +393,7 @@ function CartaoPlano({ pl, h, sessao }: { pl: Plano; h: Proj; sessao: string }) 
 // ── Ditado (onda modelos, item 4): grava um trecho curto, transcreve NESTE computador (voz/transcrever) e põe o texto no campo para a pessoa
 // revisar. Nunca envia sozinho. Sem motor de voz instalado, ou com o sentido Microfone desligado, o botão diz isso em vez de gravar.
 interface VozE extends EstadoVozArquivo { microfone: { ligado: boolean }; transcrever: { disponivel: boolean; motivo: string | null }; limites: EstadoVozArquivo['limites'] & { audio_segundos: number } }
+const rotuloEsforco = (n: string) => ESFORCOS.find(([k]) => k === n)?.[1] ?? n; // D1027: "Baixo", como na linha do modelo local
 function Ditado({ poe, avisaLinha, voz }: { poe: (t: string) => void; avisaLinha: (t: string) => void; voz: ReturnType<typeof useRota<VozE>> }) {
     const [fase, setFase] = useState<'parado' | 'gravando' | 'transcrevendo'>('parado'), [seg, setSeg] = useState(0);
     const grav = useRef<MediaRecorder | null>(null), relogio = useRef(0), geracao = useRef(0), ocupado = useRef(false);
@@ -529,8 +530,8 @@ function RespostaA({ t }: { t: TurnoA }) {
                 {t.texto && !t.erro && <button className={`-ml-1.5 ${acao}`} title="Copiar a resposta" onClick={() => navigator.clipboard.writeText(t.texto).then(() => avisa('Resposta copiada.'), () => avisa('Não deu para copiar; selecione o texto à mão.', true))}><Copy size={13} />Copiar</button>}
                 {t.texto && !t.erro && <OuvirResposta texto={t.texto} />}
                 {t.texto && !t.erro && htmlDe(t.texto) && <PublicarArtefato html={htmlDe(t.texto) as string} />}
-                <span>{t.nome} · assinatura · {t.nuvem ? 'nuvem' : 'local'}</span>
-                {t.esforco && <span data-esforco-turno>{t.esforco.solicitado ? `Esforço solicitado: ${nomeEsforco(t.esforco.solicitado.nivel)}` : `Esforço ${nomeEsforco(t.esforco.preferencia)} não se aplica a esta assinatura`}{t.esforco.observado ? ` · observado: ${nomeEsforco(t.esforco.observado.nivel)}` : ' · observado: não informado'}</span>}
+                <span>{t.nome}{t.modelo ? ` · ${t.modelo}` : ''} · assinatura · {t.nuvem ? 'nuvem' : 'local'}</span>
+                {t.esforco && <span data-esforco-turno>{t.esforco.solicitado ? `Esforço solicitado: ${rotuloEsforco(t.esforco.solicitado.nivel)}` : `Esforço ${rotuloEsforco(t.esforco.preferencia)} não se aplica a esta assinatura`}{t.esforco.observado ? ` · observado: ${rotuloEsforco(t.esforco.observado.nivel)}` : ' · observado: não informado'}</span>}
             </p>}
         </article>
     );

@@ -12,7 +12,7 @@ import { LANCADORES } from '../onda2/terminal.mjs';
 import { recusa, limpa, tenta, semLinkDoSistema } from '../onda2/comum.mjs';
 import { mataGrupo } from '../plataforma/processo.mjs';
 import { detectar } from '../modelos/escolher.mjs';
-import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, ESFORCO_CLI, FAMILIAS_COM_ESFORCO, esforcoObservado } from './tabela.mjs';
+import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, ESFORCO_CLI, FAMILIAS_COM_ESFORCO, esforcoObservado, modeloObservado } from './tabela.mjs';
 
 export const RECUSA_CONFIDENCIAL = 'Conversa confidencial: só modelo local. Nada foi enviado à assinatura.';
 // Variáveis que o filho recebe. Nada de token do app, chave de API ou variável da sessão que subiu a ponte.
@@ -243,6 +243,7 @@ export function criarAssinaturas({
         }
         p.fim = agora();
         if (p.esforco) p.esforco.observado = esforcoObservado(a.familia, stderrInicio);
+        p.modelo = modeloObservado(a.familia, stderrInicio);
         if (idConta && p.estado === 'erro' && (p.precisa_entrar || pool.ehLimite(p.erro, p.texto.slice(-2000)))) tenta(() => pool.marcarLimite(idConta, p.precisa_entrar ? 'precisa de login' : 'perto do limite')); // a próxima vai para outra conta
         if (plataforma !== 'win32') mataGrupo(filho.pid, 'SIGKILL'); // neto que ficou para trás no grupo depois de o programa sair (Windows: pai morto, pid pode ser reusado; não se mata árvore de pid alheio)
         if (p.estado === 'fim' || p.precisa_entrar) { visto.set(a.id, { estado: p.estado === 'fim' ? 'conectado' : 'precisa_entrar', em: new Date(p.fim).toISOString() }); cacheEstado.delete(a.id); }
@@ -262,7 +263,7 @@ export function criarAssinaturas({
   function saida(id, desde = 0) {
     const p = pega(id), de = Math.max(0, Math.min(Number(desde) || 0, p.texto.length));
     const acabou = p.estado !== 'andando' && p.fim != null;
-    return { pedido: p.id, assinatura: p.assinatura, estado: p.estado, acabou, texto: p.texto.slice(de), proximo: p.texto.length, aviso: p.aviso, erro: p.erro, precisa_entrar: Boolean(p.precisa_entrar), esforco: acabou ? p.esforco ?? null : null };
+    return { pedido: p.id, assinatura: p.assinatura, estado: p.estado, acabou, texto: p.texto.slice(de), proximo: p.texto.length, aviso: p.aviso, erro: p.erro, precisa_entrar: Boolean(p.precisa_entrar), esforco: acabou ? p.esforco ?? null : null, modelo: acabou ? p.modelo ?? null : null };
   }
   function cancelar(corpo = {}) {
     const p = pega(corpo.pedido);

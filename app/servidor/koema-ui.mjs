@@ -1513,7 +1513,7 @@ ONDA2.escrita('/api/k/h/assinatura/turno', (c) => {
   if (!fs.existsSync(arquivoSessao(id))) recusaEscrita(404, 'conversa não encontrada: nada é guardado fora de uma conversa que existe');
   if (!txt(t.pergunta, 1) || !['fim', 'erro', 'cancelada', 'tempo', 'cortada', 'recusada'].includes(t.estado)) recusaEscrita(400, 'turno inválido: falta a pergunta ou o desfecho');
   HARNESS.logDe(id).acrescenta('ui.assinatura', { id: txt(t.id, 40), nome: txt(t.nome, 80), nuvem: t.nuvem === true, apos: Number.isInteger(t.apos) && t.apos >= 0 ? t.apos : 0, pergunta: txt(t.pergunta, 8000), texto: txt(t.texto, 20000) || '',
-    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true, ...(esforcoDaTela(t.esforco) ? { esforco: esforcoDaTela(t.esforco) } : {}) }, { origem: 'tela' });
+    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true, ...(esforcoDaTela(t.esforco) ? { esforco: esforcoDaTela(t.esforco) } : {}), ...(/^[\w.:/-]{1,80}$/.test(t.modelo ?? '') ? { modelo: t.modelo } : {}) }, { origem: 'tela' });
   return { feito: 'conversa: troca com assinatura guardada no registro da conversa', sessao: id };
 });
 // Apagar de verdade, em dois tempos: sem `confirmacao` volta 428 com a lista do que some e do que NÃO some; com o mesmo texto, apaga.

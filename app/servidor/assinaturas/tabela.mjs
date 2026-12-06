@@ -60,6 +60,12 @@ export function esforcoObservado(familia, stderrInicio) {
   return nivel ? { nivel, valor } : null;
 }
 
+// D1027: o modelo que o codex diz estar usando ("model: <id>" no mesmo cabeçalho). Só id curto e sem espaço; o resto não é lido.
+export function modeloObservado(familia, stderrInicio) {
+  if (familia !== 'codex') return null;
+  return /^model:\s*([\w.:/-]{1,80})\s*$/im.exec(String(stderrInicio || ''))?.[1] ?? null;
+}
+
 export const FAMILIAS = Object.freeze({
   claude: {
     nome: 'Claude Code', entrada: 'stdin', porLinha: true, le: claudeJson,
