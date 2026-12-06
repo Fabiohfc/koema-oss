@@ -34,7 +34,7 @@ export function pastaDasCopias(dados, home) {
   return proibido(path.resolve(dentro), home) ? path.join(home, 'Koema-copias') : dentro;
 }
 
-export const TETOS = Object.freeze({ abertas: 3, arquivos: 500, arvore: 20000, texto: 256 * 1024 });
+export const TETOS = Object.freeze({ abertas: 5, arquivos: 500, arvore: 20000, texto: 256 * 1024 }); // D1036: 3 → 5 (cópias paradas de conversas antigas travavam tarefa nova; cada uma segue no teto de 500 arquivos)
 export const ESTADOS = Object.freeze(['aberta', 'aplicada', 'descartada']);
 const RE_ID = /^wt-\d{8}-[0-9a-f]{6}$/;
 const FORA_NOME = [/^node_modules$/, /\.antes_/, /\.log$/, /^\.git$/, /\.bak-/, /^__pycache__$/, /^\.next$/, /^dist$/];

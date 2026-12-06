@@ -141,7 +141,7 @@ export function IsolamentoTarefas() {
     const titulo = (id: string) => s.dado?.sessoes.find((x) => x.sessao === id)?.titulo || 'conversa sem título';
     const lista = l.dado?.worktrees ?? [];
     return <section data-isolamento className="k-card px-4 py-3 space-y-3">
-        <div><p className="font-semibold text-koema-text">Isolamento por tarefa</p><p className="k-meta">A conversa escolhida passa a escrever numa cópia separada da pasta de trabalho. Quando terminar, você leva o que mudou para a pasta ou descarta a cópia. Até 3 ao mesmo tempo.</p></div>
+        <div><p className="font-semibold text-koema-text">Isolamento por tarefa</p><p className="k-meta">A conversa escolhida passa a escrever numa cópia separada da pasta de trabalho. Quando terminar, você leva o que mudou para a pasta ou descarta a cópia. Até 5 ao mesmo tempo.</p></div>
         <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] items-end" onSubmit={(e) => { e.preventDefault(); if (nome.trim() && sessao) void age('h/worktree/abrir', { nome: nome.trim(), sessao }, 'Isolar esta tarefa?', 'Isolar'); }}>
             <label className="text-k-sm text-koema-muted">Nome da tarefa<input aria-label="Nome da tarefa" className={`${campo} mt-1`} maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex.: refazer a tela inicial" /></label>
             <label className="text-k-sm text-koema-muted">Conversa<select aria-label="Conversa isolada" className={`${campo} mt-1`} value={sessao} onChange={(e) => setSessao(e.target.value)}><option value="">escolha…</option>{(s.dado?.sessoes ?? []).slice(0, 40).map((x) => <option key={x.sessao} value={x.sessao}>{x.titulo || 'conversa sem título'}</option>)}</select></label>
