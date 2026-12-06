@@ -86,6 +86,7 @@ import { copiaPorCleanroom } from './predador/entrega.mjs';
 import { criarFerramentas as criarFerramentasPredador, registrar as registrarFerramentasPredador, paraHarness as predadorNoHarness, SERVIDOR_HARNESS as SERVIDOR_PREDADOR } from './predador/ferramentas.mjs';
 import { criarModelos } from './modelos/loja.mjs';
 import { registrar as registrarModelos } from './modelos/rotas.mjs';
+import { criarSessaoRemota, registrar as registrarRemoto } from './remoto/sessao.mjs';
 import { criarBakeoffAuto } from './modelos/bakeoff_auto.mjs';
 import { falaDoUsuario, detectar } from './modelos/escolher.mjs';
 import { decidirAutomatico } from './modelos/automatico.mjs'; // onda 29c (defeito 2): regra única de quem responde sem modelo local
@@ -1678,6 +1679,7 @@ const BAKEOFF_AUTO = criarBakeoffAuto({ loja: MODELOS_LOJA, llm: LLM, arquivo: p
   log: (l) => console.log(`[koema] ${l}`),
   ocioso: async () => { const e = MODELOS_LOJA.historico({ n: 1 }).eventos[0]; return (!e || Date.now() - Date.parse(e.em) > 30 * 60e3) && !(await MODELOS_LOJA.vivo()).ocupado; } });
 registrarModelos(ONDA2, MODELOS_LOJA, BAKEOFF_AUTO);
+registrarRemoto(ONDA2, criarSessaoRemota({ historico: path.join(DADOS, 'remoto.jsonl'), ...(process.env.KOEMA_UI_DADOS ? { sshConfig: path.join(DADOS, 'ssh_config_ensaio') } : {}) })); // D1037: sessão remota pela Tailscale (ensaio nunca lê o ssh config de verdade)
 if (!SO_LEITURA && !process.env.KOEMA_SEM_BAKEOFF_AUTO) BAKEOFF_AUTO.iniciar();
 const MODELOS = SO_LEITURA ? null : MODELOS_LOJA;
 // ── Rodada 10 · Assinaturas (D503): conversa com o programa da assinatura (Claude Code, Codex, Gemini) pelas rotas /api/k/a, no mesmo roteador.
@@ -2476,7 +2478,7 @@ export const servidor = http.createServer(async (req, res) => {
     if (H_LEITURA && req.method === 'POST' && CONVERSAR.has(url.pathname) && await H_LEITURA.atende(req, res)) return;
     if (url.pathname.startsWith('/api/k/imagens/arquivo/') && await IMAGENS_ROTAS.atendeArquivo(req, res)) return; // os bytes da imagem (o roteador só devolve JSON)
 
-    if (/^\/api\/k\/(hoje\/pendencia|o2|o3|h|modelos|f|a|p|voz|imagens|d|sala|fontes|pz|melhorias|mcpc|mods|reunioes|notas-voz|reservas|consumo|sync|fluxos|repos|git|conectores)\//.test(url.pathname) && await ONDA2.atende(req, res)) return;
+    if (/^\/api\/k\/(hoje\/pendencia|o2|o3|h|modelos|f|a|p|voz|imagens|d|sala|fontes|pz|melhorias|mcpc|mods|reunioes|notas-voz|reservas|consumo|sync|fluxos|repos|git|conectores|remoto)\//.test(url.pathname) && await ONDA2.atende(req, res)) return;
     if (req.method === 'POST' && ESCRITA[url.pathname]) {
       const origem = req.headers.origin, tk = Buffer.from(String(req.headers['x-koema-token'] || ''));
       if (!origem || !HOSTS.has(origem.replace(/^http:\/\//, '')) || !/^application\/json/.test(req.headers['content-type'] || ''))

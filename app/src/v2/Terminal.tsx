@@ -12,6 +12,7 @@ import { Plus, X, Search, Copy, ClipboardPaste, Columns2, ChevronUp, ChevronDown
 import { useRota, posta, tokenAtual, casa, plural } from './api';
 import { Vazio, Esqueleto, Ponto, confirma, avisa, useEsc } from './kit';
 import { novaConversa, rascunha } from './conversas';
+import SessaoRemota from './SessaoRemota';
 
 export interface Catalogo { lancadores: { id: string; nome: string; comando: string; instalado: boolean }[]; raizes: string[]; limite: number }
 export interface Sessao { nome: string; do_app: boolean; lancador: string | null; pasta: string | null; criada: number | null; anexada: boolean }
@@ -203,6 +204,7 @@ export default function Terminal() {
             </div>
             {s ? <Paineis key={s.nome} sessoes={sessoes} s={s} />
                 : <div className="k-card flex-1 flex items-center justify-center"><Vazio titulo={ativa ? 'Esta sessão não está disponível' : sessoes.length ? 'Escolha um terminal acima' : 'Nenhum terminal aberto'} acao={ativa ? <button className="k-btn" onClick={lista.denovo}>Tentar novamente</button> : undefined} sub={`${direto ? `“${direto.nome}” abre direto; “Outros” lista os demais lançadores` : '“Novo terminal” lista os lançadores'} (até ${c.limite} terminais). Ele continua rodando se você fechar a janela; ao voltar, é só escolher de novo. ${sessoes.length - doApp.length ? `${plural(sessoes.length - doApp.length, 'sessão que já existia aparece', 'sessões que já existiam aparecem')} só para leitura.` : ''}`} /></div>}
+            <SessaoRemota />
         </div>
     );
 }
