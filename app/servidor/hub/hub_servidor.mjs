@@ -3,6 +3,7 @@
 // 2. rede: se a Tailscale está ligada, lê o login do dono e o nome HTTPS da máquina e, se nada ocupa a raiz do `tailscale serve`, aponta
 //    a raiz para a entrada local (127.0.0.1:3040); se a raiz já aponta para outra coisa, não mexe e diz por quê;
 // 3. resposta: conversa cuja última mensagem é do dono (escrita em qualquer aparelho) ganha uma resposta da Koema, com o histórico dela.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +13,11 @@ import { criarReplica, atenderSync } from './nucleo.mjs';
 export const PORTA_ENTRADA = 3040;
 const MAX_IDADE_RESPOSTA = 15 * 60_000;
 
-export const nomeDoAparelho = (h = os.hostname()) => (String(h).replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 40) || 'computador');
+// hostname que é só um IP (DHCP sem nome) não serve de nome: vira computador-<6 hex estáveis> (mesma máquina, mesmo nome)
+export const nomeDoAparelho = (h = os.hostname()) => {
+  const n = String(h).replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 40);
+  return n && !/^\d+(\.\d+){3}$/.test(n) ? n : `computador-${crypto.createHash('sha256').update(`${h}|${os.homedir()}`).digest('hex').slice(0, 6)}`;
+};
 
 export function abrirReplica(arquivo, aparelho) {
   const iniciais = [];

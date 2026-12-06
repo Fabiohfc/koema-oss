@@ -88,3 +88,9 @@ test('servidor próprio: chave gerada sozinha, sem chave recusa, com chave sincr
     assert.equal(criarServidorHub({ dados }).nova, false, 'segunda vez reaproveita a chave');
   } finally { servidor.close(); }
 });
+
+test('nome do computador: hostname normal fica; hostname que é IP vira computador-xxxxxx estável', async () => {
+  const { nomeDoAparelho } = await import('../servidor/hub/hub_servidor.mjs');
+  assert.equal(nomeDoAparelho('fc-z13'), 'fc-z13');
+  assert.match(nomeDoAparelho('192.168.2.8'), /^computador-[0-9a-f]{6}$/); assert.equal(nomeDoAparelho('192.168.2.8'), nomeDoAparelho('192.168.2.8'));
+});
