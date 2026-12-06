@@ -25,7 +25,7 @@ import { ferramentaPlanilha } from './onda1/planilha.mjs';
 import { criarClienteMcp, registrarClienteMcp, registrarClienteMcp19d } from './mcp/cliente.mjs';
 import { criarAgenteOpenDesign, registrarAgenteOpenDesign } from './criar/agente_opendesign.mjs';
 import { ligarAgenteOpenBot, PORTA_AGENTE_OPENBOT } from './criar/agente_openbot.mjs';
-import { criarMemoriaOrigem, registrarMemoriaOrigem } from './memoria_origem.mjs';
+import { criarMemoriaOrigem, registrarMemoriaOrigem, propostasNaBusca } from './memoria_origem.mjs';
 import { criarMemoriaProveniencia, registrarMemoriaProveniencia } from './memoria_proveniencia.mjs';
 import { criarEntrega, registrarEntrega } from './entrega.mjs';
 import { Recusa } from './onda1/comum.mjs';
@@ -504,6 +504,7 @@ function notas() {
   notasCache = { em: Date.now(), notas: lista };
   return lista;
 }
+let MEM_ORIGEM = null, MEM_PROV = null; // D1026: atribuídos lá embaixo, onde as rotas da memória nascem
 const PARADAS = new Set('a o e de da do das dos em no na nos nas um uma para por com que se ao aos os as the of and to in'.split(' '));
 export function buscar(q, limite = 12) {
   if (PARTIDA.portatil) return buscarNotasLocais(HUB, q, limite);
@@ -518,11 +519,15 @@ export function buscar(q, limite = 12) {
   }).filter(Boolean) : [];
   const vistos = new Set(porPalavra.map((x) => x.n.id));
   const porData = intervalo ? notas().filter((n) => !vistos.has(n.id) && n.data && (() => { const ts = Date.parse(`${n.data}T12:00:00`); return Number.isFinite(ts) && ts >= intervalo.de && ts < intervalo.ate; })()).map((n) => ({ n, pontos: 1e6 })) : [];
-  return [...porData, ...porPalavra].sort((a, b) => b.pontos - a.pontos || a.n.id.localeCompare(b.n.id)).slice(0, limite).map(({ n, pontos }) => {
+  // D1026: nota esquecida (tombstone da Memória) some da busca; proposta que a conversa mandou à quarentena aparece até ser esquecida.
+  const lapides = new Set(tenta(() => MEM_PROV.listaTombstones().map((t) => t.nota), []));
+  const propostas = propostasNaBusca(tenta(() => MEM_ORIGEM.lista().notas, []), termos);
+  const doHub = [...porData, ...porPalavra].filter((x) => !lapides.has(x.n.id)).sort((a, b) => b.pontos - a.pontos || a.n.id.localeCompare(b.n.id)).slice(0, limite).map(({ n, pontos }) => {
     const corpo = n.texto.replace(/^---\n[\s\S]*?\n---\n*/, '').replace(/\\n/g, ' ');
     // onda 32m (item 2): começo + trecho que casa com a pergunta — CORPO da nota, não só o título/descrição
     return { id: n.id, pontos, tag: n.tag, data: n.data, desc: limpa(n.desc), trecho: limpa(extrairTrecho(corpo, termos)) };
   });
+  return [...propostas, ...doHub].sort((a, b) => b.pontos - a.pontos).slice(0, limite);
 }
 function nota(id) {
   const n = /^[\w.\- ]{1,200}$/.test(id) ? notas().find((x) => x.id === id) : null; // só nota que existe na raiz do hub
@@ -2243,9 +2248,9 @@ const CATALOGO_PZ = criarCatalogo({ personalizar: PERSONALIZAR, linhas: () => li
   cargaMcp: criarCargaMcp({ deQuem: 'da Koema', arquivo: ARQ_MCP_KOEMA, desligadas: ARQ_MCP_DESLIGADAS, cargas: path.join(DADOS, 'cargas'), procedencia: PROCEDENCIA, exigeConfirmacao: confirmaComAnexo() }) });
 registrarCatalogo(ONDA2, CATALOGO_PZ);
 // item 6: de onde veio cada proposta de memória (leitura do registro das conversas) e a lixeira DO APP para "esquecer" (nada do hub é tocado)
-registrarMemoriaOrigem(ONDA2, criarMemoriaOrigem({ harness: HARNESS0, dir: path.join(DADOS, 'memoria_esquecida') }));
+MEM_ORIGEM = registrarMemoriaOrigem(ONDA2, criarMemoriaOrigem({ harness: HARNESS0, dir: path.join(DADOS, 'memoria_esquecida') }));
 // Onda 18 C10: proveniência (frontmatter + git log), tombstone reversível e correção via quarentena para TODA nota do hub
-registrarMemoriaProveniencia(ONDA2, criarMemoriaProveniencia({ hub: HUB, dir: path.join(DADOS, 'memoria_proveniencia') }));
+MEM_PROV = registrarMemoriaProveniencia(ONDA2, criarMemoriaProveniencia({ hub: HUB, dir: path.join(DADOS, 'memoria_proveniencia') }));
 registrarEntrega(ONDA2, criarEntrega({ harness: HARNESS0 })); // item 8: painel de entrega (leitura do registro da própria sessão; comentário ancorado é escrita da tela)
 if (CLIENTE_MCP) registrarClienteMcp19d(ONDA2, registrarClienteMcp(ONDA2, CLIENTE_MCP)); // item 7: estado (leitura); ligar, desligar e "só leitura" (escrita com o texto exato); 19d: saúde, registro de chamadas e conexões por endereço
 // ── Onda servidor 2 · Módulos (D490) e Forja ("peça e eu crio") ligados na ponte ─────────────────────────────────────────────────────
