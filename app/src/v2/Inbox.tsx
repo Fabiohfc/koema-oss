@@ -3,7 +3,7 @@
 // sem segunda conexão ao bot. Slack/Discord: conectores prontos mas desligados de fábrica (token via cofre).
 // Filtro por canal no topo; "Depois" e "Responder" seguem o mesmo fluxo de três passos do WhatsApp.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { pega, manda, ha, plural, semCaminho } from './api';
+import { pega, manda, ha, plural, semCaminho, doisTempos } from './api';
 import { Vazio, Chip, avisa, confirma } from './kit';
 import { ChevronRight } from 'lucide-react';
 
@@ -154,6 +154,7 @@ export default function Inbox() {
                 <span className="flex-1" />
                 {d && <button className="k-btn k-btn-sm k-btn-ghost" disabled={e.lendo} onClick={() => le(true)}>{e.lendo ? `Atualizando… ${seg} s` : 'Atualizar'}</button>}
             </header>
+            {canal === 'telegram' && <AutoTelegram />}
             {/* C11 · Pedidos de acesso: fila independente de canal. */}
             <section aria-label="Pedidos de acesso" className="mb-3 k-card px-4 py-3">
                 <h2 className="font-semibold text-koema-text mb-2">Pedidos de acesso{acessos.lista.length > 0 && <span className="ml-1.5 text-koema-faint font-normal">{acessos.lista.length}</span>}</h2>
@@ -287,4 +288,23 @@ export default function Inbox() {
             {d && <p className="k-meta mt-2 px-1">{plural(d.contagem.sem_resposta, 'conversa sem resposta', 'conversas sem resposta')} nos últimos 7 dias{d.contagem.estacionadas ? ` (${d.contagem.estacionadas} em Depois)` : ''}.{d.contagem.falhas ? ` ${plural(d.contagem.falhas, 'conversa não pôde ser lida', 'conversas não puderam ser lidas')}.` : ''} O conteúdo fica só nesta tela.</p>}
         </section>
     );
+}
+// D1042 · resposta automática no Telegram: a Koema responde sozinha cada mensagem nova sua no bot. Liga e desliga pelo cartão.
+function AutoTelegram() {
+    const [a, setA] = useState<{ ligado: boolean; ultima: { em: string; ok: boolean; por: string | null; erro?: string } | null } | null>(null);
+    const le = useCallback(() => { pega<NonNullable<typeof a>>('inbox/canais/telegram/auto').then(setA, () => setA(null)); }, []);
+    useEffect(() => { le(); const t = setInterval(le, 5000); return () => clearInterval(t); }, [le]);
+    if (!a) return null;
+    const troca = () => doisTempos<{ feito: string }>(`inbox/canais/telegram/auto/${a.ligado ? 'desligar' : 'ligar'}`, {},
+        (resumo) => confirma({ titulo: a.ligado ? 'Desligar a resposta automática?' : 'Ligar a resposta automática no Telegram?', linhas: resumo.split('\n'), rotulo: a.ligado ? 'Desligar' : 'Ligar' }))
+        .then((r) => { if (r) { avisa(`${r.feito}.`); le(); } }, (e: Error) => avisa(e.message, true));
+    return <section aria-label="Resposta automática no Telegram" data-auto-telegram className="mb-3 k-card px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="min-w-0 flex-1 basis-[240px]">
+            <span className="font-medium text-koema-text">Resposta automática</span>
+            <span className="k-meta block">{a.ligado ? 'A Koema responde sozinha cada mensagem nova sua no bot, com "Koema aqui:".' : 'Desligada: as mensagens chegam aqui e você responde pelo cartão.'}</span>
+            {a.ultima && <span className="k-meta block">Última: {new Date(a.ultima.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · {a.ultima.ok ? `respondida${a.ultima.por ? ` (${a.ultima.por})` : ''}` : `falhou (${a.ultima.erro || 'sem detalhe'})`}</span>}
+        </span>
+        <Chip tom={a.ligado ? 'verde' : 'neutro'}>{a.ligado ? 'ligada' : 'desligada'}</Chip>
+        <button className="k-btn k-btn-sm" onClick={() => void troca()}>{a.ligado ? 'Desligar…' : 'Ligar…'}</button>
+    </section>;
 }

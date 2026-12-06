@@ -33,7 +33,8 @@ import { salvar as salvarSessao } from './onda1/sessoes.mjs';
 import { criarInbox, clienteDaemon, numeroProprio, lerPolitica, salvarPolitica, listarAcessos, pedirAcesso, decidirAcesso, definirNivel, definirCanal, POLITICA_PADRAO } from './inbox.mjs';
 import { criarFilaCanal } from './fila_canal.mjs';
 import { criarEfeitoNavegador, fechar as fecharNavegador } from './navegador/ferramentas_navegador.mjs';
-import { criarCanalTelegram, enviarTelegramServico } from './canais/telegram.mjs';
+import { criarCanalTelegram, enviarTelegramServico, leitorTelegram } from './canais/telegram.mjs';
+import { criarAutoTelegram } from './canais/telegram_auto.mjs';
 import { slack, discord, listarTodos, criarPrefCanais } from './canais/conectores.mjs';
 import { criarArquivoQuadro } from './hoje/arquivo_quadro.mjs';
 import { kernelQuadro } from './onda2/quadro.mjs';
@@ -790,7 +791,8 @@ const filaCanalRota = (fn) => async (_q, r, c) => { const res = fn(c); json(r, r
 const POLITICA_ARQ = process.env.KOEMA_INBOX_DIR ? path.join(process.env.KOEMA_INBOX_DIR, 'politica.json') : POLITICA_PADRAO;
 const politicaRota = (fn, grava = (r) => r.ok) => inboxRota((c) => { const p = lerPolitica(POLITICA_ARQ); const r = fn(p, c); if (grava(r)) salvarPolitica(POLITICA_ARQ, p); return r; });
 // ── Onda 18: canais Telegram, Slack e Discord na mesma caixa de entrada ────────────────────────────────────
-const CANAL_TG = criarCanalTelegram({ ...(process.env.KOEMA_INBOX_DIR ? { dir: path.join(process.env.KOEMA_INBOX_DIR, 'canais/telegram') } : {}), enviarServico: enviarTelegramServico() });
+const DIR_TG = process.env.KOEMA_INBOX_DIR ? path.join(process.env.KOEMA_INBOX_DIR, 'canais/telegram') : path.join(os.homedir(), '.local/share/koema-inbox/canais/telegram');
+const CANAL_TG = criarCanalTelegram({ dir: DIR_TG, enviarServico: enviarTelegramServico() });
 const canalRota = (canal, fn) => async (_q, r, c) => { const { status, ...d } = await fn(c); json(r, status, d); };
 const CANAIS_ROUTES = {
   '/api/k/inbox/canais/telegram': async (q, r) => { const { status, ...d } = await CANAL_TG.listar(q?.fresca === '1'); json(r, status, { ...d, envio: !SO_LEITURA }); },
@@ -2153,6 +2155,17 @@ const responderColega = SO_LEITURA ? null : async ({ colega, texto }) => {
 const BOTS = SO_LEITURA ? null : criarBots({ dir: path.join(DADOS, 'sala'), colegas: COLEGAS, avisos: () => FLUXOS.avisos({ limite: 100 }), responder: responderColega,
   falar: async ({ pedido }) => { const f = filasDaPlaca(); return f.length ? { adiar: `há teste de modelos em fila (${f.join(', ')}): a fala usaria a placa de vídeo no meio da medição` } : falaLocal ? falaLocal({ pedido }) : { adiar: 'conversa desligada nesta instância (placa reservada)' }; } });
 if (BOTS) registrarBots(ONDA2, BOTS);
+// D1042 · Telegram com resposta automática (nasce desligado; ligar/desligar pelo cartão). Mesmo roteamento do colega da Sala:
+// modelo local pronto pelo harness em só leitura; sem local, a assinatura conectada (decidirAutomatico).
+const AUTO_TG = SO_LEITURA ? null : criarAutoTelegram({ arquivo: path.join(DIR_TG, 'auto.json'), leitor: leitorTelegram(), enviar: enviarTelegramServico(), exigeConfirmacao,
+  responder: ({ texto }) => responderColega({ colega: { nome: 'Koema', papel: 'você é a Koema conversando com o dono pelo Telegram (ele está no celular): responda direto, curto, em português, sem markdown pesado', origem: 'subagente', motor: 'koema' }, texto }),
+  log: (linha) => { try { fs.mkdirSync(DIR_TG, { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(DIR_TG, 'envios.jsonl'), `${JSON.stringify(linha)}\n`, { mode: 0o600 }); } catch { /* registro não derruba a resposta */ } } });
+if (AUTO_TG) {
+  setInterval(() => { AUTO_TG.tique().catch(() => {}); }, 4000).unref();
+  ONDA2.leitura('/api/k/inbox/canais/telegram/auto', () => AUTO_TG.estado());
+  ONDA2.escrita('/api/k/inbox/canais/telegram/auto/ligar', (c) => AUTO_TG.ligar(c));
+  ONDA2.escrita('/api/k/inbox/canais/telegram/auto/desligar', (c) => AUTO_TG.desligar(c));
+}
 if (BOTS && TERMINAL) ONDA2.escrita('/api/k/sala/falar-terminais', falarTerminais({ terminal: TERMINAL, bots: BOTS })); // D773: "Enviar a todos" também nos terminais do koema-aba
 // ── Onda servidor · item D: Fontes de modelo (por chave de API, por servidor local em outro endereço, por conta) e o catálogo agrupado.
 // As chaves ficam cifradas pelo safeStorage; fontes.json nunca as contém. As contas não são lidas em instância só leitura.
