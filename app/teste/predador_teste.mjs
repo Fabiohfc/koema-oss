@@ -672,6 +672,8 @@ test('patch do terminal (numa cópia temporária de terminal.mjs): a frase inici
 test('tabela de absorção e conferência direta: formas aceitas e recusadas', async () => {
   assert.deepEqual(tabelaAbsorcao(ABSORCAO), { ok: true, linhas: 2, por_veredito: { ABSORVER: 1, 'JÁ TEMOS': 1 } });
   assert.equal(tabelaAbsorcao('| Ideia | Evidencia | Ja temos? | Esforco | Veredito |\n|:--|:--|:--|:--|:--|\n| a | b | c | d | **não vale** |').ok, true, 'sem acento e em negrito vale');
+  assert.equal(tabelaAbsorcao('| ideia | evidência | já temos? | esforço | veredito |\n|---|---|---|---|---|\n| a | b | c | S | ADAPTAR (só se houver necessidade medida) |\n| d | e | f | S | NÃO VALE — já temos |').ok, true, 'ressalva depois da palavra vale');
+  assert.equal(tabelaAbsorcao('| ideia | evidência | já temos? | esforço | veredito |\n|---|---|---|---|---|\n| a | b | c | S | ADAPTARIA |').ok, false, 'palavra emendada não vale');
   assert.equal(tabelaAbsorcao('| ideia | veredito |\n|---|---|\n| a | ABSORVER |').ok, false); assert.equal(tabelaAbsorcao(ABSORCAO.split('\n').slice(0, 4).join('\n')).ok, false);
   const vazio = path.join(TMP, 'caso_vazio'); fs.mkdirSync(vazio);
   assert.equal((await conferirEntrega({ dir: vazio })).estado, 'esperando'); assert.deepEqual(NOMES.pastas, ['alvo', 'evidencias', 'saida']);
