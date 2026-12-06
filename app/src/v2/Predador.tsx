@@ -374,7 +374,9 @@ function Caso({ id, sobre }: { id: string; sobre: Sobre }) {
             <div className="px-4 py-3 space-y-3">
                 {!e && <p className="text-k-sm text-koema-muted break-words">{agora?.estado === 'esperando' ? `Esperando a sessão escrever na pasta do caso${agora.faltam?.length ? `: faltam ${agora.faltam.join(', ')}` : ''}.` : 'Conferindo o que está na pasta do caso…'}</p>}
                 {e?.estado === 'recusada' && <><ul role="alert" className="text-k-sm text-koema-danger space-y-0.5">{e.motivos.map((m, i) => <li key={i} className="break-words">{m}</li>)}</ul>
-                    {!c.fim && <button className="k-btn k-btn-primary" disabled={!c.despacho || !seletor.lancadores.some((l) => l.id === c.despacho?.lancador && l.disponivel)} onClick={() => c.despacho && void despacha(c.despacho.lancador)}>Continuar</button>}</>}
+                    {!c.fim && <button className="k-btn k-btn-primary" disabled={!c.despacho || !seletor.lancadores.some((l) => l.id === c.despacho?.lancador && l.disponivel)} onClick={() => c.despacho && void despacha(c.despacho.lancador)}>Continuar</button>}
+                    {/* D1039: o arquivo foi corrigido à mão ou a régua mudou: confere a pasta de novo sem rodar modelo nem despachar */}
+                    {!c.fim && <button className="k-btn ml-2" onClick={() => void manda('p/conferir', { caso: id }).then(() => denovo(), () => {})}>Conferir de novo</button>}</>}
                 {e?.estado === 'entregue' && <>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-k-sm">
                         <dt className="text-koema-muted">Arquivos</dt><dd className="text-koema-text break-words">{e.resumo.arquivos.map((a) => `${a.nome} (${bytes(a.bytes)})`).join(', ')}</dd>
