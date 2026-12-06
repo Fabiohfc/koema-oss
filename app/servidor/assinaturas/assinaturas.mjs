@@ -83,11 +83,10 @@ export function criarAssinaturas({
   plataforma = process.platform, executarEstado = execFile, diagnosticoLogin = () => {},
   tempoLimite = 180e3, tetoEntrada = 96 << 10, tetoEntradaPorConversa = null, tetoSaida = 512 << 10, graca = 1500, validadeEstado = 60e3, guarda = 600e3, maxAtivas = 3,
   politica = () => ({ modo: 'leitura', pastas: [] }),
-  lerCota = undefined, // D1028: consulta de cota do codex; padrão só com os lançadores reais (programa falso de teste não tem app-server)
+  lerCota = null, // D1028: consulta de cota do codex (o app passa cotaAppServer); sem ela, cota do codex fica não informada
   pool = null, // onda 18f (C7): fila de contas por família (assinaturas/pool.mjs); sem pool, a conta é a da casa, como antes
 } = {}) {
   const pedidos = new Map(), visto = new Map(), cacheEstado = new Map();
-  const leCota = lerCota === undefined ? (lancadores === LANCADORES ? cotaAppServer : null) : lerCota;
   const valorEnv = k => ambiente[k] ?? (plataforma === 'win32' ? ambiente[Object.keys(ambiente).find(nome => nome.toUpperCase() === k.toUpperCase())] : undefined);
   const env = (conta = null) => ({ ...Object.fromEntries(AMBIENTE.map(k => [k, valorEnv(k)]).filter(([, v]) => v != null)), TERM: 'dumb', NO_COLOR: '1',
     // conta do pool: a pasta de configuração dela (só o caminho; login é feito pelo dono no Terminal)
@@ -272,7 +271,7 @@ export function criarAssinaturas({
         // Registro: tamanhos e desfecho. Nunca o texto, a saída de erro, os argumentos ou o ambiente.
         nota({ assinatura: a.id, familia: a.familia, nuvem: a.nuvem, pedido: p.id, ...(idConta ? { conta: idConta } : {}), desfecho: p.precisa_entrar ? 'precisa_entrar' : p.estado, entrada_bytes: bytes, saida_bytes: p.bytes, ms: p.fim - p.inicio });
         // D1028: a cota do codex vem de uma consulta à parte; o pedido só "acaba" (saida/terminou) depois dela, com ou sem resposta
-        if (a.familia === 'codex' && p.estado === 'fim' && leCota) { p.cotaPendente = true; leCota(a.bin, ambienteDaConta).catch(() => null).then((c) => { p.cota = c; p.cotaPendente = false; ok(p); }); }
+        if (a.familia === 'codex' && p.estado === 'fim' && lerCota) { p.cotaPendente = true; lerCota(a.bin, ambienteDaConta).catch(() => null).then((c) => { p.cota = c; p.cotaPendente = false; ok(p); }); }
         else ok(p);
       };
       filho.on('error', (e) => fecha(null, `não deu para rodar o programa (${e.code || 'erro'})`));

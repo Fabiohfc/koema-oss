@@ -93,7 +93,7 @@ import { catalogoPadrao } from './fluxos/catalogo.mjs';
 import { pedirPeloHarness, prontoPeloLlama } from './fluxos/harness_passo.mjs';
 import { registrar as registrarFluxos } from './fluxos/rotas.mjs';
 import { criarDesenho as criarDesenhoFluxos, registrar as registrarGrafoFluxos } from './fluxos/grafo.mjs';
-import { criarAssinaturas, gravadorLogin } from './assinaturas/assinaturas.mjs';
+import { criarAssinaturas, gravadorLogin, cotaAppServer } from './assinaturas/assinaturas.mjs';
 import { criarEnxame, registrarEnxame } from './assinaturas/enxame.mjs';
 import { criarSessoesSupervisionadas, executorSupervisionado } from './assinaturas/sessoes_supervisionadas.mjs';
 import { lancadoresDoEnxame } from './assinaturas/enxame_lancadores.mjs';
@@ -1706,6 +1706,7 @@ const ASSINATURAS_BASE = comEsquecidas(criarAssinaturas({ // 19d: conta "descone
   marcaDe: marcaDaConversa,
   ...(process.env.KOEMA_ASSINATURAS_BASE ? { base: process.env.KOEMA_ASSINATURAS_BASE } : {}),
   lancadores: LANCADORES_CONTA, lancadoresEnxame: lancadoresDoEnxame({ home: HOME, binFalso: BIN_FALSO }),
+  lerCota: BIN_FALSO ? null : cotaAppServer, // D1028: instância de teste (programa falso) não consulta cota
 }), { arquivo: path.join(DADOS, 'contas_esquecidas.json') });
 const ESCOLHA_ASSINATURA = criarEscolhaAssinatura({ logDe: id => HARNESS.logDe(id), catalogo: c => ASSINATURAS_BASE.catalogo(c) });
 const ASSINATURAS = { ...ASSINATURAS_BASE,
