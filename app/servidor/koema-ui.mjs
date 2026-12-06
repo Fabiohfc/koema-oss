@@ -2247,7 +2247,7 @@ const ARQ_MCP_DESLIGADAS = path.join(DADOS, 'mcp_desligadas.json'); // o mesmo a
 const PROCEDENCIA = criarProcedencia({ arquivo: path.join(DADOS, 'procedencia.json') });
 const CARGA_MCP = criarCargaMcp({ deQuem: 'da Koema', arquivo: ARQ_MCP_KOEMA, // D887-7: "já está ligada" olha a configuração da Koema (não a do Claude Code)
    desligadas: ARQ_MCP_DESLIGADAS, cargas: path.join(DADOS, 'cargas'), procedencia: PROCEDENCIA });
-const HABILIDADES_PZ = criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA,
+const HABILIDADES_PZ = criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), propria: path.join(DADOS, 'habilidades_app'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA,
   conhecidas: (nome) => linhasDoIndice(INDICE_PZ)?.find((r) => r.tipo === 'skill' && r.nome === nome)?.caminho ?? null });
 // Conexões para a listagem: das ligadas (configuração do Claude Code) sai SÓ o nome; das desligadas, a linha do app com os valores de parâmetro mascarados.
 const conexoesPz = () => { const desl = tenta(() => lerJson(ARQ_MCP_DESLIGADAS), {});
@@ -2260,7 +2260,7 @@ registrarPersonalizar(ONDA2, { personalizar: PERSONALIZAR, cargaMcp: CARGA_MCP, 
 const CATALOGO_PZ = criarCatalogo({ personalizar: PERSONALIZAR, linhas: () => linhasDoIndice(INDICE_PZ), dados: DADOS, claudeDir: process.env.KOEMA_CLAUDE_DIR || path.join(HOME, '.claude'),
   pluginsDir: process.env.KOEMA_PLUGINS_DIR || (ENSAIO ? path.join(DADOS, 'plugins') : path.join(HOME, '.koema', 'plugins')), // D904: catálogo próprio; ~/.claude só leitura opcional
   registro: process.env.KOEMA_MCP_REGISTRO || REGISTRO_MCP, rede: !ENSAIO || Boolean(process.env.KOEMA_MCP_REGISTRO),
-  habilidades: criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA, exigeConfirmacao: confirmaComAnexo() }),
+  habilidades: criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), propria: path.join(DADOS, 'habilidades_app'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA, exigeConfirmacao: confirmaComAnexo() }),
   cargaMcp: criarCargaMcp({ deQuem: 'da Koema', arquivo: ARQ_MCP_KOEMA, desligadas: ARQ_MCP_DESLIGADAS, cargas: path.join(DADOS, 'cargas'), procedencia: PROCEDENCIA, exigeConfirmacao: confirmaComAnexo() }) });
 registrarCatalogo(ONDA2, CATALOGO_PZ);
 // item 6: de onde veio cada proposta de memória (leitura do registro das conversas) e a lixeira DO APP para "esquecer" (nada do hub é tocado)
