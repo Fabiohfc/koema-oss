@@ -25,7 +25,7 @@ const fimDoCaminho = (p: string, max = 28) => (p.length > max ? `…${p.slice(-(
 // Onda 19b: um campo só para a tela inteira (antes: bloco cinza `glass-input`, grande e sem borda legível)
 const campo = 'w-full mt-1 min-h-[40px] px-3.5 py-2 rounded-k-md border border-koema-line/[0.14] bg-koema-surface text-k-sm text-koema-text outline-none placeholder:text-koema-faint focus:border-koema-accent/60';
 
-async function acaoComCartao(raiz: string, acao: string, corpo: Record<string, unknown>, titulo: string): Promise<boolean> {
+async function acaoComCartao(raiz: string, acao: string, corpo: Record<string, unknown>, titulo: string): Promise<false | { url?: unknown }> {
     try {
         const r1 = await posta('git/acao', { raiz, acao, corpo });
         const d1 = await r1.json().catch(() => ({}));
@@ -33,7 +33,7 @@ async function acaoComCartao(raiz: string, acao: string, corpo: Record<string, u
         if (!d1.precisaConfirmar) {
             if (!r1.ok || !d1.ok) { avisa(d1.erro || `falha em ${acao}`, true); return false; }
             avisa(d1.feito || `${acao} feito`);
-            return true;
+            return d1;
         }
         const ok = await confirma({ titulo, linhas: String(d1.resumo).split('\n'), rotulo: 'Confirmar', perigo: acao === 'push' || acao === 'pr', pedido: typeof d1.pedido === 'string' ? d1.pedido : undefined });
         if (!ok) return false;
@@ -41,7 +41,7 @@ async function acaoComCartao(raiz: string, acao: string, corpo: Record<string, u
         const d2 = await r2.json().catch(() => ({}));
         if (!r2.ok || !d2.ok) { avisa(d2.erro || `falha em ${acao}`, true); return false; }
         avisa(d2.feito || `${acao} feito`);
-        return true;
+        return d2;
     } catch (e) { avisa(erroLegivel(e), true); return false; }
 }
 
@@ -100,7 +100,7 @@ export default function Repositorio() {
     const [arquivoDiff, setArquivoDiff] = useState('');
     const [msgCommit, setMsgCommit] = useState('');
     const [soPreparado, setSoPreparado] = useState(false);
-    const [tituloPr, setTituloPr] = useState('');
+    const [tituloPr, setTituloPr] = useState(''), [ultimoPr, setUltimoPr] = useState<string | null>(null); // D1040: o link do PR fica na tela, não só no aviso que some
     const [nomeRamo, setNomeRamo] = useState('');
     const [basePr, setBasePr] = useState('main');
     const [alvoOpen, setAlvoOpen] = useState('.');
@@ -134,7 +134,7 @@ export default function Repositorio() {
     const pr = async () => {
         if (!tituloPr.trim()) { avisa('Escreva o título do PR.', true); return; }
         const ok = await acaoComCartao(raiz, 'pr', { titulo: tituloPr.trim(), base: basePr.trim() || 'main' }, 'Abrir pull request');
-        if (ok) setTituloPr('');
+        if (ok) { setTituloPr(''); if (typeof ok.url === 'string' && /^https:\/\//.test(ok.url)) setUltimoPr(ok.url); }
     };
     const abrir = async () => {
         await acaoComCartao(raiz, 'open', { alvo: alvoOpen || '.' }, 'Abrir no editor');
@@ -212,6 +212,7 @@ export default function Repositorio() {
                                         <Campo rotulo="Base"><input className={campo} value={basePr} onChange={(e) => setBasePr(e.target.value)} /></Campo>
                                     </div>
                                     <button className="k-btn mt-2" onClick={pr} disabled={!tituloPr.trim()}><GitPullRequest className="w-4 h-4" aria-hidden />Abrir PR</button>
+                                    {ultimoPr && <p className="k-meta mt-2 break-all">PR aberto: <a href={ultimoPr} target="_blank" rel="noreferrer" className="text-koema-accent underline">{ultimoPr}</a></p>}
                                     <div className="flex flex-wrap items-end gap-2 mt-3 pt-3 border-t border-koema-line/[0.07]">
                                         <span className="min-w-0 flex-1 basis-[220px]"><Campo rotulo="Abrir no editor (arquivo ou pasta; vazio = o repositório inteiro)">
                                             <input className={campo} value={alvoOpen} onChange={(e) => setAlvoOpen(e.target.value)} placeholder="ex.: src/app.ts" />
