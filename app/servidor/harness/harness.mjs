@@ -1153,6 +1153,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
             if (parte.tokens != null) tokens = Number(parte.tokens) || tokens || 0;
             if (custoInformado(parte.custo)) medida.custo = parte.custo;
             for (const k of ['contexto', 'janela', 'tps', 'cache', 'entrada']) if (Number(parte[k]) > 0) medida[k] = Number(parte[k]);
+            if (typeof parte.assinatura === 'string' && parte.assinatura) medida.assinatura = parte.assinatura.slice(0, 80); // D1028: passo respondido por assinatura
+            if (Array.isArray(parte.cota) && parte.cota.length) medida.cota = parte.cota.slice(0, 4);
           }
           if (agora() - s.t0 > L.ms) { estourou = true; s.ctl.abort(); break; }
         }

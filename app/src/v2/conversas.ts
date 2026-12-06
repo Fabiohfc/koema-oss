@@ -80,7 +80,10 @@ export interface Antiga { id: string; titulo: string; mensagens: number }
 export interface EscolhaA { id: string; nome: string; nuvem: boolean }
 /** D1027: esforço pedido à assinatura e o que ela disse ter usado (só o Codex diz). */
 export interface EsforcoA { preferencia: string; solicitado: { nivel: string; valor: string } | null; observado: { nivel: string; valor: string } | null }
-export interface TurnoA extends EscolhaA { n: number; apos: number; pergunta: string; texto: string; estado: 'andando' | 'fim' | 'erro' | 'cancelada' | 'tempo' | 'cortada' | 'recusada'; aviso?: string | null; erro?: string | null; precisa_entrar?: boolean; confidencial?: boolean; esforco?: EsforcoA | null; modelo?: string | null; pedido?: string }
+/** D1028 · uso/custo/cota como a assinatura informou (null = não informou). */
+export interface UsoA { entrada?: number | null; saida?: number | null; tokens?: number | null; custo_usd?: number | null }
+export interface CotaA { janela: string; usado_pct: number; renova_em: string | null }
+export interface TurnoA extends EscolhaA { n: number; apos: number; pergunta: string; texto: string; estado: 'andando' | 'fim' | 'erro' | 'cancelada' | 'tempo' | 'cortada' | 'recusada'; aviso?: string | null; erro?: string | null; precisa_entrar?: boolean; confidencial?: boolean; esforco?: EsforcoA | null; modelo?: string | null; uso?: UsoA | null; cota?: CotaA[] | null; pedido?: string }
 export interface Anexo { id: number; nome: string; servidor?: string; // `servidor`: o identificador do anexo guardado (vinculado à conversa no envio)
     texto?: string; aviso?: string; erro?: string; enviando?: boolean; cortado?: boolean;
     imagem?: { id: string; url: string } } // imagem: o id do anexo no servidor (vai em `imagens` no envio) e o endereço local da miniatura
@@ -501,10 +504,10 @@ export async function enviarAssinatura(texto: string, imagens: { imagem?: { id: 
         loja.enviando = false; pinta(); // o pedido já existe no servidor: Parar passa a valer
         void (async () => { for (let desde = 0, falhas = 0; ;) { // leitura repetida (400 ms) até o servidor dizer que acabou; não segura o campo de mensagem
             await new Promise((ok) => window.setTimeout(ok, 400));
-            const s = await pega<{ estado: TurnoA['estado']; acabou: boolean; texto: string; proximo: number; aviso: string | null; erro: string | null; precisa_entrar: boolean; esforco?: EsforcoA | null; modelo?: string | null }>(`a/saida?pedido=${t.pedido}&desde=${desde}`).catch(() => null);
+            const s = await pega<{ estado: TurnoA['estado']; acabou: boolean; texto: string; proximo: number; aviso: string | null; erro: string | null; precisa_entrar: boolean; esforco?: EsforcoA | null; modelo?: string | null; uso?: UsoA | null; cota?: CotaA[] | null }>(`a/saida?pedido=${t.pedido}&desde=${desde}`).catch(() => null);
             if (!s) { if (++falhas > 8) { fecha({ estado: 'erro', aviso: 'Perdi a conexão com o serviço local antes do fim da resposta.' }); break; } continue; }
             falhas = 0; desde = s.proximo;
-            fecha({ texto: t.texto + s.texto, ...(s.acabou ? { estado: s.estado, aviso: s.aviso, erro: s.erro, precisa_entrar: s.precisa_entrar, esforco: s.esforco ?? null, modelo: s.modelo ?? null } : {}) });
+            fecha({ texto: t.texto + s.texto, ...(s.acabou ? { estado: s.estado, aviso: s.aviso, erro: s.erro, precisa_entrar: s.precisa_entrar, esforco: s.esforco ?? null, modelo: s.modelo ?? null, uso: s.uso ?? null, cota: s.cota ?? null } : {}) });
             if (s.acabou) break;
         } })();
         return true;

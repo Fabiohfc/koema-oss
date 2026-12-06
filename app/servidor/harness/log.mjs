@@ -436,7 +436,11 @@ export function usoPorFonte(eventos) {
   for (const e of eventos) {
     if (e.type === 'ui.assinatura') {
       const l = linha({ tipo: 'assinatura', nome: String(e.payload?.nome || 'assinatura'), modelo: null, local: e.payload?.nuvem !== true });
-      l.respostas++; l.sem_tokens++; l.sem_custo++;
+      l.respostas++;
+      const u = e.payload?.uso, tk = Number(u?.saida ?? u?.tokens); // D1028: o que a assinatura informou
+      if (tk > 0) l.tokens = (l.tokens ?? 0) + tk; else l.sem_tokens++;
+      if (Number(u?.entrada) > 0) l.entrada = (l.entrada ?? 0) + Number(u.entrada);
+      if (custoInformado(u?.custo_usd)) l.custo = (l.custo ?? 0) + u.custo_usd; else l.sem_custo++;
       continue;
     }
     if (e.type === 'ui.fonte' && e.payload?.nome) { fonteDaChamada.set(e.turn, e.payload); continue; }
@@ -444,7 +448,7 @@ export function usoPorFonte(eventos) {
     const f = fonteDaChamada.get(e.turn), m = modeloDoPasso.get(e.seq) ?? modeloDoTurno.get(e.turn) ?? null, d = e.payload;
     fonteDaChamada.delete(e.turn); // vale para UMA chamada
     if (d?.vazio) continue;
-    const l = f
+    const l = d?.assinatura && !f ? linha({ tipo: 'assinatura', nome: String(d.assinatura), modelo: null, local: false }) : f
       ? linha({ tipo: 'fonte', fonte: f.fonte ?? null, nome: String(f.nome), modelo: f.modelo ?? null, local: f.local === true })
       : linha({ tipo: 'local', nome: 'Este computador', modelo: m, local: true });
     l.respostas++;
@@ -463,4 +467,27 @@ export function usoGeral(harness) {
     for (const c of ['tokens', 'entrada', 'custo']) if (l[c] != null) a[c] = (a[c] ?? 0) + l[c];
   }
   return { conversas: sessoes.length, fontes: [...por.values()] };
+}
+
+// D1028 · Motor › Consumo: quanto se gastou HOJE e NO MÊS (hora local), por fonte, e a última cota que cada assinatura informou.
+// Soma só o que a fonte informou; `sem_custo`/`sem_tokens` dizem quantas respostas ficaram de fora da soma.
+export function usoPeriodo(harness, agora = new Date()) {
+  const dia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime(), mes = new Date(agora.getFullYear(), agora.getMonth(), 1).getTime();
+  const soma = (linhas) => linhas.reduce((a, l) => ({ respostas: a.respostas + l.respostas, tokens: l.tokens == null ? a.tokens : (a.tokens ?? 0) + l.tokens, entrada: l.entrada == null ? a.entrada : (a.entrada ?? 0) + l.entrada,
+    custo_usd: l.custo == null || l.tipo === 'local' ? a.custo_usd : (a.custo_usd ?? 0) + l.custo, sem_tokens: a.sem_tokens + l.sem_tokens, sem_custo: a.sem_custo + (l.tipo === 'local' ? 0 : l.sem_custo) }),
+    { respostas: 0, tokens: null, entrada: null, custo_usd: null, sem_tokens: 0, sem_custo: 0 });
+  const doMes = [], doDia = [], cotas = new Map();
+  for (const s of harness.sessoes()) {
+    const ev = harness.logDe(s.sessao).eventos().filter((e) => e.ts >= mes);
+    if (!ev.length) continue;
+    doMes.push(...usoPorFonte(ev)); doDia.push(...usoPorFonte(ev.filter((e) => e.ts >= dia)));
+    for (const e of ev) if ((e.type === 'ui.assinatura' || (e.type === 'step.end' && e.payload?.assinatura)) && Array.isArray(e.payload?.cota) && e.payload.cota.length) {
+      const nome = String(e.payload.nome || e.payload.assinatura || 'assinatura'), c = cotas.get(nome);
+      if (!c || c.em < e.ts) cotas.set(nome, { nome, em: e.ts, janelas: e.payload.cota });
+    }
+  }
+  const grupos = Map.groupBy(doMes, (l) => (l.tipo === 'local' ? 'Este computador' : l.nome));
+  return { hoje: soma(doDia), mes: soma(doMes), dia_inicio: new Date(dia).toISOString(), mes_inicio: new Date(mes).toISOString(),
+    fontes_mes: [...grupos.entries()].map(([nome, ls]) => ({ nome, tipo: ls[0].tipo, ...soma(ls) })),
+    cotas: [...cotas.values()].sort((a, b) => b.em - a.em).map((c) => ({ ...c, em: new Date(c.em).toISOString() })) };
 }

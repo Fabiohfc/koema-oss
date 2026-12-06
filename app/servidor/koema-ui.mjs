@@ -1507,13 +1507,21 @@ const esforcoDaTela = (e) => {
   const nv = (x) => x && typeof x === 'object' && ['baixo', 'medio', 'alto'].includes(x.nivel) && ['low', 'medium', 'high'].includes(x.valor) ? { nivel: x.nivel, valor: x.valor } : null;
   return e && typeof e === 'object' && ['baixo', 'medio', 'alto'].includes(e.preferencia) ? { preferencia: e.preferencia, solicitado: nv(e.solicitado), observado: nv(e.observado) } : null;
 };
+// D1028 · uso e cota vindos de a/saida: só números finitos >= 0, cota com no máximo 4 janelas. Nada é inventado aqui.
+const numDaTela = (v, teto) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= teto ? v : null);
+const usoDaTela = (u) => {
+  if (!u || typeof u !== 'object') return null;
+  const r = { entrada: numDaTela(u.entrada, 1e9), saida: numDaTela(u.saida, 1e9), tokens: numDaTela(u.tokens, 1e9), custo_usd: numDaTela(u.custo_usd, 1e4) };
+  return Object.values(r).some((v) => v != null) ? r : null;
+};
+const cotaDaTela = (l) => (Array.isArray(l) ? l.slice(0, 4).map((x) => (x && typeof x.janela === 'string' && numDaTela(x.usado_pct, 1000) != null ? { janela: x.janela.slice(0, 40), usado_pct: x.usado_pct, renova_em: typeof x.renova_em === 'string' && !Number.isNaN(Date.parse(x.renova_em)) ? x.renova_em : null } : null)).filter(Boolean) : []);
 ONDA2.escrita('/api/k/h/assinatura/turno', (c) => {
   const id = ID_SESSAO.test(c.sessao || '') ? c.sessao : recusaEscrita(400, 'sessão inválida'), t = c.turno && typeof c.turno === 'object' ? c.turno : recusaEscrita(400, 'falta o turno');
   const txt = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null);
   if (!fs.existsSync(arquivoSessao(id))) recusaEscrita(404, 'conversa não encontrada: nada é guardado fora de uma conversa que existe');
   if (!txt(t.pergunta, 1) || !['fim', 'erro', 'cancelada', 'tempo', 'cortada', 'recusada'].includes(t.estado)) recusaEscrita(400, 'turno inválido: falta a pergunta ou o desfecho');
   HARNESS.logDe(id).acrescenta('ui.assinatura', { id: txt(t.id, 40), nome: txt(t.nome, 80), nuvem: t.nuvem === true, apos: Number.isInteger(t.apos) && t.apos >= 0 ? t.apos : 0, pergunta: txt(t.pergunta, 8000), texto: txt(t.texto, 20000) || '',
-    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true, ...(esforcoDaTela(t.esforco) ? { esforco: esforcoDaTela(t.esforco) } : {}), ...(/^[\w.:/-]{1,80}$/.test(t.modelo ?? '') ? { modelo: t.modelo } : {}) }, { origem: 'tela' });
+    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true, ...(esforcoDaTela(t.esforco) ? { esforco: esforcoDaTela(t.esforco) } : {}), ...(/^[\w.:/-]{1,80}$/.test(t.modelo ?? '') ? { modelo: t.modelo } : {}), ...(usoDaTela(t.uso) ? { uso: usoDaTela(t.uso) } : {}), ...(cotaDaTela(t.cota).length ? { cota: cotaDaTela(t.cota) } : {}) }, { origem: 'tela' });
   return { feito: 'conversa: troca com assinatura guardada no registro da conversa', sessao: id };
 });
 // Apagar de verdade, em dois tempos: sem `confirmacao` volta 428 com a lista do que some e do que NÃO some; com o mesmo texto, apaga.

@@ -89,7 +89,8 @@ export function motorAssinatura({ assinaturas, assinatura, sessao, identidade = 
     yield { tipo: 'oferta', nomes };
     if (passo.texto) yield { tipo: 'texto', delta: passo.texto };
     for (const c of passo.chamadas) yield { tipo: 'chamada', nome: c.nome, args: c.args };
-    const e = medida.esforco;
+    const e = medida.esforco, u = medida.uso;
+    if (u || medida.cota) yield { tipo: 'medida', assinatura: medida.nome || assinatura, tokens: u?.saida ?? u?.tokens ?? null, entrada: u?.entrada ?? null, custo: u?.custo_usd ?? null, cota: medida.cota ?? null }; // D1028
     yield { tipo: 'fim', motivo: passo.chamadas.length ? 'tool_calls' : 'stop', ...(e ? { esforco: { adaptador: 'assinatura', modelo: assinatura, preferencia: e.preferencia, solicitado: e.solicitado, observado: e.observado } } : {}) };
   };
 }

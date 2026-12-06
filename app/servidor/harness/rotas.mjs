@@ -1,7 +1,7 @@
 // Harness (D488, onda 1) · liga o harness ao roteador da D484 (`criarRoteador`, onda2/comum.mjs). Toda ação é POST e passa
 // pelas travas dele (Host, Origin, JSON, token, só leitura da instância). Leituras são GET com conferência de Host.
 import { recusa, exigeConfirmacao } from '../onda2/comum.mjs';
-import { usoPorFonte, usoGeral } from './log.mjs';
+import { usoPorFonte, usoGeral, usoPeriodo } from './log.mjs';
 export { usoPorFonte, usoGeral };
 
 export const P = '/api/k/h';
@@ -74,6 +74,7 @@ export function registrar(roteador, harness, { herdaMarca = null } = {}) {
   roteador.leitura(`${P}/trajetoria`, (q) => harness.trajetoria(sessaoDe(q))); // sempre sem conteúdo; com conteúdo só exportando, por ação da tela
   roteador.escrita(`${P}/trajetoria/exportar`, (c) => harness.exportarTrajetoria(c.sessao, c));
   roteador.escrita(`${P}/ramificar`, (c) => ramificar(harness, c, { herdaMarca })); // onda uso diário (item 4): conversa nova a partir de uma resposta; a original fica intacta
+  roteador.leitura(`${P}/uso/periodo`, () => usoPeriodo(harness)); // D1028
   roteador.leitura(`${P}/uso`, (q) => (q.get('id') ? { sessao: q.get('id'), fontes: usoPorFonte(harness.logDe(q.get('id')).eventos()) } : usoGeral(harness))); // onda modelos (item 6)
   roteador.leitura(`${P}/busca`, (q) => buscarNasSessoes(harness, q.get('q'))); // onda uso diário (item 6): texto dentro das conversas, só leitura
   // Isolamento por tarefa (worktree): abrir, diff, aplicar, descartar, listar. Só existe se o harness foi criado com worktree configurado.
