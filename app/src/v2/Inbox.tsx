@@ -199,7 +199,7 @@ export default function Inbox() {
                     ? <div role="status" className="px-5 py-8 text-center"><p className="font-semibold text-koema-text">Lendo as conversas no {nomeCanal}… {seg} s</p>
                         <p className="mt-1 text-k-sm text-koema-muted">A primeira leitura pode levar alguns segundos.</p></div>
                     : <Vazio erro titulo={`${nomeCanal} não respondeu`} sub={`Sem a leitura, não dá para saber quem espera resposta no ${nomeCanal}.`}
-                        acao={<button className="k-btn" onClick={() => le()}>Tentar de novo</button>} />)
+                        acao={<button className="k-btn" onClick={() => le(true)}>Tentar de novo</button>} />)
                     : itensBrutos.length === 0
                         ? <Vazio titulo={aba === 'depois' ? 'Nada guardado para depois' : 'Ninguém esperando resposta'}
                             sub={aba === 'depois' ? undefined : `Nos últimos 7 dias, toda conversa no ${nomeCanal} terminou com uma mensagem sua.`} />

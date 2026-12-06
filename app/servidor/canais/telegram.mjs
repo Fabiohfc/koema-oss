@@ -170,7 +170,7 @@ export function criarCanalTelegram({ dir = path.join(os.homedir(), '.local/share
     const lista = async (fresca = false) => {
         if (!fresca && cache && agora() - cache.em < cacheMs) return cache.dado;
         const dado = await leitor.listar({ agora: agora() });
-        cache = { em: agora(), dado };
+        cache = dado?.ok ? { em: agora(), dado } : null; // falha não fica guardada: a próxima leitura tenta de novo
         return dado;
     };
     const comEstado = async (fn) => {
