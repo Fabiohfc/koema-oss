@@ -334,9 +334,9 @@ export function projetar(eventos) {
       case 'step.end':
         if (t && d.esforco) t.esforco = d.esforco;
         if (t && !d.vazio && Number(d.ms) > 0) { // D1034: tempo do turno por fonte (local e assinatura): 1ª resposta, tokens e duração de geração
-          const m = (t.tempo ||= { passos: 0, primeira_ms: null, tokens: 0, gera_ms: 0, fonte: null });
+          const m = (t.tempo ||= { passos: 0, primeira_ms: null, tokens: 0, gera_ms: 0, ms: 0, fonte: null });
           m.passos++; m.primeira_ms ??= Number(d.primeira_ms) >= 0 ? Number(d.primeira_ms) : null; m.tokens += Number(d.tokens) || 0;
-          m.gera_ms += Math.max(0, Number(d.ms) - (Number(d.primeira_ms) || 0)); if (d.assinatura) m.fonte = d.assinatura;
+          m.gera_ms += Math.max(0, Number(d.ms) - (Number(d.primeira_ms) || 0)); m.ms += Number(d.ms); if (d.assinatura) m.fonte = d.assinatura;
         }
         p.tokens += Number(d.tokens) || 0;
         p.medidas = { passos: (p.medidas?.passos || 0) + 1, tps: d.tps ?? null, cache: d.cache ?? null, contexto: d.contexto ?? null, janela: d.janela ?? null };

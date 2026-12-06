@@ -1,6 +1,6 @@
 // D1034 · Automático: a tabela classe → modelo e o bake-off automático que a alimenta. A tabela só sai do padrão pelo clique,
 // e o servidor recusa modelo sem avaliação medida que vale agora (ganho mínimo sobre o padrão, 100% na suíte).
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRota, doisTempos, erroLegivel, num, nomeModelo } from './api';
 import { Chip, Vazio, avisa, confirma } from './kit';
 
@@ -17,6 +17,8 @@ const quando = (iso?: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { 
 export default function AutomaticoTabela() {
     const pol = useRota<Politica>('modelos/politica'), sit = useRota<Situacao>('modelos/bakeoff-auto', 20_000);
     const [indo, setIndo] = useState<string | null>(null);
+    const fimVisto = useRef<string | undefined>(undefined), fim = sit.dado?.ultimo?.ate, recarrega = pol.denovo;
+    useEffect(() => { if (fimVisto.current !== undefined && fim !== fimVisto.current) recarrega(); fimVisto.current = fim ?? ''; }, [fim, recarrega]); // rodada nova: a tabela relê as avaliações
     if (!pol.dado) return pol.erro ? <Vazio erro titulo="Política de modelos indisponível" sub="O servidor não leu o arquivo de política." /> : null;
     const p = pol.dado, s = sit.dado, r = s?.rodando ?? s?.ultimo ?? null;
     const medir = async () => { setIndo('medir'); try { if (await doisTempos('modelos/bakeoff-auto/rodar', {}, (resumo) => confirma({ titulo: 'Medir os modelos agora?', linhas: resumo.split('\n'), rotulo: 'Medir' }))) sit.denovo(); } catch (e) { avisa(erroLegivel(e), true); } finally { setIndo(null); } };

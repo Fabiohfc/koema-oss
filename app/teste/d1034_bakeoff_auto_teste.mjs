@@ -94,5 +94,5 @@ test('tempo do turno: 1ª resposta do 1º passo, tokens somados e tok/s sobre a 
   const p = projetar([e(1, 'turn.start', {}), e(2, 'step.end', { passo: 1, tokens: 30, primeira_ms: 400, ms: 2400 }), e(3, 'step.end', { passo: 2, tokens: 20, primeira_ms: 900, ms: 1900 }),
     e(4, 'step.end', { passo: 3, tokens: null, vazio: true, ms: 50 }), e(5, 'step.end', { passo: 3, tokens: 50, primeira_ms: 300, ms: 2800, assinatura: 'Claude Code' }), e(6, 'turn.end', { reason: 'completed' })]);
   const t = p.turnos[0].tempo;
-  assert.deepEqual(t, { passos: 3, primeira_ms: 400, tokens: 100, gera_ms: 2000 + 1000 + 2500, fonte: 'Claude Code' });
+  assert.deepEqual(t, { passos: 3, primeira_ms: 400, tokens: 100, gera_ms: 2000 + 1000 + 2500, ms: 2400 + 1900 + 2800, fonte: 'Claude Code' });
 });

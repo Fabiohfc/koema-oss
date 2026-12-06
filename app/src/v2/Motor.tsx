@@ -106,11 +106,12 @@ function Verificar({ simulado }: { simulado: boolean }) {
 // D692 · Medição real de tok/s: lê /api/k/modelos/medicoes-reais e mostra ao lado dos modelos instalados.
 interface MedicaoR { modelo: string; valor: number; fonte: string; data: string; tipo: string; tarefa?: string }
 function MedicaoRealTokS() {
+    const [aberta, setAberta] = useState(false);
     const r = useRota<{ medicoes: MedicaoR[] }>('modelos/medicoes-reais');
     if (!r.dado) return null;
     const lista = r.dado.medicoes;
-    if (!lista.length) return <Dobra titulo="Velocidade em uso real" resumo="sem medição registrada" aberta={false} alterna={() => {}}><Vazio titulo="Sem medição real" sub="Ainda nenhum modelo teve velocidade medida em uso real." /></Dobra>;
-    return <Dobra titulo="Velocidade em uso real" n={lista.length} resumo={`${lista.length} modelo${lista.length === 1 ? '' : 's'} com medição`} aberta={false} alterna={() => {}}>
+    if (!lista.length) return <Dobra titulo="Velocidade em uso real" resumo="sem medição registrada" aberta={aberta} alterna={() => setAberta((a) => !a)}><Vazio titulo="Sem medição real" sub="Ainda nenhum modelo teve velocidade medida em uso real." /></Dobra>;
+    return <Dobra titulo="Velocidade em uso real" n={lista.length} resumo={`${lista.length} modelo${lista.length === 1 ? '' : 's'} com medição`} aberta={aberta} alterna={() => setAberta((a) => !a)}>
         <ul className="px-4 py-3 space-y-1 text-k-sm">{lista.map((m) => <li key={m.modelo} className="k-rowline py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0 flex-1 font-medium text-koema-text truncate">{nomeModelo(m.modelo)}</span>
             <span className="text-koema-accent font-semibold">{num(m.valor, 1)} tok/s</span>
