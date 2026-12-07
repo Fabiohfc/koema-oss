@@ -18,8 +18,8 @@ const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda26-protec
 const SAIDA = path.join(TMP, 'servidor');
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
-test('mapa de siblings ainda bate com servidor/** (13 arquivos, nem mais nem menos; base tinha 12 com o teste parado em 9)', () => {
-  assert.equal(SIBLING_REESCRITA.length, 13);
+test('mapa de siblings ainda bate com servidor/** (14 arquivos, nem mais nem menos; 13 + estudio/estudio.mjs na onda 1a do Criar)', () => {
+  assert.equal(SIBLING_REESCRITA.length, 14);
   assert.doesNotThrow(() => conferirCobertura(path.join(RAIZ, 'servidor')));
 });
 

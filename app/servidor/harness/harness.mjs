@@ -490,7 +490,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   // avisa (lembrete no contexto do turno), exige cartão, bloqueia, registra. Não há caminho por aqui que libere o que pede cartão. O texto do
   // lembrete é texto fixo do manifesto que o dono leu ao ligar o mod; entra no fim da instrução de sistema, só no turno em que o gancho casou.
   // TIME-PORTATIL 1.1.4 (6.4): no portátil, modo que escreve leva a regra de não transferir trabalho por cópia e cola.
-  const lembretes = (s) => (portatil && ESCREVE(proj(s).modo) ? REGRA_SEM_COPIA : '') + capacidadesSalvas() + lembretesMod(s);
+  const sistemaExtra = (s) => { const t = ef.sistemaDaSessao ? tenta(() => ef.sistemaDaSessao(s.id), '') : ''; return t ? `\n\n${t}` : ''; }; // Estúdio: prompt composto do projeto vinculado à sessão
+  const lembretes = (s) => (portatil && ESCREVE(proj(s).modo) ? REGRA_SEM_COPIA : '') + capacidadesSalvas() + lembretesMod(s) + sistemaExtra(s);
   // TIME-PORTATIL 1.1.4 (7.2): reuso — nome e descrição das capacidades ativas entram no contexto; o modelo escolhe.
   const capacidadesSalvas = () => { const l = ef.capacidades ? tenta(() => ef.capacidades.listar(), []) : []; return l.length ? `\n\nCapacidades criadas por você (rode com capacidade_rodar e o nome, sem recriar):\n${l.slice(0, 30).map((c) => `- ${c.nome}: ${c.descricao}`).join('\n')}` : ''; };
   const lembretesMod = (s) => { if (!ef.mods || !s.turno) return ''; const n = s.log.eventos().filter((e) => e.type === 'mod.note' && e.turn === s.turno).slice(-6);

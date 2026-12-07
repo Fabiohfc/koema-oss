@@ -25,6 +25,7 @@ export const SIBLING_REESCRITA = Object.freeze([
   'voz/voz.mjs',                // AQUI -> servico padrão = <aqui>/voz_servico.py
   'predador/ferramentas.mjs',   // AQUI/../../predador-tools = runtime embarcado de REA, Craft e CLI-Anything (resources/predador-tools)
   'assinaturas/enxame_lancadores.mjs', // koema-gemini é executável avulso ao lado deste módulo
+  'estudio/estudio.mjs',        // ASSETS = <aqui>/od (prompts, craft e sementes do OpenDesign, Apache-2.0)
   'capacidades/executor.mjs',   // FILHO = <aqui>/executor_filho.cjs; QuickJS = <aqui>/quickjs (cópia do pacote no build do time)
 ]);
 

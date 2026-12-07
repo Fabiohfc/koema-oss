@@ -136,6 +136,7 @@ const estat = {};
 const DADOS_AO_LADO = [
   'identidade/pacote',
   'design/regras',
+  'estudio/od', // Estúdio: arquivos do OpenDesign lidos como texto (LICENSE + NOTICE juntos)
   path.join('modelos', 'catalogo.semente.json'),
   'mods/da_casa',
   path.join('plataforma', 'versao.json'),

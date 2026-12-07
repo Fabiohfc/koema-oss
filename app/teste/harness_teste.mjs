@@ -57,6 +57,7 @@ function mundo(opc = {}) {
       if (nome === 'koema_quadro' && !kernel.mente) quadro.pendencias.push({ texto: args.texto });
       return { ok: true, dado: {} };
     },
+    ...(opc.efeitos || {}),
   };
   const leitura = {
     quadro: { descricao: 'quadro (teste)', parametros: {}, roda: () => { lidas.quadro++; return { pendencias: quadro.pendencias.map((p) => p.texto) }; }, resumo: () => 'quadro lido' },
@@ -520,6 +521,15 @@ test('Duas conversas: mensagem de B com A no motor espera na fila de B e entra s
   assert.equal(m.h.desde(a).projecoes.turnos[0].estado, 'completed');
 });
 
+test('Estúdio: efeitos.sistemaDaSessao entra no sistema só da sessão vinculada; a mensagem continua só o pedido', async () => {
+  let alvo = null; const m = mundo({ efeitos: { sistemaDaSessao: (id) => (id === alvo ? 'PROMPT OD DO PROJETO X' : '') } });
+  const a = m.sessao(), b = m.sessao(); alvo = a;
+  await m.turno(a, [diz('ok a')]); await m.turno(b, [diz('ok b')]);
+  const [pa, pb] = m.rot.pedidos;
+  assert.match(pa.mensagens[0].content, /PROMPT OD DO PROJETO X/);
+  assert.doesNotMatch(pb.mensagens[0].content, /PROMPT OD DO PROJETO X/);
+  assert.doesNotMatch(String(pa.mensagens.findLast((x) => x.role === 'user').content), /PROMPT OD/);
+});
 test('Paralelo: conversa na nuvem não pega a trava do motor local; duas rodam juntas e a local segue serial', async () => {
   const nuvem = new Set(), m = mundo({ exclusivo: (id) => !nuvem.has(id) });
   const a = m.sessao(), b = m.sessao(), c = m.sessao(), noA = adiado(), libA = adiado(), noB = adiado(), libB = adiado();
