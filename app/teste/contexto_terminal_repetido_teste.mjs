@@ -86,7 +86,7 @@ test('despachante nativo instrumentado mantém o mesmo payload nas três saídas
  const ver=(destino,pedidos)=>async function* (a){pedidos.push({destino,content:ferramenta(a)});yield {tipo:'texto',delta:'fixture'};};
  for (const modo of ['assinatura','fonte','conta','fora-de-loopback','loopback']){
   const vistos=[];
-  const sandbox={pedidoTerminalLocal,motorEmLoopback:modo!=='fora-de-loopback', visto:{}, emCurso:null,
+  const sandbox={pedidoTerminalLocal,motorEmLoopback:modo!=='fora-de-loopback', vistoDe:()=>({}), vistoLocal:{}, emCurso:null,
    turnosLocais:new Map(), fontesDosTurnos:new Map(), assinaturaDoTurno:()=>modo==='assinatura'?{id:'fixture',nome:'fixture'}:null,
    identidadeAtual:()=>null, ASSINATURAS_BASE:{}, motorAssinatura:()=>ver('assinatura',vistos),
    CONVERSA_FONTE:{escolha:()=>modo==='fonte'?{fonte:'fixture',modelo:'fixture'}:null,motor:ver('fonte',vistos)},

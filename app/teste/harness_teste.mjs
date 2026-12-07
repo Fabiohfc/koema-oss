@@ -65,7 +65,7 @@ function mundo(opc = {}) {
   };
   const rot = roteiro(opc.passos), dir = path.join(casa, 'estado-harness');
   const cria = (motor = rot.motor) => criarHarness({ dir, raiz, home: casa, motor, leitura, efeitos, agora: opc.relogioReal ? Date.now : () => relogio.t,
-    limites: opc.limites, soLeitura: opc.soLeitura, sincronizadas: opc.sincronizadas ? opc.sincronizadas(casa) : { pastas: [], falhas: [] } });
+    limites: opc.limites, soLeitura: opc.soLeitura, ...(opc.exclusivo ? { exclusivo: opc.exclusivo } : {}), sincronizadas: opc.sincronizadas ? opc.sincronizadas(casa) : { pastas: [], falhas: [] } });
   const m = { casa, raiz, dir, quadro, kernel, relogio, lidas, rot, cria, h: cria() };
   m.sessao = (modo = 'escrita_aprovada') => { const { sessao } = m.h.novaSessao(); if (modo !== 'leitura') m.h.definirModo(sessao, modo); return sessao; };
   m.turno = async (s, ...passos) => { m.rot.passos.push(...passos); m.h.enviar(s, 'pedido de teste'); await m.h.espera(s); return m.h.desde(s).projecoes; };
@@ -518,6 +518,24 @@ test('Duas conversas: mensagem de B com A no motor espera na fila de B e entra s
   pb = m.h.desde(b).projecoes;
   assert.deepEqual([pb.turnos.length, pb.turnos[0].estado, pb.fila.itens.length], [1, 'completed', 0], 'B rodou sozinha depois de A');
   assert.equal(m.h.desde(a).projecoes.turnos[0].estado, 'completed');
+});
+
+test('Paralelo: conversa na nuvem não pega a trava do motor local; duas rodam juntas e a local segue serial', async () => {
+  const nuvem = new Set(), m = mundo({ exclusivo: (id) => !nuvem.has(id) });
+  const a = m.sessao(), b = m.sessao(), c = m.sessao(), noA = adiado(), libA = adiado(), noB = adiado(), libB = adiado();
+  nuvem.add(b);
+  m.rot.passos.push(async () => { noA.solta(); await libA.promessa; return [diz('A pronto')]; }, async () => { noB.solta(); await libB.promessa; return [diz('B pronto')]; });
+  m.h.enviar(a, 'local demora'); await noA.promessa;
+  const r = m.h.enviar(b, 'nuvem junto');
+  assert.ok(r.turno, 'B (nuvem) começou com A (local) no motor, sem 409');
+  await noB.promessa;
+  assert.deepEqual([m.h.desde(a).projecoes.status, m.h.desde(b).projecoes.status], ['running', 'running'], 'as duas rodando ao mesmo tempo');
+  assert.equal(m.h.estado().ocupado, true, 'o motor local continua marcado como ocupado por A');
+  const q = m.h.enfileirar(c, 'local espera');
+  assert.ok(q.item && !q.turno, 'C (local) espera na fila enquanto A está no motor local');
+  libB.solta(); await m.h.espera(b);
+  libA.solta(); await m.h.espera(a);
+  assert.deepEqual([m.h.desde(a).projecoes.turnos[0].estado, m.h.desde(b).projecoes.turnos[0].estado], ['completed', 'completed']);
 });
 
 // ============ Rotas na ponte (roteador da D484) e adaptador do motor ============

@@ -174,7 +174,7 @@ const dentro = (p, base) => p === base || p.startsWith(base + path.sep);
 const chaveObservacao = valor => JSON.stringify(valor, (_nome, item) => item && typeof item === 'object' && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
 
-export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false, home = os.homedir(), motor, leitura = {}, efeitos = {}, agora = Date.now, limites = {}, limiteMensagemPorSessao = null, soLeitura = false, sincronizadas, contexto: ctx = null, reciboLocal = null, tarefas = false, sempre = false, limitesRegra = {}, controle: cfgControle = {}, guarda = null, guardaReal = null, worktree: cfgWorktree = null, area = null, subagente: comSubagente = false } = {}) {
+export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false, home = os.homedir(), motor, leitura = {}, efeitos = {}, agora = Date.now, limites = {}, limiteMensagemPorSessao = null, soLeitura = false, sincronizadas, contexto: ctx = null, reciboLocal = null, tarefas = false, sempre = false, limitesRegra = {}, controle: cfgControle = {}, guarda = null, guardaReal = null, worktree: cfgWorktree = null, area = null, subagente: comSubagente = false, exclusivo = () => true } = {}) {
   // `guardaReal` (onda servidor 3): função (caminho REAL do alvo) → motivo | null. A ponte entrega `motivoDeEscrita`: guarda do app, em
   // qualquer árvore dele (a que roda, a fonte, uma cópia), não é escrita por ferramenta, com ou sem cartão.
   // `guarda` (auto-melhoria, D516): função (caminho relativo à raiz de escrita) → motivo | null. Quando a raiz de escrita é a cópia de uma
@@ -281,16 +281,18 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   };
   // Retomada lembra dos achados: o contexto antigo vira índice sem saídas, e o modelo relia o que já tinha lido (missão 02/12).
   const LEMBRA_ACHADOS = '. Antes de repetir uma leitura, confira os achados anotados no [ESTADO]; ao descobrir algo importante, anote com tarefas.achado.';
-  let ocupado = null; // um turno por vez no motor (a GPU atende um pedido de cada vez)
+  let ocupado = null; // um turno por vez no motor LOCAL (a GPU atende um pedido de cada vez)
+  // Paralelo (07/12): `exclusivo(id)` diz se o turno da sessão vai para o motor local. Nuvem/assinatura não pega a trava e roda junto.
+  const usaGpu = (id) => { try { return exclusivo(id) !== false; } catch { return true; } };
+  const livre = (s) => !ocupado || ocupado === s.id || !usaGpu(s.id);
   // Duas conversas: a mensagem de B enviada com A no motor espera na fila de B; quando A solta o motor, a fila mais antiga entra sozinha.
   // shortcut: serial (a ponte assume um turno por vez em `emCurso`/`visto`); paralelo real exige chavear a ponte por sessão.
   const solta = (s) => { if (ocupado === s.id) { ocupado = null; queueMicrotask(acordaOutra); } };
   function acordaOutra() {
-    if (ocupado) return;
     let alvo = null, ts = Infinity;
     for (const s of sessoes.values()) {
       const p = proj(s), it = p.fila.itens[0];
-      if (p.status !== 'idle' || !it || p.fila.pausada || decisaoPendente(p)) continue;
+      if (!livre(s) || p.status !== 'idle' || !it || p.fila.pausada || decisaoPendente(p)) continue;
       const t = s.log.eventos().find((e) => e.type === 'inbox.add' && e.payload.id === it.id)?.ts ?? 0;
       if (t < ts) { ts = t; alvo = [s, it]; }
     }
@@ -1042,7 +1044,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   }
 
   async function roda(s, turno) {
-    ocupado = s.id; s.ctl = new AbortController(); s.t0 = agora(); s.turno = turno;
+    if (usaGpu(s.id)) ocupado = s.id; s.ctl = new AbortController(); s.t0 = agora(); s.turno = turno;
     // Tempo parado esperando o dono (cartão/pergunta) neste turno: o prazo do modelo fixado anda junto (missão 02/12, turnos 8 e 9).
     if (s.pausa?.turno !== turno) s.pausa = { turno, ms: 0 };
     if (s.esperaDesde != null) { s.pausa.ms += agora() - s.esperaDesde; s.esperaDesde = null; }
@@ -1288,8 +1290,8 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
   // (`s.fila` é a fila de CHAMADAS do turno, da onda 1; a fila de MENSAGENS é `proj(s).fila`.)
   // Uma mensagem da fila vira turno. Só a tela põe mensagem na fila, por isso a origem do turno e da fala é a tela.
   function entra(s, it, como) {
-    const p = (vigente(s), proj(s)), motivo = ocupado ? 'motor ocupado com outro turno' : p.tokens >= L.tokensSessao ? 'teto de tokens da sessão' : null;
-    if (motivo) { if (!p.fila.pausada && !ocupado) s.log.acrescenta('inbox.paused', { motivo }); return null; } // motor com outra conversa: espera na fila, acordaOutra puxa
+    const p = (vigente(s), proj(s)), motivo = !livre(s) ? 'motor ocupado com outro turno' : p.tokens >= L.tokensSessao ? 'teto de tokens da sessão' : null;
+    if (motivo) { if (!p.fila.pausada && livre(s)) s.log.acrescenta('inbox.paused', { motivo }); return null; } // motor com outra conversa: espera na fila, acordaOutra puxa
     const turno = p.turnos.length + 1;
     s.fila = []; s.passos = 0; s.retomadasAuto = 0;
     const quemPos = s.log.eventos().find((e) => e.type === 'inbox.add' && e.payload.id === it.id)?.payload.cliente; // A8: a janela que pôs a mensagem na fila
@@ -1312,7 +1314,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     // Erro também passa pelo juiz: o objetivo não desiste num tropeço; o teto de retomadas segura o laço.
     else if ((reason === 'completed' || reason === 'error') && !f.pausada && objetivoAtivo(s)) {
       const turno = proj(s).turnos.at(-1)?.turno;
-      ocupado = s.id;
+      if (usaGpu(s.id)) ocupado = s.id;
       s.tarefa = Promise.resolve().then(() => julgaObjetivo(s, turno));
     } else if (reason === 'completed' && !f.pausada) {
       // Compatibilidade com a retomada anterior para tarefas com próximo passo explícito.
@@ -1601,7 +1603,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       const tetoMensagem = limiteMensagemPorSessao?.(id) || L.mensagem;
       if (typeof texto !== 'string' || !texto.trim() || texto.length > tetoMensagem) recusa(400, `mensagem vazia ou acima de ${tetoMensagem} caracteres`);
       if (p.status !== 'idle') recusa(409, p.status === 'waiting_approval' ? (p.perguntas?.some((q) => q.estado === 'pendente') ? 'há uma pergunta aberta nesta sessão: responda ou pare o turno' : 'há um pedido de aprovação aberto nesta sessão') : 'há um turno em curso nesta sessão');
-      if (ocupado) recusa(409, 'o motor está ocupado com outro turno');
+      if (!livre(s)) recusa(409, 'o motor está ocupado com outro turno');
       if (p.tokens >= L.tokensSessao) recusa(429, 'teto de tokens da sessão atingido; abra outra sessão');
       const turno = p.turnos.length + 1;
       s.fila = []; s.passos = 0;
@@ -1686,7 +1688,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
         s.log.acrescenta('todo.set', { itens: a.passos.map((x) => ({ texto: x.texto, escreve: x.escreve })), origem: 'plano', plano: a.id }, { origem: 'tela' });
         // Com /objetivo ativo, aprovar o plano é o sinal para executar: sem isso a conversa ficava parada depois do clique.
         const obj = objetivoAtivo(s);
-        if (obj && proj(s).status === 'idle' && !ocupado && !decisaoPendente(proj(s))) {
+        if (obj && proj(s).status === 'idle' && livre(s) && !decisaoPendente(proj(s))) {
           s.retomadasAuto = 0;
           iniciaRetomada(s, `Plano aprovado. Execute-o passo a passo para o objetivo: ${obj.proximo}`, 1);
         }
@@ -1763,7 +1765,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     enfileirar(id, texto, cliente = null) {
       const s = abre(id), p = proj(s);
       mensagemValida(texto);
-      if (p.status === 'idle' && !p.fila.itens.length && !ocupado) return this.enviar(id, texto, cliente);
+      if (p.status === 'idle' && !p.fila.itens.length && livre(s)) return this.enviar(id, texto, cliente);
       if (p.fila.itens.length >= L.fila) recusa(429, `fila cheia: ${L.fila} mensagens esperando; edite ou tire uma`);
       const item = 'q_' + crypto.randomBytes(6).toString('hex');
       s.log.acrescenta('inbox.add', { id: item, text: texto, ...(cliente?.id ? { cliente: { id: String(cliente.id), tipo: String(cliente.tipo || '') } } : {}) }, { origem: 'tela' });
@@ -1785,7 +1787,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       const s = abre(id);
       if (item == null) { const r = this.enfileirar(id, texto, cliente); if (r.turno) return { ...r, guiado: false }; item = r.item; }
       const it = itemDaFila(s, item), p = proj(s);
-      if (p.status === 'idle') { const turno = entra(s, it, 'fila'); return turno ? { sessao: id, turno, guiado: false } : ocupado ? { sessao: id, item, guiado: false, espera: true } : recusa(409, 'o motor está ocupado com outro turno'); }
+      if (p.status === 'idle') { const turno = entra(s, it, 'fila'); return turno ? { sessao: id, turno, guiado: false } : !livre(s) ? { sessao: id, item, guiado: false, espera: true } : recusa(409, 'o motor está ocupado com outro turno'); }
       s.log.acrescenta('inbox.steer', { id: item }, { turno: p.turnos.at(-1).turno, origem: 'tela' });
       s.guia = item;
       if (p.status === 'waiting_approval') encerraEsperando(s, p, p.turnos.at(-1).turno, 'guiar');

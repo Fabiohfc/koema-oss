@@ -888,10 +888,13 @@ const LEITURA_H = Object.fromEntries(Object.entries(FERRAMENTAS).map(([nome, f])
 const DIR_H = process.env.KOEMA_HARNESS_DIR || (process.env.KOEMA_UI_DADOS ? path.join(process.env.KOEMA_UI_DADOS, 'harness') : SO_LEITURA ? path.join(os.tmpdir(), `koema_harness_leitura_${PORT}`) : path.join(HOME, '.koema/harness'));
 // Rodada 7: o modelo que o motor DEVOLVEU e o raciocínio de cada resposta voltam a ficar guardados. O harness não registra nenhum dos
 // dois; a ponte espia o fluxo do motor (um turno por vez) e acrescenta um evento `ui.resposta` ao registro logo depois de cada `message.end`.
-const visto = { modelo: null, pensou: '' };
+// Paralelo (07/12): um `visto` por conversa (conversas na nuvem rodam juntas); o motor local segue um por vez, então `vistoLocal` aponta o do turno dele.
+const vistos = new Map(), vistoDe = (id) => { let v = vistos.get(id); if (!v) vistos.set(id, v = { modelo: null, pensou: '' }); return v; };
+let vistoLocal = { modelo: null, pensou: '' };
 const espia = async (u, o) => {
   const r = await fetch(u, o);
   if (!String(u).endsWith('/v1/chat/completions') || !r.ok || !r.body) return r;
+  const visto = vistoLocal;
   visto.modelo = tenta(() => JSON.parse(o.body).model, null); // o pedido; trocado pelo devolvido assim que o fluxo disser
   const [a, b] = r.body.tee();
   (async () => { let t = ''; for await (const parte of b.pipeThrough(new TextDecoderStream())) { t += parte; const m = /"model"\s*:\s*"([^"]{1,120})"/.exec(t); if (m) { visto.modelo = m[1]; break; } if (t.length > 4000) break; } })().catch(() => {});
@@ -901,7 +904,8 @@ const motorBase = motorLlama({ url: LLM, comJanela: true, buscar: espia }); // c
 // Rodada 7 · Automático (D494): antes do primeiro pedido de cada turno a ponte pergunta a `servidor/modelos` qual modelo responde e por quê
 // (`iniciarTurno`), e fecha com o nome que o motor devolveu (`fecharTurno`, no ouvinte abaixo). O servidor não carrega modelo: quem responde
 // é sempre o carregado; a decisão vira a linha sob a resposta e, se for o caso, a sugestão de troca. Recusa explicada não chega ao motor.
-let emCurso = null; // { id, turno }: a sessão do turno que está no motor (um por vez), dita pelo registro (turn.start, approval.reply)
+let emCurso = null; // { id, turno }: o turno que entrou por último (recall "conversa ativa"), dito pelo registro (turn.start, approval.reply)
+const emCursoDe = new Map(); // sessão → turno em curso dela (várias conversas ao mesmo tempo)
 const escolhas = new Map(); // "sessão:turno" → decisão de modelo do turno
 const turnosLocais = new Map(); // fotografia do modo na entrada, liberada no terminal
 const fontesDosTurnos = new Map(); // escolha confirmada na entrada, sem redirigir um turno já iniciado
@@ -993,8 +997,9 @@ function guardaRetomada(t, privado = false) {
   if (!r?.transporte || transporteRetomada(t.id, r.turno_origem) !== r.transporte) throw new Error('retomada cancelada: o motor desta conversa mudou desde a conferência; nada foi enviado');
 }
 async function* motorVisto(a) {
-  visto.modelo = null; visto.pensou = '';
   const t = a.turnoAtivo ?? emCurso, chave = t && `${t.id}:${t.turno}`;
+  const visto = t ? vistoDe(t.id) : { modelo: null, pensou: '' };
+  visto.modelo = null; visto.pensou = '';
   guardaRetomada(t);
   const entrada = a.turnoAtivo && turnosLocais.get(chave);
   // Onda servidor 2: conversa que escolheu uma fonte (por chave ou servidor local extra) responde por ela; a decisão do Automático não se aplica.
@@ -1061,6 +1066,7 @@ async function* motorVisto(a) {
     const pedidoLocal = motorEmLoopback && a.turnoAtivo
       ? pedidoTerminalLocal(args, { local: true, eventos: tenta(() => HARNESS0.logDe(a.turnoAtivo.id).eventos(), null) })
       : args;
+    vistoLocal = visto;
     for await (const p of motorBase(pedidoLocal)) { if (p.tipo === 'raciocinio') visto.pensou += p.delta; yield p; }
   } finally {
     despacho?.fechar();
@@ -1176,7 +1182,7 @@ if (Object.keys(RAIZES).join() === 'work' && !RAIZES.koema) RAIZES.koema = RAIZ_
 const PASTAS_CONTROLE = (() => { const p = tenta(() => lerJson(path.join(DADOS, 'controle_total.json')).pastas, null);
   return Array.isArray(p) && p.every((x) => typeof x === 'string') ? p : process.env.KOEMA_UI_DADOS ? [path.join(DADOS, 'Koema-area'), path.join(DADOS, 'work')] : AREA_INICIAL?.pronta && !process.env.KOEMA_HARNESS_RAIZ ? [AREA_INICIAL.raiz, '~/work'] : PASTAS_PADRAO; })();
 const ESTADO_DO_APP_NA_AREA = ['ela', 'predador', 'design', 'mods-propostos'].map((n) => path.join(RAIZ_DA_KOEMA, n));
-const falaComFora = (id) => { const agente = assinaturaDoTurno(id, emCurso?.id === id ? emCurso.turno : null); if (agente) return agente.nuvem;
+const falaComFora = (id) => { const agente = assinaturaDoTurno(id, emCursoDe.get(id) ?? null); if (agente) return agente.nuvem;
   const e = CONVERSA_FONTE.escolha(id); return conversaFalaComFora(e ? FONTES.paraUso({ fonte: e.fonte, conversa: id }) : null, PRIMEIRA.motor()); }; // erro = o harness trata como "fala com fora"
 // Onda 19e · computador sem o kernel da Koema: a identidade é a do pacote inicial (servidor/identidade/pacote), o catálogo de habilidades
 // nasce do índice do pacote e a memória é a local (notas nos dados do app, busca BM25). Com kernel, nada disto vale.
@@ -1278,6 +1284,8 @@ const AREA_ASSIN = PARTIDA.portatil ? criarAreaAssinatura({ raiz: () => { const 
   arquivo: path.join(DADOS, 'area-assinatura.json'), home: HOME, incluido: () => MOTOR_INCLUIDO, exigeConfirmacao, recusa: recusaEscrita, trava: (x) => ASSINATURAS_BASE.trava(x) }) : null;
 const HARNESS0 = criarHarnessContinuo({
   recallCombinado: RECALL_NATIVO.contrato,
+  // Paralelo (07/12): só o turno que cai no motor local pega a trava; assinatura, conta e fonte de fora rodam junto com outras conversas.
+  exclusivo: (id) => !(assinaturaDoTurno(id, emCursoDe.get(id) ?? null) || PRIMEIRA.motorDaConta(id) || (CONVERSA_FONTE.escolha(id) && falaComFora(id))),
   dir: DIR_H,
   reciboLocal: (id, turno, reason) => turnosLocais.get(`${id}:${turno}`)?.fixado?.recibo(reason),
   limiteMensagemPorSessao: id => AGENTE_OPENDESIGN.daSessao(id) ? 128000 : null,
@@ -1335,8 +1343,8 @@ const vigia = (id) => {
   if (vigiadas.has(id) || !ID_SESSAO.test(String(id))) return;
   vigiadas.add(id);
   HARNESS0.assinar(id, (m) => {
-    const e = m.evento;
-    if (e?.type === 'turn.start' || e?.type === 'approval.reply' || e?.type === 'question.reply') emCurso = { id, turno: e.turn }; // `question.reply` (onda modelos, item 1) também retoma o turno: sem isto o motor usaria a fonte da conversa do turno anterior
+    const e = m.evento, visto = vistoDe(id);
+    if (e?.type === 'turn.start' || e?.type === 'approval.reply' || e?.type === 'question.reply') { emCurso = { id, turno: e.turn }; emCursoDe.set(id, e.turn); } // `question.reply` (onda modelos, item 1) também retoma o turno: sem isto o motor usaria a fonte da conversa do turno anterior
     const chave = e && `${id}:${e.turn}`;
     if (e?.type === 'turn.start') {
       try { fontesDosTurnos.set(chave, { escolha: CONVERSA_FONTE.escolha(id) }); }
@@ -2241,7 +2249,7 @@ const marcarConversa = (id, tipos) => { const m = marcasAssin(), tinha = Object.
   tenta(() => HARNESS0.logDe(id).acrescenta('ui.marca', { tipos: tipos.filter((x) => !tinha.includes(x)), origem: 'mensagem' }, { origem: 'servidor' })); };
 const CONVERSA_FONTE_BASE = criarConversaPorFonte({ fontes: FONTES, cofre: COFRE_FONTES, arquivo: path.join(DADOS, 'fontes_conversa.json'), detectar, marcar: marcarConversa,
   // TIME-PORTATIL 1.1.4 (F4 r6): identidade NÃO secreta da base usada no turno (hash do endereço), para a retomada exigir a mesma base.
-  registra: (id, dado) => HARNESS0.logDe(id).acrescenta('ui.fonte', { ...dado, base_id: baseId(dado?.fonte) }, { turno: emCurso?.turno, origem: 'servidor' }),
+  registra: (id, dado) => HARNESS0.logDe(id).acrescenta('ui.fonte', { ...dado, base_id: baseId(dado?.fonte) }, { turno: emCursoDe.get(id) ?? emCurso?.turno, origem: 'servidor' }),
   eventos: (id) => HARNESS0.logDe(id).eventos() }); // conselho 3 (5): o corte do histórico externo lê o registro da conversa
 // ── Onda 19e · primeira conversa (o app sem configuração pede UM motor e se configura), Saúde e procura de atualização. O motor escolhido
 // é uma fonte ou uma conta dos cadastros de sempre; `comPadrao` só faz a conversa sem motor escolhido usar esse. Sem `primeira.json`
