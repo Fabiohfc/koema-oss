@@ -503,6 +503,23 @@ test('S6 · limites: teto de passos, teto de tempo, Parar, um turno por vez; o t
   assert.equal(m.h.desde(s2).projecoes.turnos[0].estado, 'completed', 'o motor foi liberado');
 });
 
+test('Duas conversas: mensagem de B com A no motor espera na fila de B e entra sozinha quando A termina', async () => {
+  const m = mundo(), a = m.sessao(), b = m.sessao(), no = adiado(), libera = adiado();
+  m.rot.passos.push(async () => { no.solta(); await libera.promessa; return [diz('A pronto')]; }, [diz('B pronto')]);
+  m.h.enviar(a, 'demora'); await no.promessa;
+  const r = m.h.enfileirar(b, 'pergunta de B');
+  assert.ok(r.item && !r.turno, 'B entrou na fila, sem 409');
+  let pb = m.h.desde(b).projecoes;
+  assert.deepEqual([pb.status, pb.fila.itens.length, pb.fila.pausada], ['idle', 1, false]);
+  const g = m.h.guiar(b, { item: r.item });
+  assert.deepEqual([g.guiado, g.espera], [false, true], 'enviar já com motor de outra conversa também espera');
+  libera.solta(); await m.h.espera(a);
+  await new Promise((ok) => setTimeout(ok, 0)); await m.h.espera(b);
+  pb = m.h.desde(b).projecoes;
+  assert.deepEqual([pb.turnos.length, pb.turnos[0].estado, pb.fila.itens.length], [1, 'completed', 0], 'B rodou sozinha depois de A');
+  assert.equal(m.h.desde(a).projecoes.turnos[0].estado, 'completed');
+});
+
 // ============ Rotas na ponte (roteador da D484) e adaptador do motor ============
 async function comServidor(h, opc, fn) {
   let roteador, fluxo;
