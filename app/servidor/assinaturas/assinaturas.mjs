@@ -181,8 +181,7 @@ export function criarAssinaturas({
     if (bytes > limiteEntrada) recusa(413, `conversa grande demais para a assinatura (${bytes} bytes; teto ${limiteEntrada}): compacte antes`);
     limpaVelhos();
     const ativas = ocupacao();
-    // Uma pasta por assinatura. A vaga só volta quando o processo fecha, inclusive depois de pedir cancelamento.
-    if (ativas.some((p) => p.assinatura === a.id)) recusa(409, `${a.nome} já está respondendo outra conversa; espere ou cancele`, { ocupacao_assinatura: true });
+    // Paralelo (07/12): uma pasta POR PEDIDO, então a mesma assinatura atende várias conversas juntas; o teto geral (maxAtivas) segue valendo.
     if (ativas.length >= maxAtivas) recusa(409, 'muitas conversas com assinatura ao mesmo tempo', { ocupacao_assinatura: true });
     const imagens = Array.isArray(corpo.imagens) ? corpo.imagens : [];
     if (imagens.length && !['claude', 'codex'].includes(a.familia)) recusa(422, `${a.nome} não recebe imagem por este launcher`);
@@ -191,7 +190,7 @@ export function criarAssinaturas({
     // Gerar um deck estruturado pode levar mais que uma conversa curta.
     // O prazo maior é por pedido e limitado; não muda o padrão das conversas.
     const prazo = Number.isFinite(corpo.tempoLimiteMs) ? Math.max(1000, Math.min(600000, Math.floor(corpo.tempoLimiteMs))) : tempoLimite;
-    const cwd = pasta(a.id), porArg = a.f.entrada !== 'stdin';
+    const cwd = pasta(`${a.id}-${crypto.randomBytes(6).toString('hex')}`), porArg = a.f.entrada !== 'stdin';
     // Só o lançador base da família usa a fila: os outros (claude-8, claudep, codex-kotas…) já trazem a própria pasta de configuração.
     const idConta = !enxame && a.id === a.familia ? pool?.escolher(a.familia) ?? null : null, conta = idConta ? pool.lista().find((c) => c.id === idConta) : null; // onda 18f (C7)
     if (idConta) pool.registrarUso(idConta);

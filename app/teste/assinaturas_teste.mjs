@@ -267,7 +267,7 @@ test('pasta de trabalho: própria, vazia, só do usuário, fora da home; base de
   fs.mkdirSync(path.join(base, 'codex')); fs.writeFileSync(path.join(base, 'codex', 'sobra-de-antes.txt'), 'x');
   await (await a.conversar({ assinatura: 'codex', mensagens: fala('oi') })).terminou;
   const v = visto(bins.codex);
-  assert.equal(v.cwd, path.join(fs.realpathSync(base), 'codex')); assert.deepEqual(v.na_pasta, [], 'a pasta tem de estar vazia');
+  assert.equal(path.dirname(v.cwd), fs.realpathSync(base)); assert.match(path.basename(v.cwd), /^codex-[0-9a-f]{12}$/, 'uma pasta própria por pedido'); assert.deepEqual(v.na_pasta, [], 'a pasta tem de estar vazia');
   assert.ok(!v.cwd.startsWith(os.homedir() + path.sep) && v.cwd !== os.homedir());
   assert.equal(fs.existsSync(v.cwd), false, 'a pasta é removida no fim');
   const n = mundo({ codex: { saida: ['ok'], neto: true } }); await (await n.a.conversar({ assinatura: 'codex', mensagens: fala('oi') })).terminou;
@@ -354,9 +354,10 @@ test('pedidos: id fora do catálogo, não suportado, concorrência e mensagens i
   assert.equal(rodou(bins.opencode), false); assert.equal(rodou(bins.hermes), false);
   for (const m of [[], 'texto', [{ role: 'system', content: 'x' }], [{ role: 'user', content: 5 }], [{ role: 'user', content: 'a\0b' }], [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'olá' }], fala('   ')])
     await recusada(() => a.conversar({ assinatura: 'gemini', mensagens: m }), 400);
-  const r = await a.conversar({ assinatura: 'codex', mensagens: fala('oi') });
-  await recusada(() => a.conversar({ assinatura: 'codex', mensagens: fala('de novo') }), 409, /já está respondendo/);
-  a.encerrarTudo(); assert.equal((await r.terminou).estado, 'cancelada');
+  // Paralelo (07/12): a mesma assinatura atende várias conversas juntas, cada uma na sua pasta; o teto geral (3) segura a quarta.
+  const rs = [await a.conversar({ assinatura: 'codex', mensagens: fala('oi') }), await a.conversar({ assinatura: 'codex', mensagens: fala('de novo') }), await a.conversar({ assinatura: 'codex', mensagens: fala('terceira') })];
+  await recusada(() => a.conversar({ assinatura: 'codex', mensagens: fala('quarta') }), 409, /muitas conversas/);
+  a.encerrarTudo(); for (const r of rs) assert.equal((await r.terminou).estado, 'cancelada');
   await recusada(() => a.saida('nao-existe'), 404);
   assert.equal(montar(fala('só isto')), 'só isto');
   assert.equal(montar([{ role: 'user', content: 'um' }, { role: 'assistant', content: 'dois' }, { role: 'user', content: 'três' }]),
