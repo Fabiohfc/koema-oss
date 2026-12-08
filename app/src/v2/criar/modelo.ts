@@ -1,6 +1,6 @@
-export type Tipo = 'lamina' | 'deck' | 'imagem' | 'sistema' | 'quadro' | 'animacao' | 'artefato' | 'roteiro';
-const TIPOS: Tipo[] = ['lamina', 'deck', 'imagem', 'sistema', 'quadro', 'animacao', 'artefato', 'roteiro'];
-export const NOME_TIPO: Record<Tipo, string> = { lamina: 'Lâmina', deck: 'Deck', imagem: 'Imagem', sistema: 'Design system', quadro: 'Quadro', animacao: 'Animação', artefato: 'Artefato interativo', roteiro: 'Roteiro de imagens' };
+export type Tipo = 'lamina' | 'deck' | 'imagem' | 'sistema' | 'quadro' | 'animacao' | 'artefato' | 'roteiro' | 'estudio';
+const TIPOS: Tipo[] = ['lamina', 'deck', 'imagem', 'sistema', 'quadro', 'animacao', 'artefato', 'roteiro', 'estudio'];
+export const NOME_TIPO: Record<Tipo, string> = { lamina: 'Lâmina', deck: 'Deck', imagem: 'Imagem', sistema: 'Design system', quadro: 'Quadro', animacao: 'Animação', artefato: 'Artefato interativo', roteiro: 'Roteiro de imagens', estudio: 'Estúdio' };
 // onda 19a: quadro, animação e design system (servidor/criar); o deck vem pela lista de peças do Design
 export interface ProjetoCriar { id: string; tipo: 'sistema' | 'quadro' | 'animacao' | 'roteiro'; nome: string; criada_em?: string; atualizada_em?: string }
 export interface Elemento { id: string; tipo: string; caixa: [number, number, number, number]; texto?: string; elementos?: Elemento[]; [k: string]: unknown }

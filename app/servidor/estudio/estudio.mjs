@@ -6,10 +6,25 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { nomeProibido } from '../harness/ferramentas.mjs';
+import { CSP_PREVIEW } from '../artefatos/previa.mjs';
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const EXTENSOES = new Set(['.html', '.htm', '.css', '.js', '.mjs', '.json', '.svg', '.md', '.txt', '.csv', '.yaml', '.yml', '.xml']);
 const KINDS = new Set(['prototype', 'ppt', 'marketing', 'hyperframes', 'discovery', 'document', 'image', 'video', 'audio', 'live-artifact', 'motion', 'web-clone', 'webgl']);
+// Onda 1b: os nomes em português dos tipos vão pela rota de leitura (a tela não duplica a lista do motor).
+const NOMES_KIND_PT = {
+  prototype: 'Protótipo de interface', ppt: 'Apresentação (slides)', marketing: 'Página e material de comunicação',
+  hyperframes: 'Composição animada em frames', discovery: 'Briefing e descoberta', document: 'Documento',
+  image: 'Imagem', video: 'Vídeo', audio: 'Áudio', 'live-artifact': 'Artefato vivo (widget)', motion: 'Motion design',
+  'web-clone': 'Clone de site', webgl: 'WebGL 3D',
+};
+// MIME da prévia: o mesmo mapa cobre a rota crua GET /api/k/estudio/arquivo (o roteador só devolve JSON).
+const MIME_ARQUIVO = {
+  '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
+  '.csv': 'text/plain; charset=utf-8', '.yaml': 'text/plain; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.xml': 'text/plain; charset=utf-8',
+};
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'od');
 const sha = text => crypto.createHash('sha256').update(text).digest('hex');
 const readText = p => fs.readFileSync(p, 'utf8');
@@ -434,6 +449,22 @@ export function criarEstudio({ raiz, harness, sistemas = null, memoria = null, s
       return { sessao: reg.sessao, turno: turno.turno, fase: tipo };
     },
     obter(id) { const p = projeto(id), state = lerEstado().projetos[id]; return { projeto: { id, nome: state.nome, kind: state.kind, sistema: state.sistema }, arquivos: listarArquivos(p), fase: state.fase, perguntas: parsearUltimo(state), sessao: state.sessao, erro: state.erroContinuacao || null }; },
+    // Onda 1b · a entrada da tela lista os projetos (sem sessão nem estado interno) e traz os tipos com o nome em português,
+    // para a tela não duplicar a lista do motor.
+    listarProjetos() {
+      const projetos = Object.values(lerEstado().projetos).map(({ id, nome, kind, fase, criado }) => ({ id, nome, kind, fase, criado }));
+      projetos.sort((a, b) => String(b.criado || '').localeCompare(String(a.criado || '')));
+      return { projetos, tipos: [...KINDS].map(id => ({ id, nome: NOMES_KIND_PT[id] || id })) };
+    },
+    // Onda 1b · bytes de um arquivo do projeto para a prévia: as MESMAS guardas de alvo/extensão das ferramentas (em modo
+    // escrita, que é o que permite o stat falhar sem engolir a resposta), teto de 1 MiB.
+    arquivo(id, caminho) {
+      const p = projeto(id), f = alvo(p, caminho, true);
+      let st; try { st = fs.statSync(f); } catch { recusa(404, 'Arquivo não encontrado no projeto.'); }
+      if (!st.isFile()) recusa(404, 'Arquivo não encontrado no projeto.');
+      if (st.size > 1024 * 1024) recusa(413, 'Arquivo grande demais para a prévia.');
+      return { caminho, mime: MIME_ARQUIVO[path.extname(caminho).toLowerCase()] || 'text/plain; charset=utf-8', texto: readText(f) };
+    },
     prompt: async (id, fase = 'plano') => { const p = projeto(id); return compor(p, p.pedido || '', fase, p.respostas); },
     catalogoMcp(sessao) { return daSessao(sessao) ? { nome: 'estudio', estado: 'conectado', local: true, ferramentas: [{ nome: 'escrever_arquivo', descricao: 'Cria ou edita arquivo textual somente no projeto desta conversa, após aprovação.', parametros: { type: 'object', properties: { caminho: { type: 'string' }, conteudo: { type: 'string' }, shaAnterior: { type: ['string', 'null'] } }, required: ['caminho', 'conteudo', 'shaAnterior'] } }] } : null; },
     confere(args, contexto) {
@@ -460,6 +491,35 @@ export function criarEstudio({ raiz, harness, sistemas = null, memoria = null, s
 export function registrarEstudio(roteador, estudio) {
   roteador.escrita('/api/k/estudio/projeto', corpo => estudio.criarProjeto(corpo));
   roteador.escrita('/api/k/estudio/enviar', (corpo, ctx) => estudio.enviar({ ...corpo, origem: ctx?.origem }));
-  roteador.leitura('/api/k/estudio/projeto', query => estudio.obter(query.get('id')));
+  // a prévia recebe chave HMAC só deste projeto (nunca o token da sessão: o HTML da prévia roda script e pode navegar o próprio frame)
+  roteador.leitura('/api/k/estudio/projeto', query => { const r = estudio.obter(query.get('id')); return roteador.token ? { ...r, chavePrevia: chavePrevia(roteador.token, r.projeto.id) } : r; });
   roteador.leitura('/api/k/estudio/prompt', query => estudio.prompt(query.get('projeto'), query.get('fase') || 'plano').then(prompt => ({ prompt })));
+  roteador.leitura('/api/k/estudio/projetos', () => estudio.listarProjetos()); // Onda 1b · a entrada da tela lista projetos e tipos
+}
+
+// Onda 1b · bytes do arquivo do projeto saem por rota crua própria (o roteador só devolve JSON): o iframe da prévia consome
+// o documento com o CSP de prévia já usado em servidor/artefatos, sem allow-same-origin. Token da sessão
+// só no cabeçalho; o iframe leva `k` = chavePrevia(token, projeto), que não abre nenhuma outra rota.
+export const chavePrevia = (token, projeto) => crypto.createHmac('sha256', token).update(`estudio-previa:${projeto}`).digest('hex');
+
+export function criarRotaArquivo(estudio, { hosts, token }) {
+  const json = (res, status, dado) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(dado)); return true; };
+  return async function atende(req, res) {
+    const url = new URL(req.url, 'http://local');
+    if (url.pathname !== '/api/k/estudio/arquivo') return false;
+    if (!hosts.has(req.headers.host || '')) return json(res, 403, { erro: 'host não permitido' });
+    if (req.method !== 'GET') return json(res, 405, { erro: 'método não permitido' });
+    // token da sessão só pelo cabeçalho; na URL (iframe) vale apenas a chave `k` restrita ao projeto
+    const igual = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+    const projeto = String(url.searchParams.get('projeto') || '');
+    if (!igual(req.headers['x-koema-token'], token) && !igual(url.searchParams.get('k'), chavePrevia(token, projeto))) return json(res, 403, { erro: 'chave ausente ou inválida' });
+    const site = req.headers['sec-fetch-site']; // iframe sandbox vai como same-origin/none; origem estrangeira fica fora
+    if (site && site !== 'same-origin' && site !== 'none') return json(res, 403, { erro: 'origem não permitida' });
+    try {
+      const r = estudio.arquivo(url.searchParams.get('projeto'), url.searchParams.get('caminho'));
+      res.writeHead(200, { 'content-type': r.mime, 'content-security-policy': CSP_PREVIEW, 'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN' });
+      res.end(r.texto); return true;
+    } catch (e) { return json(res, e.status || 500, { erro: e.status ? e.message : 'falha interna' }); }
+  };
 }

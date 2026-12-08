@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { comporSistema, criarEstudio, elegivelOdNext, gateCritica, parserQuestionForm, registrarEstudio, resolverSkill } from '../servidor/estudio/estudio.mjs';
+import { chavePrevia, comporSistema, criarEstudio, criarRotaArquivo, elegivelOdNext, gateCritica, parserQuestionForm, registrarEstudio, resolverSkill } from '../servidor/estudio/estudio.mjs';
 
 const root = fileURLToPath(new URL('../servidor/estudio/od/', import.meta.url));
 const next = (ctx = {}) => comporSistema({ politica: true, cenarioAuto: true, agenteDeFabrica: true, ...ctx });
@@ -221,5 +221,48 @@ test('guardas do projeto, ferramentas de leitura/escrita e rotas do Estúdio', a
   f.api.chamar(aprovado); assert.equal(fs.readFileSync(path.join(f.dir, 'estudio', 'projetos', id, 'index.html'), 'utf8'), '<h1>oi</h1>');
   assert.ok(f.api.tools.estudio_listar); assert.ok(f.api.tools.estudio_ler_arquivo);
   const rotas = []; registrarEstudio({ escrita: p => rotas.push(`POST ${p}`), leitura: p => rotas.push(`GET ${p}`) }, f.api);
-  assert.deepEqual(rotas, ['POST /api/k/estudio/projeto', 'POST /api/k/estudio/enviar', 'GET /api/k/estudio/projeto', 'GET /api/k/estudio/prompt']);
+  assert.deepEqual(rotas, ['POST /api/k/estudio/projeto', 'POST /api/k/estudio/enviar', 'GET /api/k/estudio/projeto', 'GET /api/k/estudio/prompt', 'GET /api/k/estudio/projetos']);
+});
+
+// ── Onda 1b · a entrada da tela lista projetos com os tipos do motor; a prévia lê arquivo por rota crua com as guardas de alvo.
+test('Onda 1b · listarProjetos traz projetos (sem sessão) e os tipos com nome em português', async t => {
+  const f = fixture(t);
+  f.api.criarProjeto({ nome: 'Um', kind: 'ppt' });
+  f.api.criarProjeto({ nome: 'Dois', kind: 'prototype' });
+  const r = f.api.listarProjetos();
+  assert.deepEqual(r.projetos.map((p) => p.nome).sort(), ['Dois', 'Um']);
+  assert.ok(r.projetos.every((p) => p.sessao === undefined && p.id && p.fase));
+  const tipos = Object.fromEntries(r.tipos.map((x) => [x.id, x.nome]));
+  for (const kind of ['prototype', 'ppt', 'marketing', 'hyperframes', 'discovery', 'document', 'image', 'video', 'audio', 'live-artifact', 'motion', 'web-clone', 'webgl']) assert.ok(tipos[kind]?.length > 0, kind);
+  assert.equal(tipos.prototype, 'Protótipo de interface');
+});
+
+test('Onda 1b · GET estudio/arquivo serve o projeto com o CSP de prévia; caminho fora do projeto é recusado', async t => {
+  const f = fixture(t); const { id, sessao } = f.api.criarProjeto({ nome: 'Prévia' });
+  f.api.chamar(f.api.confere({ ferramenta: 'escrever_arquivo', argumentos: { caminho: 'index.html', conteudo: '<h1>oi</h1>', shaAnterior: null } }, { sessao }));
+  const TOKEN = 'a'.repeat(64), rota = criarRotaArquivo(f.api, { hosts: new Set(['127.0.0.1:9']), token: TOKEN });
+  const pede = async (query, cabecalhos = {}) => {
+    const res = await new Promise((resolve) => {
+      const caixa = { status: 0, cab: {}, corpo: '', writeHead(s, c) { this.status = s; Object.assign(this.cab, c); }, end(txt) { this.corpo = txt ?? ''; resolve(this); } };
+      void rota({ method: 'GET', url: `/api/k/estudio/arquivo?${query}`, headers: { host: '127.0.0.1:9', ...cabecalhos } }, caixa).then(() => resolve(caixa));
+    });
+    return res;
+  };
+  const K = chavePrevia(TOKEN, id), okQuery = `projeto=${id}&caminho=index.html&k=${K}`;
+  const servido = await pede(okQuery);
+  assert.equal(servido.status, 200); assert.equal(servido.corpo, '<h1>oi</h1>');
+  assert.match(servido.cab['content-type'], /^text\/html/);
+  assert.equal(servido.cab['content-security-policy'], (await import('../servidor/artefatos/previa.mjs')).CSP_PREVIEW);
+  // caminho fora do projeto = recusa (a mesma guarda `alvo` das ferramentas)
+  assert.equal((await pede(`projeto=${id}&caminho=../fora.html&k=${K}`)).status, 403);
+  assert.equal((await pede(`projeto=${id}&caminho=/tmp/fora.html&k=${K}`)).status, 403);
+  assert.equal((await pede(`projeto=${id}&caminho=x.png&k=${K}`)).status, 415);
+  assert.equal((await pede(`projeto=${id}&caminho=nao-existe.html&k=${K}`)).status, 404);
+  assert.equal((await pede(`projeto=${id}&caminho=index.html`)).status, 403); // sem chave
+  assert.equal((await pede(`projeto=${id}&caminho=index.html&kt=${TOKEN}`)).status, 403); // token da sessão na URL não vale mais
+  assert.equal((await pede(`projeto=${id}&caminho=index.html&k=${chavePrevia(TOKEN, 'outro')}`)).status, 403); // chave de outro projeto
+  assert.equal((await pede(okQuery, { 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal((await pede(okQuery, { 'sec-fetch-site': 'none' })).status, 200);
+  assert.equal((await pede(`projeto=${id}&caminho=index.html`, { 'x-koema-token': TOKEN })).status, 200); // token pelo cabeçalho também vale
+  assert.equal(await rota({ method: 'GET', url: '/api/k/estudio/outro', headers: { host: '127.0.0.1:9' } }, {}), false); // rota de outra área não é daqui
 });

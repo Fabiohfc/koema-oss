@@ -24,7 +24,7 @@ import { criarRoteador, registrar, padroes as padroesOnda1 } from './onda1/rotas
 import { ferramentaPlanilha } from './onda1/planilha.mjs';
 import { criarClienteMcp, registrarClienteMcp, registrarClienteMcp19d } from './mcp/cliente.mjs';
 import { criarAgenteOpenDesign, registrarAgenteOpenDesign } from './criar/agente_opendesign.mjs';
-import { criarEstudio, registrarEstudio } from './estudio/estudio.mjs';
+import { criarEstudio, registrarEstudio, criarRotaArquivo } from './estudio/estudio.mjs';
 import { criarSistemas } from './design/sistemas.mjs';
 import { ligarAgenteOpenBot, PORTA_AGENTE_OPENBOT } from './criar/agente_openbot.mjs';
 import { criarMemoriaOrigem, registrarMemoriaOrigem, propostasNaBusca } from './memoria_origem.mjs';
@@ -1256,6 +1256,8 @@ const ESTUDIO = criarEstudio({
   enviar: (sessao, pedido, origem) => HARNESS.enviar(sessao, pedido, origem),
 });
 registrarEstudio(ONDA2, ESTUDIO);
+// Onda 1b: os bytes do arquivo do projeto (prévia em iframe) saem por rota crua; o roteador só devolve JSON.
+const ESTUDIO_ARQUIVO = criarRotaArquivo(ESTUDIO, { hosts: ONDA2.hosts, token: ONDA2.token });
 // OpenBot: a Koema vira coworker AG-UI só depois que o dono liga a integração na aba OpenBot (cria ~/.koema/openbot); antes, nenhuma porta.
 const PASTA_OPENBOT = path.join(HOME, '.koema', 'openbot-nl'); // mesma pasta que electron/openbot-runtime.ts lê o token (teste em electron/openbot.test.ts)
 let AGENTE_OPENBOT = null;
@@ -2511,6 +2513,8 @@ export const servidor = http.createServer(async (req, res) => {
       if (!PREVIEW_ARTEFATOS._validaChave(req, url)) return json(res, 403, { erro: 'chave de preview inválida' });
       if (await PREVIEW_ARTEFATOS.atende(req, res)) return;
     }
+    // Onda 1b: prévia do Estúdio antes do portão da API, como a dos artefatos: a rota confere host, origem e a própria chave por projeto
+    if (url.pathname === '/api/k/estudio/arquivo' && await ESTUDIO_ARQUIVO(req, res)) return;
     if (url.pathname === ROTA_IDENTIDADE) { // r24 (B): aperto de mão, sem token (só versão e id da partida); Host já conferido acima
       if (req.method !== 'GET') return json(res, 405, { erro: 'método não permitido' });
       res.writeHead(200, { ...CABECALHOS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return res.end(JSON.stringify(IDENTIDADE));

@@ -265,6 +265,7 @@ function Resposta({ t, no, h, ctx, ultima, versoes, cadeia }: { t: Turno; no?: N
 }
 
 // ── Cartão de aprovação: o texto exato do que será feito, quatro respostas e o prazo. "Sempre" mostra o texto da regra antes de criar.
+// Onda 1b: exportado para reuso — o Estúdio (criar/Estudio.tsx) mostra o MESMO cartão da gravação, com a mesma confirmação forte.
 const O_QUE: Record<string, string> = { gravar_arquivo: 'gravar um arquivo', executar_rotina: 'executar rotina local', criar_frente_tarefa: 'criar frente e próxima tarefa', criar_pendencia: 'criar uma pendência no quadro', propor_memoria: 'propor uma memória',
     editar_arquivo: 'editar um arquivo', mover_arquivo: 'mover um arquivo', terminal_enviar: 'escrever num terminal do app', terminal_abrir: 'abrir um terminal', rodar_comando: 'rodar um comando na caixa de areia' };
 const ROTULO: Record<string, string> = { negar: 'Negar', uma_vez: 'Uma vez', sessao: 'Nesta sessão', sempre: 'Sempre' };
@@ -275,7 +276,7 @@ const CLASSE_ROTULO: Record<string, string> = { ler: 'Leitura', gravar_aqui: 'Gr
  *  que é o que a resposta ao cartão confirma, fica inteiro logo abaixo, dobrado. */
 const semCodigos = (t: string) => t.replace(/ · sha256 [a-f0-9]{64}/g, '').replace(/ \(origem: [\w-]+\)/g, '').replace(/\(origem: [\w-]+; /g, '(');
 type CfgRegra = { alcance: 'arquivo' | 'pasta'; pasta: string; validadeMs: number; tetoDia: number };
-function CartaoAprovacao({ a, h }: { a: Aprovacao; h: Proj }) {
+export function CartaoAprovacao({ a, h }: { a: Aprovacao; h: Proj }) {
     const agora = useAgora(1000), resta = Math.max(0, a.expira - agora), cartao = useRef<HTMLElement>(null);
     const caminho = String((h.chamadas.find((c) => c.turno === a.turno && c.call_id === a.call_id)?.args as { caminho?: string } | undefined)?.caminho || ''), partes = caminho.split('/').slice(0, -1);
     const pastas = partes.map((_, i) => partes.slice(0, i + 1).join('/')), arquivo = a.ferramenta === 'gravar_arquivo';

@@ -77,6 +77,10 @@ http.createServer(async (req, res) => {
   if (rc) return sse(res, [fim('Não tenho como rodar comando aqui: a caixa de areia está desligada. (motor simulado)')]);
   const hab = /habilidade ([a-z0-9][\w.-]*)/.exec(pedido)?.[1];
   if (hab && tem.has('habilidade_ler')) return sse(res, [chama(0, 'habilidade_ler', { nome: hab })]);
+  // Onda 1b (Estúdio): o pedido leva a palavra "estúdio". O turno pede a gravação pelo cartão MCP estudio/escrever_arquivo;
+  // depois do resultado da ferramenta a resposta sai pela regra geral de `voltou` ("Feito: 1 de 1 chamadas…").
+  if (/est[úu]dio/.test(pedido) && tem.has('mcp_chamar')) return sse(res, [chama(0, 'mcp_chamar', { servidor: 'estudio', ferramenta: 'escrever_arquivo',
+    argumentos: { caminho: 'index.html', conteudo: '<!doctype html>\n<html lang="pt-BR"><head><meta charset="utf-8"><title>Estúdio de Ensaio</title></head><body><main><h1>Estúdio de Ensaio</h1><p>Gravado pelo Estúdio nativo.</p></main></body></html>\n', shaAnterior: null } })]);
   // Onda modelos (item 8): planilha anexada. O nome do arquivo vem escrito no pedido (algo.xlsx ou algo.csv).
   // Onda ação (item 6): "proponha memória <título>" pede a escrita `propor_memoria` (cartão)
   const pmem = /proponha mem[oó]ria (.+)/.exec(pedido);
