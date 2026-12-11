@@ -65,6 +65,7 @@ const PROGRAMAS_VISTOS = [
 // Sem conta nenhuma: serviço público gratuito, compatível com OpenAI, sem chave (medido 11/12). Cadastro sem chave = sem cofre (no navegador não há).
 // shortcut: serviço de terceiro sem garantia de vida útil; se cair, trocar por outro gratuito aqui.
 const GRATIS = Object.freeze({ nome: 'Modelo grátis (Pollinations)', tipo: 'local', base: 'https://text.pollinations.ai/openai', modelo: 'openai-fast' });
+const NOMES_CONTA = Object.freeze({ claude: 'Claude', agy: 'Antigravity (conta Google)', codex: 'Codex (conta ChatGPT)', gemini: 'Gemini' });
 const NOME_SO = { linux: 'Linux', win32: 'Windows', darwin: 'macOS' };
 
 export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinaturas = null, novaSessao, lerMaquina, achar, terminal = () => null, llm = null, precisaPorModo = false, dados, raizTrabalho, areaTrabalho = null,
@@ -278,7 +279,28 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   }
   const semClaude = () => ({ estado: 'sem_claude', texto: TEXTO_SEM_CLAUDE, ...(CLAUDE_CODE_SITE_OFICIAL ? { endereco: CLAUDE_CODE_SITE_OFICIAL } : {}) });
   function encerraLogin() { try { login?.p?.kill?.(); } catch { /* já tinha saído */ } clearTimeout(login?.timer); }
-  const automatico = () => umPorVez(automaticoSemFila);
+  // Primeira tela: TUDO que dá para usar nesta máquina, não só Claude (pedido 11/12): conta instalada, motor local respondendo e o grátis.
+  async function opcoes() {
+    const [contas, locais] = await Promise.all([fontes.listar().then((l) => l?.contas || []).catch(() => []), Promise.all(candidatos().map(sondar))]);
+    return [
+      ...contas.filter((k) => k.instalado && k.suportado !== false && Object.hasOwn(NOMES_CONTA, k.id)).map((k) => ({ id: `conta:${k.id}`, nome: NOMES_CONTA[k.id], tipo: 'conta', logado: k.estado === 'logado' })),
+      ...locais.filter((l) => l?.modelos?.length).map((l) => ({ id: `local:${l.id}`, nome: l.nome, tipo: 'local' })),
+      { id: 'gratis', nome: GRATIS.nome, tipo: 'gratis' },
+    ];
+  }
+  const automatico = () => umPorVez(async () => { const r = await automaticoSemFila(); return r?.estado === 'precisa_entrar' || r?.estado === 'sem_claude' ? { ...r, opcoes: await opcoes() } : r; });
+  // A pessoa escolheu uma opção da lista. Conta sem login: o teste falha e a frase diz como entrar pelo próprio programa.
+  async function escolher(c = {}) {
+    const id = String(c.id ?? '');
+    if (ler().concluida) recusa(409, 'O primeiro uso já foi concluído: troque o modelo em Configurações › Modelos e contas.');
+    if (id === 'gratis') return gratis();
+    if (id === 'conta:claude') return entrar();
+    const m = /^conta:(agy|codex|gemini)$/.exec(id);
+    if (m) { const r = await umPorVez(() => configurar(m[1], NOMES_CONTA[m[1]])); return r.estado === 'pronto' ? r : { ...r, frase: `${NOMES_CONTA[m[1]]} não respondeu. Se ainda não entrou na conta, abra o terminal, digite ${m[1]}, entre e clique de novo aqui. (${r.frase || 'sem detalhe'})` }; }
+    const l = /^local:([\w-]{1,40})$/.exec(id);
+    if (l) return umPorVez(() => configurar('local', 'motor local', () => usarLocal({ id: l[1] })));
+    recusa(400, 'opção desconhecida');
+  }
   // r23 · cópia de segurança datada de um ~/.koema que já exista, ANTES de qualquer alteração do primeiro uso. Fica ao lado (nunca dentro) e nunca é apagada.
   // Só roda uma vez (registrada em primeira.json). Se não der para copiar, o primeiro uso PARA com erro claro: nada foi alterado.
   function copiaDeSeguranca() {
@@ -431,7 +453,7 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   }
 
   return {
-    precisa, automatico, entrar, gratis, padraoPara, comPadrao, motorDaConta, ativoPadrao, computador, usarLocal, usarChave, usarConta, baixar, testar, padroes, resumoDia, concluir, consentimento, consentir, sondarEndereco, definirNome,
+    precisa, automatico, entrar, gratis, escolher, padraoPara, comPadrao, motorDaConta, ativoPadrao, computador, usarLocal, usarChave, usarConta, baixar, testar, padroes, resumoDia, concluir, consentimento, consentir, sondarEndereco, definirNome,
     motor: () => ler().motor ?? null,
     /** Onda 29b (conserto 3): o nome que a pessoa pediu no guia, para `identidade.mjs` colar na conversa de verdade. */
     nome: () => ler().nome ?? null,
@@ -451,6 +473,7 @@ export function registrar(roteador, primeira) {
   roteador.escrita(`${P}/automatico`, () => primeira.automatico()); // escreve (configura o app e consente): nunca por GET
   roteador.escrita(`${P}/motor/conta/entrar`, () => primeira.entrar());
   roteador.escrita(`${P}/motor/gratis`, (c) => primeira.gratis(c));
+  roteador.escrita(`${P}/motor/escolher`, (c) => primeira.escolher(c));
   roteador.leitura(`${P}/padroes`, () => primeira.padroes());
   roteador.leitura(`${P}/baixando`, () => ({ baixando: primeira.baixando() }));
   roteador.leitura(`${P}/consentimento`, (q) => primeira.consentimento(q.get('sessao')));
