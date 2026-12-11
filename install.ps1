@@ -80,6 +80,8 @@ icacls $area /inheritance:r /grant "${env:USERNAME}:(OI)(CI)F" /grant '*S-1-5-18
 
 # 5. A Koema.
 Passo 'Koema'
+# Reinstalar por cima: fecha a Koema aberta (servidor node desta pasta), senão o servidor velho segue no ar e o atalho só reabre a tela.
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*$destino*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 if ($comGit -and (Test-Path (Join-Path $destino '.git'))) { git -C $destino pull --ff-only }
 elseif ($comGit -and -not (Test-Path $destino)) { git clone --depth 1 -b $ramo $fonte $destino }
 else {
