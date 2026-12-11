@@ -16,6 +16,8 @@ import { criarConsulta } from './consulta';
 type Fase = 'conferindo' | 'precisa_entrar' | 'esperando' | 'sem_claude' | 'erro';
 interface Opcao { id: string; nome: string; tipo: 'conta' | 'local' | 'gratis'; logado?: boolean }
 interface Resposta { estado: 'pronto' | Fase; sessao?: string; texto?: string; endereco?: string; erro?: string; frase?: string; opcoes?: Opcao[] }
+// Servidor que não mandou a lista (versão antiga ainda no ar, caso real 11/12): a tela nunca fica sem botão.
+const RESERVA: Opcao[] = [{ id: 'conta:claude', nome: 'Claude', tipo: 'conta' }, { id: 'gratis', nome: 'grátis', tipo: 'gratis' }];
 const sobre = (o: Opcao) => o.tipo === 'gratis' ? 'Sem cadastro. O que você escrever sai deste computador.' : o.tipo === 'local' ? 'Roda neste computador, sem mandar nada para fora.' : o.id === 'conta:claude' && !o.logado ? 'Abro o login no navegador; entre e volte para cá.' : 'Usa a conta já instalada neste computador.';
 const A_CADA_MS = 4000; // sem_claude e esperando: nova checagem sozinha
 
@@ -75,7 +77,7 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
         } catch (x) { setErro(erroLegivel(x)); } finally { setOcupado(false); }
     };
     const escolha = <>
-        <div className="grid gap-2" role="list">{opcoes.map((o) => <button key={o.id} role="listitem" data-opcao={o.id} disabled={ocupado} onClick={() => void escolher(o)}
+        <div className="grid gap-2" role="list">{(opcoes.length ? opcoes : RESERVA).map((o) => <button key={o.id} role="listitem" data-opcao={o.id} disabled={ocupado} onClick={() => void escolher(o)}
             className="k-card text-left !py-3 hover:bg-koema-line/[0.06] disabled:opacity-50"><span className="block font-semibold text-koema-text">{o.tipo === 'gratis' ? 'Usar grátis, sem conta' : o.nome}</span><span className="k-meta">{sobre(o)}</span></button>)}</div>
         {ocupado && <p className="k-meta flex items-center gap-2" role="status"><Loader2 size={14} className="animate-spin" aria-hidden="true" />Configurando e testando…</p>}
         {erro && <p role="alert" className="text-k-sm text-koema-danger break-words">{erro}</p>}

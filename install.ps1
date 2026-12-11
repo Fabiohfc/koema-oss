@@ -82,6 +82,9 @@ icacls $area /inheritance:r /grant "${env:USERNAME}:(OI)(CI)F" /grant '*S-1-5-18
 Passo 'Koema'
 # Reinstalar por cima: fecha a Koema aberta (servidor node desta pasta), senão o servidor velho segue no ar e o atalho só reabre a tela.
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*$destino*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# A linha de comando pode vir em outro formato (caminho curto, sem permissão de leitura): fecha também quem escuta na porta da Koema. Caso real 11/12.
+$porta = if ($env:KOEMA_UI_PORT) { [int]$env:KOEMA_UI_PORT } else { 3030 }
+Get-NetTCPConnection -LocalPort $porta -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'node') { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
 if ($comGit -and (Test-Path (Join-Path $destino '.git'))) { git -C $destino pull --ff-only }
 elseif ($comGit -and -not (Test-Path $destino)) { git clone --depth 1 -b $ramo $fonte $destino }
 else {
