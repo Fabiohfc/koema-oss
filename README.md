@@ -31,6 +31,13 @@
 
 **Koema é uma assistente pessoal que mora no seu computador.** O servidor escuta só em `127.0.0.1`, e toda ação que escreve, apaga ou envia passa por um **cartão de aprovação** que mostra o comando exato. O modelo de linguagem é um motor trocável: modelo local, assinatura (Claude Code, Codex e outros CLIs) ou qualquer API compatível. A identidade e a memória ficam do lado dela, em arquivos Markdown que qualquer superfície lê.
 
+## Instalar em 2 minutos
+
+- **Windows:** baixe o [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd) e dê dois cliques. Se o Windows avisar, clique em **Mais informações › Executar assim mesmo**. Não pede administrador.
+- **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh | bash` (precisa de Node.js 22+ e git).
+
+A Koema abre no navegador. Na primeira tela, escolha: **entrar com a sua conta Claude**, se tiver, ou **"Usar grátis, sem conta"**, que liga um modelo gratuito da internet sem cadastro. Dá para trocar depois em Configurações › Modelos e contas. Detalhes em [Começo rápido](#começo-rápido).
+
 ## Quem é a Koema
 
 O nome vem do tupi antigo *coema*, grafado com K. Tem dois sentidos, e os dois explicam quem ela é:

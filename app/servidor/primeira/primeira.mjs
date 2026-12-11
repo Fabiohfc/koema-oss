@@ -20,7 +20,7 @@ import { motorAssinatura } from '../assinaturas/motor.mjs';
 export const PASSOS = Object.freeze(['boas-vindas', 'computador', 'memorias', 'motor', 'teste', 'padroes', 'tarefa', 'pronto']);
 // r23 · endereço oficial de instalação do Claude Code. A CONFIRMAR PELO FÁBIO: enquanto for '' a tela mostra só o texto, sem link (nenhum endereço inventado).
 export const CLAUDE_CODE_SITE_OFICIAL = '';
-export const TEXTO_SEM_CLAUDE = 'O Claude Code não foi encontrado neste computador. Peça a instalação ao TI ou instale pelo site oficial da Anthropic.';
+export const TEXTO_SEM_CLAUDE = 'O Claude Code não foi encontrado neste computador. Para usar a sua conta Claude, instale pelo site oficial da Anthropic; ou comece agora, grátis e sem cadastro.';
 const TEMPO_LOGIN_MS = 5 * 60_000;
 // Variável de ambiente com cara de segredo nunca vai para o programa de login (além de tudo que é KOEMA_*).
 const PARECE_SEGREDO = /token|secret|passw|api[_-]?key|credential|private[_-]?key|session|auth|cookie|bearer|_key$/i;

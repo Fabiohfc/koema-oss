@@ -197,13 +197,13 @@ test('r23 · (b) estado de login ilegível também oferece o botão de entrar', 
   const { p, w } = mundo({ claude: 'desconhecido' });
   w.motivo = 'Não consegui conferir o login. Confira a conta no Terminal.';
   assert.deepEqual(await p.automatico(), { estado: 'precisa_entrar', texto: w.motivo });
-  assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /texto \|\| 'Falta só entrar na sua conta Claude/);
+  assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /texto \|\| 'Como você quer conversar comigo\?'/);
 });
 
 test('r23 · (c) Claude Code NÃO instalado: aviso claro, nada instalado, sem login; volta a detectar sozinho', async () => {
   const { p, w } = mundo({ claude: 'ausente' });
   const a = await p.automatico();
-  assert.equal(a.estado, 'sem_claude'); assert.match(a.texto, /O Claude Code não foi encontrado neste computador\. Peça a instalação ao TI ou instale pelo site oficial da Anthropic/);
+  assert.equal(a.estado, 'sem_claude'); assert.match(a.texto, /O Claude Code não foi encontrado neste computador\. Para usar a sua conta Claude, instale pelo site oficial da Anthropic; ou comece agora, grátis e sem cadastro/);
   assert.ok(!('endereco' in a) || a.endereco === CLAUDE_CODE_SITE_OFICIAL);
   await assert.rejects(p.entrar(), (e) => e.status === 404 || e.status === 409);
   assert.equal(w.spawns.length, 0, 'nunca roda nada para instalar');

@@ -65,10 +65,6 @@ if (-not (Tem 'claude')) { Pare 'o Claude Code não ficou instalado (veja a mens
 NoPathDoUsuario $bin
 Write-Host "  ok: $(claude --version)"
 
-# 3b. Gemini CLI: quem só tem conta Google entra por ele (o app usa a conta que estiver logada). Falha aqui não para a instalação.
-Passo 'Gemini CLI'
-if (-not (Tem 'gemini')) { & (Join-Path (Split-Path $node) 'npm.cmd') install -g @google/gemini-cli --no-audit --no-fund --loglevel=error }
-if (Tem 'gemini') { Write-Host '  ok: para usar com a conta Google, abra "gemini" uma vez e entre' } else { Write-Host '  não instalou (siga com a conta Claude)' }
 
 # 4. Pasta de trabalho das conversas por assinatura: fora da home e só sua (o app recusa pasta dentro da home).
 $area = Join-Path ($env:SystemDrive + '\') "KoemaArea\$env:USERNAME"
@@ -116,5 +112,5 @@ Write-Host '  ok: Área de Trabalho e Menu Iniciar (para a barra de tarefas: Ini
 
 Passo 'Abrindo a Koema'
 if (-not $env:KOEMA_SEM_ABRIR) { Start-Process "$env:WINDIR\System32\wscript.exe" "`"$vbs`"" }
-Write-Host "`nPronto. Na Koema, clique em ""Entrar com a conta Claude"" e entre com a sua conta." -ForegroundColor Green
+Write-Host "`nPronto. A Koema abriu no navegador: entre com a sua conta Claude ou clique em ""Usar grátis, sem conta""." -ForegroundColor Green
 Write-Host 'Das próximas vezes, abra pelo atalho Koema.'
