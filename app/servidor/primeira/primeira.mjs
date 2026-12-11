@@ -45,6 +45,9 @@ export const PROVEDORES = Object.freeze({
   anthropic: { nome: 'Anthropic (Claude)', protocolo: 'anthropic', base: 'https://api.anthropic.com/v1' },
   openai: { nome: 'OpenAI', protocolo: 'openai', base: 'https://api.openai.com/v1' },
   outro: { nome: 'Outro serviço compatível com OpenAI', protocolo: 'openai', base: null },
+  // Sem conta nenhuma: serviço público gratuito, compatível com OpenAI, que não pede chave (medido 11/12: responde sem cadastro).
+  // shortcut: serviço de terceiro sem garantia de vida útil; se cair, trocar por outro gratuito aqui.
+  gratis: { nome: 'Modelo grátis (Pollinations)', protocolo: 'openai', base: 'https://text.pollinations.ai/openai' },
 });
 // Onda 29b (consertos): nada de nome técnico cru na tela — cada item diz o que PERMITE fazer, em linguagem de gente; o
 // nome técnico (ex. "tmux", "Git") só aparece atrás de "Detalhe técnico" na tela, nunca na frase principal.
@@ -309,18 +312,21 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
     return configurar('claude', 'Claude');
   }
   // Conta pronta → cópia de segurança, motor, teste de ponta a ponta e conclusão.
-  async function configurar(id, nome) {
+  async function configurar(id, nome, ligar = () => usarConta({ id })) {
     try {
       try { copiaDeSeguranca(); } catch (e) { return { estado: 'erro', frase: `Não consegui fazer a cópia de segurança dos seus dados antes de configurar (${String(e?.code || e?.message || e).slice(0, 80)}). Nada foi alterado. Libere espaço em disco e tente de novo.` }; }
       // GANCHO r24: aqui o primeiro uso chamará o reconhecimento completo do que a pessoa já tem (agentes, memórias, skills e MCP de outros harness, com IA). Não entra na r23.
       if (reconhecer) await reconhecer({ casa, copia: ler().copia_seguranca });
-      await usarConta({ id });
+      await ligar();
       const { teste } = await testar();
       if (!teste?.ok) return { estado: 'erro', frase: teste?.frase || `O teste da conta ${nome} não passou.` };
       const r = concluir({});
       return { estado: 'pronto', sessao: r.sessao, pasta: r.pasta };
-    } catch (e) { return { estado: 'erro', frase: String(e?.message || e).slice(0, 240) }; }
+    } catch (e) { if (e?.status === 428) throw e; return { estado: 'erro', frase: String(e?.message || e).slice(0, 240) }; } // 428: a tela pede o sim e repete
   }
+  // Botão "Usar grátis, sem conta": quem não tem conta de IA nenhuma entra pelo serviço gratuito (a tela confirma que a conversa sai da máquina).
+  const chaveGratis = 'sem-chave-gratis'; // o serviço não pede chave; o cadastro de fontes exige uma, e esta não é segredo
+  const gratis = (c = {}) => umPorVez(() => configurar('gratis', 'grátis', () => usarChave({ provedor: 'gratis', chave: chaveGratis, modelo: 'openai-fast', confirmacao: c.confirmacao })));
   // Sem Claude logado: quem só tem Gemini (ou Codex) já instalado e logado entra sozinho, sem tela de login do Claude.
   // shortcut: cada conta alternativa é testada uma vez por processo (o teste abre o programa); reabrir o app tenta de novo.
   const tentadas = new Set();
@@ -420,7 +426,7 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   }
 
   return {
-    precisa, automatico, entrar, padraoPara, comPadrao, motorDaConta, ativoPadrao, computador, usarLocal, usarChave, usarConta, baixar, testar, padroes, resumoDia, concluir, consentimento, consentir, sondarEndereco, definirNome,
+    precisa, automatico, entrar, gratis, padraoPara, comPadrao, motorDaConta, ativoPadrao, computador, usarLocal, usarChave, usarConta, baixar, testar, padroes, resumoDia, concluir, consentimento, consentir, sondarEndereco, definirNome,
     motor: () => ler().motor ?? null,
     /** Onda 29b (conserto 3): o nome que a pessoa pediu no guia, para `identidade.mjs` colar na conversa de verdade. */
     nome: () => ler().nome ?? null,
@@ -439,6 +445,7 @@ export function registrar(roteador, primeira) {
   roteador.leitura(`${P}/computador`, () => primeira.computador());
   roteador.escrita(`${P}/automatico`, () => primeira.automatico()); // escreve (configura o app e consente): nunca por GET
   roteador.escrita(`${P}/motor/conta/entrar`, () => primeira.entrar());
+  roteador.escrita(`${P}/motor/gratis`, (c) => primeira.gratis(c));
   roteador.leitura(`${P}/padroes`, () => primeira.padroes());
   roteador.leitura(`${P}/baixando`, () => ({ baixando: primeira.baixando() }));
   roteador.leitura(`${P}/consentimento`, (q) => primeira.consentimento(q.get('sessao')));

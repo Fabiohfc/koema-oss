@@ -8,8 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import Avatar from '../agentes/Avatar';
-import { manda, erroLegivel } from '../api';
-import { Avisos, Dialogo } from '../kit';
+import { manda, doisTempos, erroLegivel } from '../api';
+import { Avisos, Dialogo, confirma } from '../kit';
 import { estadoJanela, BotoesJanela } from '../janela';
 import type { EstadoPrimeira } from './api';
 import { criarConsulta } from './consulta';
@@ -52,6 +52,17 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
         try { const r = await manda<Resposta>('o2/primeira/motor/conta/entrar', {}); if (r.estado === 'pronto' && r.sessao) { aoConcluir(r.sessao); return; } setFase(r.estado === 'esperando' ? 'esperando' : 'precisa_entrar'); if (r.erro) setErro(r.erro); }
         catch (x) { setErro(erroLegivel(x)); } finally { setOcupado(false); }
     };
+    // Sem conta de IA nenhuma: modelo grátis na internet. A tela mostra o resumo do servidor (a conversa sai da máquina) e só segue com o sim.
+    const usarGratis = async () => {
+        setOcupado(true); setErro(''); consulta.current.invalida();
+        try {
+            const r = await doisTempos<Resposta>('o2/primeira/motor/gratis', {}, (resumo) => confirma({ titulo: 'Usar o modelo grátis?', linhas: resumo.split('\n'), rotulo: 'Usar grátis' }));
+            if (!r) return;
+            if (r.estado === 'pronto' && r.sessao) { aoConcluir(r.sessao); return; }
+            setFase('erro'); setTexto(r.frase || ''); if (r.erro) setErro(r.erro);
+        } catch (x) { setErro(erroLegivel(x)); } finally { setOcupado(false); }
+    };
+    const botaoGratis = <button className="k-btn" data-gratis disabled={ocupado} onClick={() => void usarGratis()}>Usar grátis, sem conta</button>;
     const tentarDeNovo = () => { setFase('conferindo'); setErro(''); void confere(true); };
 
     return <div data-primeira={fase} className="h-screen flex flex-col bg-koema-bg text-k-md">
@@ -67,7 +78,8 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
                 {fase === 'precisa_entrar' && <>
                     <Fala estado="esperando"><p className="font-semibold">{texto || 'Falta só entrar na sua conta Claude.'}</p>
                         <p>Vou abrir a página de login no seu navegador. Entre com a sua conta e volte para cá: eu percebo sozinha.</p></Fala>
-                    <div className="flex justify-end"><button className="k-btn k-btn-primary" data-entrar disabled={ocupado} onClick={() => void entrar()}>{ocupado ? 'Abrindo…' : 'Entrar com a conta Claude'}</button></div>
+                    <p className="k-meta">Não tem conta Claude? Dá para começar com um modelo grátis da internet, sem cadastro.</p>
+                    <div className="flex justify-end gap-2">{botaoGratis}<button className="k-btn k-btn-primary" data-entrar disabled={ocupado} onClick={() => void entrar()}>{ocupado ? 'Abrindo…' : 'Entrar com a conta Claude'}</button></div>
                     {erro && <p role="alert" className="text-k-sm text-koema-danger break-words">{erro}</p>}
                 </>}
                 {fase === 'esperando' && <>
@@ -78,7 +90,7 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
                     <Fala estado="esperando"><p className="font-semibold" data-sem-claude>{texto || 'O Claude Code não foi encontrado neste computador. Peça a instalação ao TI ou instale pelo site oficial da Anthropic.'}</p>
                         {endereco && <p><a className="k-btn inline-flex" href={endereco} target="_blank" rel="noreferrer">Abrir o site oficial</a></p>}
                         <p className="k-meta">Assim que o Claude Code estiver instalado, eu percebo sozinha.</p></Fala>
-                    <div className="flex justify-end"><button className="k-btn k-btn-primary" onClick={tentarDeNovo}>Já instalei</button></div>
+                    <div className="flex justify-end gap-2">{botaoGratis}<button className="k-btn k-btn-primary" onClick={tentarDeNovo}>Já instalei</button></div>
                 </>}
                 {fase === 'erro' && <>
                     <Fala><p className="font-semibold">Não consegui terminar a configuração.</p>{(texto || erro) && <p className="break-words">{texto || erro}</p>}</Fala>
