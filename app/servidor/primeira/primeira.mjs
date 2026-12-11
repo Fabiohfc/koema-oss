@@ -295,6 +295,7 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   async function automaticoSemFila() {
     if (ler().concluida === true) return { estado: 'pronto' };
     const c = await contaClaude();
+    if (c?.estado !== 'logado' && !(login && !login.fim)) { const r = await outraConta(); if (r) return r; }
     if (!c) return semClaude();
     if (login && !login.fim && agora() - login.inicio > TEMPO_LOGIN_MS) { encerraLogin(); login.fim = 'tempo'; }
     if (c.estado !== 'logado') {
@@ -305,16 +306,34 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
     }
     if (login && !login.fim) encerraLogin();
     login = null;
+    return configurar('claude', 'Claude');
+  }
+  // Conta pronta → cópia de segurança, motor, teste de ponta a ponta e conclusão.
+  async function configurar(id, nome) {
     try {
       try { copiaDeSeguranca(); } catch (e) { return { estado: 'erro', frase: `Não consegui fazer a cópia de segurança dos seus dados antes de configurar (${String(e?.code || e?.message || e).slice(0, 80)}). Nada foi alterado. Libere espaço em disco e tente de novo.` }; }
       // GANCHO r24: aqui o primeiro uso chamará o reconhecimento completo do que a pessoa já tem (agentes, memórias, skills e MCP de outros harness, com IA). Não entra na r23.
       if (reconhecer) await reconhecer({ casa, copia: ler().copia_seguranca });
-      await usarConta({ id: 'claude' });
+      await usarConta({ id });
       const { teste } = await testar();
-      if (!teste?.ok) return { estado: 'erro', frase: teste?.frase || 'O teste da conta Claude não passou.' };
+      if (!teste?.ok) return { estado: 'erro', frase: teste?.frase || `O teste da conta ${nome} não passou.` };
       const r = concluir({});
       return { estado: 'pronto', sessao: r.sessao, pasta: r.pasta };
     } catch (e) { return { estado: 'erro', frase: String(e?.message || e).slice(0, 240) }; }
+  }
+  // Sem Claude logado: quem só tem Gemini (ou Codex) já instalado e logado entra sozinho, sem tela de login do Claude.
+  // shortcut: cada conta alternativa é testada uma vez por processo (o teste abre o programa); reabrir o app tenta de novo.
+  const tentadas = new Set();
+  async function outraConta() {
+    const contas = (await fontes.listar().catch(() => null))?.contas || [];
+    for (const [id, nome] of [['gemini', 'Gemini'], ['codex', 'Codex']]) {
+      if (tentadas.has(id) || !contas.some((k) => k.id === id && k.instalado && k.suportado !== false && k.estado !== 'nao_logado')) continue;
+      tentadas.add(id);
+      const r = await configurar(id, nome);
+      if (r.estado === 'pronto') return r;
+      grava({ motor: null, teste: null }); // não passou: nada fica escolhido, segue para a próxima ou para o Claude
+    }
+    return null;
   }
   /** O botão "Entrar com a conta Claude": roda `claude auth login` (o próprio programa abre o navegador). Sem shell; a saída nunca é lida. */
   const entrar = () => umPorVez(entrarSemFila);

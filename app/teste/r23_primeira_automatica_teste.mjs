@@ -292,3 +292,33 @@ test('r23 · versão 1.1.8 e config do instalador (package.json › build; confi
   assert.equal(n.createDesktopShortcut, true); assert.equal(n.createStartMenuShortcut, true); assert.equal(String(n.language), '1046');
   assert.match(n.installerIcon, /icon\.ico$/); assert.match(n.uninstallerIcon, /icon\.ico$/); assert.equal(j.win.target, 'nsis'); assert.equal(j.win.icon, 'build/icon.ico');
 });
+
+// Caso real 11/12: pessoa só com Gemini (sem conta Claude) travava na tela "Entrar com a conta Claude".
+function mundoGemini({ falha = false } = {}) {
+  const dir = temp(), w = { spawns: [], fluxos: 0 };
+  const contas = [{ id: 'claude', nome: 'Claude Code', instalado: true, suportado: true, caminho: '/x/claude', estado: 'nao_logado' },
+    { id: 'gemini', nome: 'Gemini', instalado: true, suportado: true, caminho: '/x/gemini', estado: 'desconhecido' }];
+  const p = criarPrimeira({ arquivo: path.join(dir, 'primeira.json'), dados: dir, raizTrabalho: path.join(dir, 'area'), precisaPorModo: true, casa: temp(),
+    fontes: { listar: async () => ({ fontes: [], contas }) },
+    assinaturas: { testar: async () => ({}), fluxo: async function* () { w.fluxos++; if (falha) throw new Error('sem resposta'); yield 'pronto'; } },
+    criarProcesso: (bin, args) => { w.spawns.push({ bin, args }); const e = new EventEmitter(); e.kill = () => {}; return e; },
+    novaSessao: () => 's_' + 'b'.repeat(16), conversaFonte: { escolher() {}, escolha: () => null }, lerMaquina: async () => null, achar: () => ({ caminho: null }),
+    prepararPasta: () => ({ pronta: true }), env: { PATH: '/x' } });
+  return { p, w, dir };
+}
+
+test('r23 · só Gemini logado (Claude sem login): entra sozinho pelo Gemini, sem abrir login do Claude', async () => {
+  const { p, w, dir } = mundoGemini();
+  const r = await p.automatico();
+  assert.equal(r.estado, 'pronto'); assert.equal(w.spawns.length, 0, 'não abriu login do Claude');
+  const j = JSON.parse(fs.readFileSync(path.join(dir, 'primeira.json'), 'utf8'));
+  assert.equal(j.motor.conta, 'gemini'); assert.equal(j.concluida, true);
+});
+
+test('r23 · Gemini instalado mas o teste falha: volta para a tela do Claude e não testa de novo a cada consulta', async () => {
+  const { p, w, dir } = mundoGemini({ falha: true });
+  assert.equal((await p.automatico()).estado, 'precisa_entrar');
+  assert.equal((await p.automatico()).estado, 'precisa_entrar');
+  assert.equal(w.fluxos, 1, 'Gemini testado uma vez só');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'primeira.json'), 'utf8')).motor, null, 'nada ficou escolhido');
+});

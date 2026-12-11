@@ -65,6 +65,11 @@ if (-not (Tem 'claude')) { Pare 'o Claude Code não ficou instalado (veja a mens
 NoPathDoUsuario $bin
 Write-Host "  ok: $(claude --version)"
 
+# 3b. Gemini CLI: quem só tem conta Google entra por ele (o app usa a conta que estiver logada). Falha aqui não para a instalação.
+Passo 'Gemini CLI'
+if (-not (Tem 'gemini')) { & (Join-Path (Split-Path $node) 'npm.cmd') install -g @google/gemini-cli --no-audit --no-fund --loglevel=error }
+if (Tem 'gemini') { Write-Host '  ok: para usar com a conta Google, abra "gemini" uma vez e entre' } else { Write-Host '  não instalou (siga com a conta Claude)' }
+
 # 4. Pasta de trabalho das conversas por assinatura: fora da home e só sua (o app recusa pasta dentro da home).
 $area = Join-Path ($env:SystemDrive + '\') "KoemaArea\$env:USERNAME"
 New-Item -ItemType Directory -Force (Join-Path $area 'assinaturas') | Out-Null
