@@ -29,7 +29,8 @@ if (Tem 'node') { $v = [int](node -p "process.versions.node.split('.')[0]"); if 
 $nodeDir = Join-Path $casa 'node'
 if (-not $node -and (Test-Path "$nodeDir\node.exe")) { $node = "$nodeDir\node.exe" }
 if (-not $node) {
-  $lts = (Invoke-RestMethod 'https://nodejs.org/dist/index.json' | Where-Object { $_.lts -and [int]($_.version.TrimStart('v').Split('.')[0]) -ge 22 } | Select-Object -First 1).version
+  # parênteses: no PowerShell 5.1 o irm entrega o array JSON como um objeto só e o Where-Object não enumera
+  $lts = ((Invoke-RestMethod 'https://nodejs.org/dist/index.json') | Where-Object { $_.lts -and [int]($_.version.TrimStart('v').Split('.')[0]) -ge 22 } | Select-Object -First 1).version
   if (-not $lts) { Pare 'não achei a versão LTS do Node.js em nodejs.org' }
   $nome = "node-$lts-win-x64.zip"; $zip = Join-Path $env:TEMP $nome
   Write-Host "  baixando $nome"
