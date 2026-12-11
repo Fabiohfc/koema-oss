@@ -83,6 +83,13 @@ export const FAMILIAS = Object.freeze({
     args: () => ['@ga', 'flash', 'Responda em texto, no idioma do usuário, só à última mensagem do usuário da conversa no contexto.'],
     estado: null, semEstado: 'o koema-gemini não tem subcomando de estado; só se sabe ao conversar',
   },
+  // 11/12: Antigravity CLI (`agy`), o sucessor do Gemini CLI para conta Google pessoal (o Google recusa o login pessoal no gemini).
+  // Medido no agy 1.5.22: sem -p, lê a conversa da entrada padrão e responde em texto; roda na pasta vazia da assinatura, sem skills.
+  agy: {
+    nome: 'Antigravity', entrada: 'stdin', le: cru,
+    args: () => ['--disable-slash-commands', '--print-timeout=600s'],
+    estado: null, semEstado: 'o agy não tem subcomando de estado (`agy usage` responde até sem login nesta pasta); só se sabe ao conversar',
+  },
 });
 
 // id do lançador (lista do terminal) → família. `local: true` = não é nuvem (D502: tudo que não é claude-local é nuvem).
@@ -93,6 +100,7 @@ export const LANCADOR = Object.freeze({
   'claude-local': { familia: 'claude', local: true, semEstado: 'modelo local: depende do motor local estar de pé' },
   codex: { familia: 'codex' },
   gemini: { familia: 'gemini' },
+  agy: { familia: 'agy' },
   // 24/11: claudep = CLAUDE_CONFIG_DIR=~/.claude-pessoal (perfil pessoal); codex-kotas = CODEX_HOME=~/.codex-kotas + proxy Tailscale.
   claudep: { familia: 'claude' },
   'codex-kotas': { familia: 'codex' },

@@ -119,7 +119,8 @@ test('tabela: todo id é da lista do terminal, e o terminal não foi editado', (
   // 24/11: claudep, codex-kotas, koema-gemini e kimi entram na lista (contas já configuradas na máquina); revisado e atualizado de propósito.
   // D773 (26/11): `escreverTodas` (o mesmo `escrever`, em todas as frentes de uma vez, lista no cartão); revisado e atualizado de propósito.
   // r21 (30/11): D903 do mainline: FRASES (lista fechada no servidor, 1 argumento sem shell); diff revisado na mescla; pin atualizado de propósito.
-  assert.ok(sha.startsWith('83b760d43336aea4'), `terminal.mjs mudou (${sha.slice(0, 16)})`);
+  // 11/12: `agy` (Antigravity CLI) entra na lista, mesmo formato das outras contas; só a lista mudou. Pin atualizado de propósito.
+  assert.ok(sha.startsWith('26be6d06cbad91e8'), `terminal.mjs mudou (${sha.slice(0, 16)})`);
 });
 
 // ---- trava de confidencialidade ---------------------------------------------------------------------------------------

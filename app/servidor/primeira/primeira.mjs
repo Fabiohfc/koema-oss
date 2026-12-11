@@ -63,6 +63,7 @@ const PROGRAMAS_VISTOS = [
   ['claude', 'Claude Code', 'consigo conversar usando a sua conta do Claude Code já instalada'],
   ['codex', 'Codex', 'consigo conversar usando a sua conta do Codex já instalada'],
   ['gemini', 'Gemini', 'consigo conversar usando a sua conta do Gemini já instalada'],
+  ['agy', 'Antigravity', 'consigo conversar usando a sua conta Google pelo Antigravity já instalado'],
 ];
 const NOME_SO = { linux: 'Linux', win32: 'Windows', darwin: 'macOS' };
 
@@ -332,7 +333,7 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   const tentadas = new Set();
   async function outraConta() {
     const contas = (await fontes.listar().catch(() => null))?.contas || [];
-    for (const [id, nome] of [['gemini', 'Gemini'], ['codex', 'Codex']]) {
+    for (const [id, nome] of [['agy', 'Antigravity'], ['gemini', 'Gemini'], ['codex', 'Codex']]) {
       if (tentadas.has(id) || !contas.some((k) => k.id === id && k.instalado && k.suportado !== false && k.estado !== 'nao_logado')) continue;
       tentadas.add(id);
       const r = await configurar(id, nome);

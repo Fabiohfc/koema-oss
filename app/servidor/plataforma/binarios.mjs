@@ -21,6 +21,7 @@ export const PROGRAMAS = Object.freeze({
   claude: { nomes: ['claude'], lugares: { linux: (_e, casa) => [path.posix.join(casa, '.local', 'bin', 'claude')], win32: (env, casa) => [...(env.APPDATA ? [path.win32.join(env.APPDATA, 'npm', 'claude.cmd')] : []), ...((casa || env.USERPROFILE) ? [path.win32.join(casa || env.USERPROFILE, '.local', 'bin', 'claude.exe')] : [])] } },
   codex: { nomes: ['codex'], lugares: { linux: (_e, casa) => [path.posix.join(casa, '.local', 'bin', 'codex')], win32: (env) => (env.APPDATA ? [path.win32.join(env.APPDATA, 'npm', 'codex.cmd')] : []) } },
   gemini: { nomes: ['gemini'], lugares: { linux: (_e, casa) => [path.posix.join(casa, '.local', 'bin', 'gemini')], win32: (env) => (env.APPDATA ? [path.win32.join(env.APPDATA, 'npm', 'gemini.cmd')] : []) } },
+  agy: { nomes: ['agy'], lugares: { linux: (_e, casa) => [path.posix.join(casa, '.local', 'bin', 'agy')], win32: (env) => (env.LOCALAPPDATA ? [path.win32.join(env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe')] : []) } },
   'secret-tool': { nomes: ['secret-tool'], lugares: {} },
   powershell: { nomes: ['powershell', 'pwsh'], lugares: { win32: (env) => (env.SystemRoot ? [path.win32.join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')] : []) } },
   'nvidia-smi': { nomes: ['nvidia-smi'], lugares: { win32: (env) => (env.SystemRoot ? [path.win32.join(env.SystemRoot, 'System32', 'nvidia-smi.exe')] : []) } },
