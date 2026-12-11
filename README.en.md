@@ -60,13 +60,15 @@ They are five ways of looking at a piece of work, and they ship in the quality f
 
 ## Quick start
 
-Runs on **Linux**; **macOS and Windows are being validated** (CI runs all three on every push, and both still have failing tests). Needs **Node.js 22+** and git.
+Runs on **Linux**; **macOS and Windows are being validated** (CI runs all three on every push, and both still have failing tests). macOS and Linux need **Node.js 22+** and git; the Windows installer brings everything.
 
 ```bash
 # macOS / Linux
 curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh | bash
 cd ~/koema-oss/app && npm start
 ```
+
+**Windows: two clicks, no typing.** Download [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd), double-click it (if Windows warns, click **More info › Run anyway**) and wait: Koema opens by itself and adds a desktop shortcut. Node.js, Git and Claude Code come along, per-user, no admin.
 
 ```powershell
 # Windows (PowerShell)
