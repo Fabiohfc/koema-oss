@@ -119,7 +119,9 @@ function documentoDaAgenda(roteador, ctx) {
   }
   return id;
 }
-export function registrarConfirmacao(roteador, prefixo = '/api/k/o2/confirmar', { chaveApp = null, ensaio = false, estadoCelular = null, agendaCiclo = null } = {}) {
+export function registrarConfirmacao(roteador, prefixo = '/api/k/o2/confirmar', { chaveApp = null, ensaio = false, navegador = false, estadoCelular = null, agendaCiclo = null } = {}) {
+  // 11/12 (Fábio): sem app desktop (instalação pelo navegador, como no Windows), o diálogo da própria página aprova; a tela avisa e a pessoa decide.
+  const peloNavegador = navegador && !chaveApp;
   if (agendaCiclo) ciclosAgenda.set(roteador, { chaveApp, agendaCiclo });
   const aparelho = (ctx) => {
     const credencial = ctx?.req?.headers?.['x-koema-celular-sessao'];
@@ -148,11 +150,11 @@ export function registrarConfirmacao(roteador, prefixo = '/api/k/o2/confirmar', 
     const id = aparelho(ctx), pedido = pedidoDoDialogo(c, ctx);
     if (pedido.celular && (pedido.celular !== id || pedido.janela !== ctx?.req?.headers?.['x-koema-origem'])) recusa(403, 'confirmação pertence a outro aparelho ou janela');
     const celular = id && pedido.celular === id && typeof pedido.janela === 'string' && pedido.janela.length > 0;
-    const aceitaEnsaio = ensaio && (!pedido.agenda || !chaveApp);
+    const aceitaEnsaio = (ensaio || peloNavegador) && (!pedido.agenda || !chaveApp);
     if (!aceitaEnsaio && !celular && !(chaveApp && igual(ctx?.req?.headers?.['x-koema-app'], chaveApp))) recusa(403, PRECISA_APP, { precisa_app: true });
     return liberarPedido(c.pedido, roteador);
   });
-  roteador.leitura(`${prefixo}/modo`, (_params, ctx) => ({ http_libera: Boolean(ensaio || aparelho(ctx)) }));
+  roteador.leitura(`${prefixo}/modo`, (_params, ctx) => ({ http_libera: Boolean(ensaio || peloNavegador || aparelho(ctx)) }));
 }
 /** Encadeamento DENTRO do servidor, depois de uma confirmação humana já consumida (ex.: a forja aprovada instala o módulo): token
  *  para o resumo interno. Não há rota para isto; só código do próprio servidor chama. */

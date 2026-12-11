@@ -93,6 +93,20 @@ test('18f P1-1: sem chave configurada e fora do ensaio, nada libera por HTTP (mo
   } finally { srv.close(); }
 });
 
+test('11/12: sem app desktop (instalação pelo navegador) o diálogo da página aprova; com a chave do app, a trava do app continua', async () => {
+  const s1 = await servidor({ navegador: true });
+  try {
+    const { pedido } = pega(() => exigeConfirmacao({}, R)).extra; await s1.posta('/api/k/o2/confirmar/abrir', { pedido });
+    assert.equal((await s1.posta('/api/k/o2/confirmar/liberar', { pedido })).status, 200);
+    assert.equal((await s1.le('/api/k/o2/confirmar/modo')).http_libera, true, 'a tela sabe que pode aprovar');
+  } finally { s1.srv.close(); }
+  const s2 = await servidor({ navegador: true, chaveApp: novaChaveApp() });
+  try {
+    const { pedido } = pega(() => exigeConfirmacao({}, R)).extra; await s2.posta('/api/k/o2/confirmar/abrir', { pedido });
+    assert.equal((await s2.posta('/api/k/o2/confirmar/liberar', { pedido })).status, 403, 'com app desktop, só o app libera');
+  } finally { s2.srv.close(); }
+});
+
 test('18h P3: um clique = um pedido (o do diálogo, pelo ID; nunca pelo texto; sem ID só o que acabou de chegar); nunca todos os recentes', () => {
   const agora = 1e6, p = new Map([['Apagar A', { pedido: 'a'.repeat(32), em: agora - 60e3 }], ['Apagar B', { pedido: 'b'.repeat(32), em: agora - 50e3 }], ['Apagar C', { pedido: 'c'.repeat(32), em: agora - 1e3 }]]);
   assert.deepEqual(escolhePedido(p, 'b'.repeat(32), agora), { resumo: 'Apagar B', pedido: 'b'.repeat(32), peloId: true });

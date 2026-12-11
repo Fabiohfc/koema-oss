@@ -832,8 +832,8 @@ registrarCorpusTxt(ONDA2, criarCorpusTxt({ cofre: COFRE_DOCUMENTOS, somenteLeitu
 // ponte como filha, por pipe herdado (KOEMA_UI_CHAVE_FD). Sem socket. Ponte subida pelo systemd ou no terminal: sem chave, liberar recusado.
 const CHAVE_APP = SO_LEITURA ? null : (await chaveDoPai(process.env.KOEMA_UI_CHAVE_FD)) || chaveDoApp(); // onda 19e: ponte subida pelo app como processo utilitário recebe a chave pelo canal privado do pai (plataforma/do_app.mjs)
 delete process.env.KOEMA_UI_CHAVE_FD; // os filhos desta ponte não herdam o aviso (o fd já foi fechado)
-console.log(`confirmação forte: ${CHAVE_APP ? 'chave recebida do app (ponte filha)' : 'sem chave do app; liberar só no ensaio'}`);
-registrarConfirmacao(ONDA2, undefined, { chaveApp: CHAVE_APP, ensaio: Boolean(process.env.KOEMA_UI_DADOS), estadoCelular: path.join(HOME, '.koema/celular/estado.json'), agendaCiclo: veioDoApp() ? cicloAgendaDoApp : null });
+console.log(`confirmação forte: ${CHAVE_APP ? 'chave recebida do app (ponte filha)' : SO_LEITURA ? 'só leitura: nada se libera' : 'sem app desktop: o diálogo do navegador aprova (a pessoa decide)'}`);
+registrarConfirmacao(ONDA2, undefined, { chaveApp: CHAVE_APP, ensaio: Boolean(process.env.KOEMA_UI_DADOS), navegador: !SO_LEITURA, estadoCelular: path.join(HOME, '.koema/celular/estado.json'), agendaCiclo: veioDoApp() ? cicloAgendaDoApp : null });
 ONDA2.escrita('/api/k/o2/modelo/carregar', (c) => modeloO2.carregar(c, MODELO_SIM));
 ONDA2.escrita('/api/k/o2/modelo/descarregar', (c) => modeloO2.descarregar(c, MODELO_SIM));
 // a tela pergunta antes se a troca está travada, para dizer o motivo em vez de oferecer um botão que falha
