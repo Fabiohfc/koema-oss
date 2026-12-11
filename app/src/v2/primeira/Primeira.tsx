@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import Avatar from '../agentes/Avatar';
-import { manda, doisTempos, erroLegivel } from '../api';
+import { manda, erroLegivel } from '../api';
 import { Avisos, Dialogo, confirma } from '../kit';
 import { estadoJanela, BotoesJanela } from '../janela';
 import type { EstadoPrimeira } from './api';
@@ -56,8 +56,8 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
     const usarGratis = async () => {
         setOcupado(true); setErro(''); consulta.current.invalida();
         try {
-            const r = await doisTempos<Resposta>('o2/primeira/motor/gratis', {}, (resumo) => confirma({ titulo: 'Usar o modelo grátis?', linhas: resumo.split('\n'), rotulo: 'Usar grátis' }));
-            if (!r) return;
+            if (!(await confirma({ titulo: 'Usar o modelo grátis?', rotulo: 'Usar grátis', linhas: ['Uso um modelo gratuito da internet (Pollinations), sem cadastro.', 'O que você escrever nas conversas sai deste computador e vai para esse serviço. Não use para assunto confidencial.', 'Dá para trocar depois em Configurações › Modelos e contas.'] }))) return;
+            const r = await manda<Resposta>('o2/primeira/motor/gratis', {});
             if (r.estado === 'pronto' && r.sessao) { aoConcluir(r.sessao); return; }
             setFase('erro'); setTexto(r.frase || ''); if (r.erro) setErro(r.erro);
         } catch (x) { setErro(erroLegivel(x)); } finally { setOcupado(false); }
