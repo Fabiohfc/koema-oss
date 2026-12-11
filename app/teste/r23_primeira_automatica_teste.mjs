@@ -322,3 +322,15 @@ test('r23 · Gemini instalado mas o teste falha: volta para a tela do Claude e n
   assert.equal(w.fluxos, 1, 'Gemini testado uma vez só');
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'primeira.json'), 'utf8')).motor, null, 'nada ficou escolhido');
 });
+
+test('r23 · "Usar grátis, sem conta": cadastra o serviço gratuito (https, sem segredo) e o pedido de confirmação chega à tela', async () => {
+  const dir = temp(), vistos = [];
+  const fontes = { listar: async () => ({ fontes: [], contas: [] }),
+    adicionar: async (c) => { vistos.push(c); const e = new Error('falta confirmar na tela'); e.status = 428; throw e; } };
+  const p = criarPrimeira({ arquivo: path.join(dir, 'primeira.json'), dados: dir, precisaPorModo: true, casa: temp(), fontes,
+    novaSessao: () => 's_' + 'c'.repeat(16), conversaFonte: { escolher() {}, escolha: () => null }, lerMaquina: async () => null, achar: () => ({ caminho: null }), env: { PATH: '/x' } });
+  await assert.rejects(p.gratis({}), (e) => e.status === 428, '428 não vira "erro" na tela: volta para o diálogo de confirmação');
+  assert.equal(vistos[0].base, 'https://text.pollinations.ai/openai'); assert.equal(vistos[0].tipo, 'api'); assert.equal(vistos[0].modelo, 'openai-fast');
+  assert.equal(p.estado().concluida, false, 'nada concluído sem o sim');
+  assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /Usar grátis, sem conta/);
+});
