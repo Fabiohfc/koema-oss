@@ -19,7 +19,7 @@ export const LANCADORES = [
   { id: 'shell', nome: `Shell (${path.basename(shell())})`, bin: shell() },
   ...[['claude', 'Claude Code'], ['claude-8', 'Claude Code · claude-8'], ['claude-astra', 'Claude Code · astra'], ['claude-local', 'Claude Code · modelo local'], ['claude-p', 'Claude Code · claude-p'],
     ['codex', 'Codex'], ['codex-p', 'Codex · codex-p'], ['opencode', 'opencode'], ['opencode-p', 'opencode · opencode-p'], ['hermes', 'Hermes'], ['hermes-agent', 'Hermes · agent'],
-    ['gemini', 'Gemini'], ['dsh', 'DeepSeek harness'],
+    ['gemini', 'Gemini'], ['agy', 'Antigravity'], ['dsh', 'DeepSeek harness'],
     // 24/11: contas já configuradas nesta máquina (inventário do dia); cada lançador traz a própria configuração.
     ['claudep', 'Claude Code · pessoal (claudep)'], ['codex-kotas', 'Codex · kotas'], ['koema-gemini', 'Gemini · Antigravity (koema-gemini)'], ['kimi', 'Kimi']].map(([id, nome]) => ({ id, nome, bin: path.join(BIN, id) })),
 ];

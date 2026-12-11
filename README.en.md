@@ -19,7 +19,7 @@
 - **Windows:** download [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd) and double-click it. If Windows warns, click **More info › Run anyway**. No admin needed.
 - **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh | bash` (needs Node.js 22+ and git).
 
-Koema opens in your browser. On the first screen, either **sign in with your Claude account** or click **"Usar grátis, sem conta"** (free model from the internet, no sign-up). You can switch later in Settings › Models and accounts.
+Koema opens in your browser. On the first screen, either **sign in with your Claude account** or click **"Usar grátis, sem conta"** (free model from the internet, no sign-up). Only have a Google account? On Windows the installer brings Antigravity: run `agy` once in a terminal, sign in with Google, and Koema picks it up by itself. You can switch later in Settings › Models and accounts.
 
 ## Who Koema is
 

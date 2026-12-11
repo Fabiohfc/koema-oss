@@ -65,6 +65,13 @@ if (-not (Tem 'claude')) { Pare 'o Claude Code não ficou instalado (veja a mens
 NoPathDoUsuario $bin
 Write-Host "  ok: $(claude --version)"
 
+# 3b. Antigravity (agy): quem só tem conta Google conversa por ele. Instalador oficial do Google (confere o SHA-512, só no usuário). Falha aqui não para a instalação.
+Passo 'Antigravity (conta Google)'
+$agy = Join-Path $env:LOCALAPPDATA 'agy\bin'
+if (-not (Tem 'agy')) { try { Invoke-RestMethod 'https://antigravity.google/cli/install.ps1' | Invoke-Expression } catch { Write-Host "  não instalou: $_" } }
+NoPath $agy
+if (Tem 'agy') { NoPathDoUsuario $agy; Write-Host '  ok: para usar a conta Google, digite agy uma vez e entre' } else { Write-Host '  não instalou (siga com a conta Claude ou o modelo grátis)' }
+
 
 # 4. Pasta de trabalho das conversas por assinatura: fora da home e só sua (o app recusa pasta dentro da home).
 $area = Join-Path ($env:SystemDrive + '\') "KoemaArea\$env:USERNAME"
