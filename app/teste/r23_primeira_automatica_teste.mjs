@@ -196,7 +196,9 @@ test('r23 · (b) processo de login que não abre vira erro, sem lançar', async 
 test('r23 · (b) estado de login ilegível também oferece o botão de entrar', async () => {
   const { p, w } = mundo({ claude: 'desconhecido' });
   w.motivo = 'Não consegui conferir o login. Confira a conta no Terminal.';
-  assert.deepEqual(await p.automatico(), { estado: 'precisa_entrar', texto: w.motivo });
+  const r = await p.automatico();
+  assert.equal(r.estado, 'precisa_entrar'); assert.equal(r.texto, w.motivo);
+  assert.ok(r.opcoes.some((o) => o.id === 'gratis'), 'a lista de opções vem junto: nunca só Claude');
   assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /texto \|\| 'Como você quer conversar comigo\?'/);
 });
 
@@ -260,7 +262,8 @@ test('r23 · tela do primeiro uso: sem nome, inventário, permissões, primeira 
   const t = lerFonte('src/v2/primeira/Primeira.tsx');
   for (const f of ['o2/primeira/nome', 'o2/primeira/computador', 'padroes/aplicar', 'o2/primeira/passo', 'o2/primeira/motor/chave', 'o2/primeira/motor/local', 'PAPEIS', 'estado.papeis', 'BuscaMemoriasComputador', 'MemoriasEncontradas', 'EscolherMotor', 'ComputadorPasso'])
     assert.ok(!t.includes(f), `Primeira.tsx ainda tem ${f}`);
-  for (const f of ['o2/primeira/automatico', 'o2/primeira/motor/conta/entrar', 'Entrar com a conta Claude', 'O Claude Code não foi encontrado neste computador', 'Já instalei', 'Tentar de novo'])
+  // 11/12 (Fábio): a primeira tela não se limita ao Claude; um botão por motor da máquina, lista vinda do servidor.
+  for (const f of ['o2/primeira/automatico', 'o2/primeira/motor/conta/entrar', 'o2/primeira/motor/escolher', 'Como você quer conversar comigo?', 'Usar grátis, sem conta', 'Tentar de novo'])
     assert.ok(t.includes(f), `Primeira.tsx não tem ${f}`);
   assert.match(t, /setInterval|setTimeout/, 'consulta o estado sozinha');
 });
@@ -323,14 +326,31 @@ test('r23 · Gemini instalado mas o teste falha: volta para a tela do Claude e n
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'primeira.json'), 'utf8')).motor, null, 'nada ficou escolhido');
 });
 
-test('r23 · "Usar grátis, sem conta": cadastra o serviço gratuito (https, sem segredo) e o pedido de confirmação chega à tela', async () => {
+test('r23 · "Usar grátis, sem conta": funciona no navegador (o servidor emite o token interno), só antes de concluir', async () => {
   const dir = temp(), vistos = [];
   const fontes = { listar: async () => ({ fontes: [], contas: [] }),
-    adicionar: async (c) => { vistos.push(c); const e = new Error('falta confirmar na tela'); e.status = 428; throw e; } };
+    adicionar: async (c) => { vistos.push(c); const e = new Error('falta confirmar na tela'); e.status = 428; e.extra = { resumo: 'resumo do servidor' }; throw e; } };
   const p = criarPrimeira({ arquivo: path.join(dir, 'primeira.json'), dados: dir, precisaPorModo: true, casa: temp(), fontes,
     novaSessao: () => 's_' + 'c'.repeat(16), conversaFonte: { escolher() {}, escolha: () => null }, lerMaquina: async () => null, achar: () => ({ caminho: null }), env: { PATH: '/x' } });
-  await assert.rejects(p.gratis({}), (e) => e.status === 428, '428 não vira "erro" na tela: volta para o diálogo de confirmação');
-  assert.equal(vistos[0].base, 'https://text.pollinations.ai/openai'); assert.equal(vistos[0].tipo, 'api'); assert.equal(vistos[0].modelo, 'openai-fast');
-  assert.equal(p.estado().concluida, false, 'nada concluído sem o sim');
+  const r = await p.gratis();
+  assert.equal(r.estado, 'erro', 'o falso recusa de novo; o que importa é a segunda tentativa');
+  assert.equal(vistos.length, 2, 'segunda tentativa com token');
+  assert.match(vistos[1].confirmacao, /^cf_/, 'token interno do servidor, não da tela');
+  assert.equal(vistos[0].base, 'https://text.pollinations.ai/openai'); assert.equal(vistos[0].tipo, 'local', 'sem chave: não depende do cofre'); assert.equal(vistos[0].chave, undefined);
+  fs.writeFileSync(path.join(dir, 'primeira.json'), JSON.stringify({ concluida: true }));
+  await assert.rejects(p.gratis(), (e) => e.status === 409, 'depois de concluído o atalho fecha');
   assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /Usar grátis, sem conta/);
+});
+
+test('r23 · primeira tela lista TODO motor da máquina (não só Claude) e "escolher" liga o escolhido', async () => {
+  const { p, w, dir } = mundoGemini({ falha: true });
+  const r = await p.automatico();
+  assert.equal(r.estado, 'precisa_entrar');
+  assert.deepEqual(r.opcoes.map((o) => o.id), ['conta:claude', 'conta:gemini', 'gratis']);
+  w.fluxos = 0;
+  const e = await p.escolher({ id: 'conta:gemini' });
+  assert.equal(e.estado, 'erro'); assert.match(e.frase, /digite gemini/, 'conta sem resposta: diz como entrar pelo programa');
+  await assert.rejects(p.escolher({ id: 'conta:../x' }), (x) => x.status === 400);
+  fs.writeFileSync(path.join(dir, 'primeira.json'), JSON.stringify({ concluida: true }));
+  await assert.rejects(p.escolher({ id: 'gratis' }), (x) => x.status === 409);
 });

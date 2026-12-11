@@ -10,7 +10,7 @@ import { clienteMensagens } from '../fontes/conversa.mjs';
 import { opcoesDeModelo, MODELOS } from './modelos_locais.mjs';
 import { mapearComputador, memoriaParaModelos } from './mapeamento.mjs';
 import { textoIdentidade, naAssinatura } from '../identidade/identidade.mjs';
-import { recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, tenta } from '../onda2/comum.mjs';
+import { recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, tokenInterno, tenta } from '../onda2/comum.mjs';
 import { ID_SESSAO } from '../harness/log.mjs';
 import { reterLeiturasReservadas } from '../harness/contexto_reservado.mjs';
 import { motorAssinatura } from '../assinaturas/motor.mjs';
@@ -45,9 +45,6 @@ export const PROVEDORES = Object.freeze({
   anthropic: { nome: 'Anthropic (Claude)', protocolo: 'anthropic', base: 'https://api.anthropic.com/v1' },
   openai: { nome: 'OpenAI', protocolo: 'openai', base: 'https://api.openai.com/v1' },
   outro: { nome: 'Outro serviço compatível com OpenAI', protocolo: 'openai', base: null },
-  // Sem conta nenhuma: serviço público gratuito, compatível com OpenAI, que não pede chave (medido 11/12: responde sem cadastro).
-  // shortcut: serviço de terceiro sem garantia de vida útil; se cair, trocar por outro gratuito aqui.
-  gratis: { nome: 'Modelo grátis (Pollinations)', protocolo: 'openai', base: 'https://text.pollinations.ai/openai' },
 });
 // Onda 29b (consertos): nada de nome técnico cru na tela — cada item diz o que PERMITE fazer, em linguagem de gente; o
 // nome técnico (ex. "tmux", "Git") só aparece atrás de "Detalhe técnico" na tela, nunca na frase principal.
@@ -65,6 +62,10 @@ const PROGRAMAS_VISTOS = [
   ['gemini', 'Gemini', 'consigo conversar usando a sua conta do Gemini já instalada'],
   ['agy', 'Antigravity', 'consigo conversar usando a sua conta Google pelo Antigravity já instalado'],
 ];
+// Sem conta nenhuma: serviço público gratuito, compatível com OpenAI, sem chave (medido 11/12). Cadastro sem chave = sem cofre (no navegador não há).
+// shortcut: serviço de terceiro sem garantia de vida útil; se cair, trocar por outro gratuito aqui.
+const GRATIS = Object.freeze({ nome: 'Modelo grátis (Pollinations)', tipo: 'local', base: 'https://text.pollinations.ai/openai', modelo: 'openai-fast' });
+const NOMES_CONTA = Object.freeze({ claude: 'Claude', agy: 'Antigravity (conta Google)', codex: 'Codex (conta ChatGPT)', gemini: 'Gemini' });
 const NOME_SO = { linux: 'Linux', win32: 'Windows', darwin: 'macOS' };
 
 export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinaturas = null, novaSessao, lerMaquina, achar, terminal = () => null, llm = null, precisaPorModo = false, dados, raizTrabalho, areaTrabalho = null,
@@ -133,7 +134,7 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   // Cadastra (ou reaproveita, se o endereço já está cadastrado), lê os modelos, liga e marca como o motor de quem começa.
   async function ligarFonte({ nome, tipo, protocolo, base, chave, modelo, confirmacao }) {
     const ja = (await fontes.listar()).fontes.find((f) => f.base === String(base).replace(/\/+$/, '') && f.tipo === tipo && tipo === 'local');
-    const f = ja || (await fontes.adicionar({ nome: await nomeLivre(nome), tipo, base, ...(tipo === 'api' ? { protocolo, chave, modelo, confirmacao } : {}) })).fonte;
+    const f = ja || (await fontes.adicionar({ nome: await nomeLivre(nome), tipo, base, ...(tipo === 'api' ? { protocolo, chave, modelo, confirmacao } : { confirmacao }) })).fonte;
     let modelos;
     // shortcut: fonte que não respondeu fica cadastrada e DESLIGADA (remover pede confirmação na tela de fontes); limpar sozinho quando o cadastro ganhar "testar antes de gravar".
     try { modelos = (await fontes.buscarModelos({ id: f.id })).modelos; }
@@ -278,7 +279,28 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   }
   const semClaude = () => ({ estado: 'sem_claude', texto: TEXTO_SEM_CLAUDE, ...(CLAUDE_CODE_SITE_OFICIAL ? { endereco: CLAUDE_CODE_SITE_OFICIAL } : {}) });
   function encerraLogin() { try { login?.p?.kill?.(); } catch { /* já tinha saído */ } clearTimeout(login?.timer); }
-  const automatico = () => umPorVez(automaticoSemFila);
+  // Primeira tela: TUDO que dá para usar nesta máquina, não só Claude (pedido 11/12): conta instalada, motor local respondendo e o grátis.
+  async function opcoes() {
+    const [contas, locais] = await Promise.all([fontes.listar().then((l) => l?.contas || []).catch(() => []), Promise.all(candidatos().map(sondar))]);
+    return [
+      ...contas.filter((k) => k.instalado && k.suportado !== false && Object.hasOwn(NOMES_CONTA, k.id)).map((k) => ({ id: `conta:${k.id}`, nome: NOMES_CONTA[k.id], tipo: 'conta', logado: k.estado === 'logado' })),
+      ...locais.filter((l) => l?.modelos?.length).map((l) => ({ id: `local:${l.id}`, nome: l.nome, tipo: 'local' })),
+      { id: 'gratis', nome: GRATIS.nome, tipo: 'gratis' },
+    ];
+  }
+  const automatico = () => umPorVez(async () => { const r = await automaticoSemFila(); return r?.estado === 'precisa_entrar' || r?.estado === 'sem_claude' ? { ...r, opcoes: await opcoes() } : r; });
+  // A pessoa escolheu uma opção da lista. Conta sem login: o teste falha e a frase diz como entrar pelo próprio programa.
+  async function escolher(c = {}) {
+    const id = String(c.id ?? '');
+    if (ler().concluida) recusa(409, 'O primeiro uso já foi concluído: troque o modelo em Configurações › Modelos e contas.');
+    if (id === 'gratis') return gratis();
+    if (id === 'conta:claude') return entrar();
+    const m = /^conta:(agy|codex|gemini)$/.exec(id);
+    if (m) { const r = await umPorVez(() => configurar(m[1], NOMES_CONTA[m[1]])); return r.estado === 'pronto' ? r : { ...r, frase: `${NOMES_CONTA[m[1]]} não respondeu. Se ainda não entrou na conta, abra o terminal, digite ${m[1]}, entre e clique de novo aqui. (${r.frase || 'sem detalhe'})` }; }
+    const l = /^local:([\w-]{1,40})$/.exec(id);
+    if (l) return umPorVez(() => configurar('local', 'motor local', () => usarLocal({ id: l[1] })));
+    recusa(400, 'opção desconhecida');
+  }
   // r23 · cópia de segurança datada de um ~/.koema que já exista, ANTES de qualquer alteração do primeiro uso. Fica ao lado (nunca dentro) e nunca é apagada.
   // Só roda uma vez (registrada em primeira.json). Se não der para copiar, o primeiro uso PARA com erro claro: nada foi alterado.
   function copiaDeSeguranca() {
@@ -323,11 +345,15 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
       if (!teste?.ok) return { estado: 'erro', frase: teste?.frase || `O teste da conta ${nome} não passou.` };
       const r = concluir({});
       return { estado: 'pronto', sessao: r.sessao, pasta: r.pasta };
-    } catch (e) { if (e?.status === 428) throw e; return { estado: 'erro', frase: String(e?.message || e).slice(0, 240) }; } // 428: a tela pede o sim e repete
+    } catch (e) { return { estado: 'erro', frase: String(e?.message || e).slice(0, 240) }; }
   }
   // Botão "Usar grátis, sem conta": quem não tem conta de IA nenhuma entra pelo serviço gratuito (a tela confirma que a conversa sai da máquina).
-  const chaveGratis = 'sem-chave-gratis'; // o serviço não pede chave; o cadastro de fontes exige uma, e esta não é segredo
-  const gratis = (c = {}) => umPorVez(() => configurar('gratis', 'grátis', () => usarChave({ provedor: 'gratis', chave: chaveGratis, modelo: 'openai-fast', confirmacao: c.confirmacao })));
+  // A confirmação forte só se libera no app desktop; o instalador do Windows abre no navegador e o botão travava (11/12). Aqui o endereço é fixo
+  // no servidor (nada vem do pedido) e só vale antes de concluir o primeiro uso: a tela pede o sim e o servidor emite o token interno do resumo.
+  const ligarGratis = async () => {
+    try { return await ligarFonte(GRATIS); } catch (e) { if (e?.status !== 428 || typeof e.extra?.resumo !== 'string') throw e; return ligarFonte({ ...GRATIS, confirmacao: tokenInterno(e.extra.resumo) }); }
+  };
+  const gratis = async () => { if (ler().concluida) recusa(409, 'O primeiro uso já foi concluído: troque o modelo em Configurações › Modelos e contas.'); return umPorVez(() => configurar('gratis', 'grátis', ligarGratis)); };
   // Sem Claude logado: quem só tem Gemini (ou Codex) já instalado e logado entra sozinho, sem tela de login do Claude.
   // shortcut: cada conta alternativa é testada uma vez por processo (o teste abre o programa); reabrir o app tenta de novo.
   const tentadas = new Set();
@@ -427,7 +453,7 @@ export function criarPrimeira({ arquivo, fontes, cofre, conversaFonte, assinatur
   }
 
   return {
-    precisa, automatico, entrar, gratis, padraoPara, comPadrao, motorDaConta, ativoPadrao, computador, usarLocal, usarChave, usarConta, baixar, testar, padroes, resumoDia, concluir, consentimento, consentir, sondarEndereco, definirNome,
+    precisa, automatico, entrar, gratis, escolher, padraoPara, comPadrao, motorDaConta, ativoPadrao, computador, usarLocal, usarChave, usarConta, baixar, testar, padroes, resumoDia, concluir, consentimento, consentir, sondarEndereco, definirNome,
     motor: () => ler().motor ?? null,
     /** Onda 29b (conserto 3): o nome que a pessoa pediu no guia, para `identidade.mjs` colar na conversa de verdade. */
     nome: () => ler().nome ?? null,
@@ -447,6 +473,7 @@ export function registrar(roteador, primeira) {
   roteador.escrita(`${P}/automatico`, () => primeira.automatico()); // escreve (configura o app e consente): nunca por GET
   roteador.escrita(`${P}/motor/conta/entrar`, () => primeira.entrar());
   roteador.escrita(`${P}/motor/gratis`, (c) => primeira.gratis(c));
+  roteador.escrita(`${P}/motor/escolher`, (c) => primeira.escolher(c));
   roteador.leitura(`${P}/padroes`, () => primeira.padroes());
   roteador.leitura(`${P}/baixando`, () => ({ baixando: primeira.baixando() }));
   roteador.leitura(`${P}/consentimento`, (q) => primeira.consentimento(q.get('sessao')));
