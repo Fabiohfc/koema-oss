@@ -1,2 +1,3 @@
 # LF em todo checkout (Windows inclusive): módulos e arquivos travados por sha256 conferem byte a byte, e saída de texto não ganha \r.
 * text=auto eol=lf
+*.cmd text eol=crlf

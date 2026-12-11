@@ -85,7 +85,7 @@ São os cinco jeitos de olhar um trabalho, e vão no piso de qualidade que ela c
 
 ## Começo rápido
 
-Roda em **Linux**; **macOS e Windows estão em validação** (a CI roda os três a cada push, e os dois ainda têm testes falhando). Requisito: **Node.js 22+** e git.
+Roda em **Linux**; **macOS e Windows estão em validação** (a CI roda os três a cada push, e os dois ainda têm testes falhando). No macOS e Linux o requisito é **Node.js 22+** e git; no Windows o instalador traz tudo.
 
 **macOS / Linux**
 ```bash
@@ -93,7 +93,13 @@ curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh 
 cd ~/koema-oss/app && npm start
 ```
 
-**Windows (PowerShell)**
+**Windows: dois cliques, sem digitar nada**
+
+1. Baixe o [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd).
+2. Dê dois cliques nele. Se o Windows avisar, clique em **Mais informações › Executar assim mesmo**.
+3. Espere a janela terminar: a Koema abre sozinha e cria o atalho na Área de Trabalho. Node.js, Git e Claude Code vêm junto, só no seu usuário, sem administrador.
+
+**Windows (PowerShell), para quem prefere o terminal**
 ```powershell
 iex (irm https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.ps1)
 cd ~\koema-oss\app; npm start

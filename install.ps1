@@ -29,7 +29,8 @@ if (Tem 'node') { $v = [int](node -p "process.versions.node.split('.')[0]"); if 
 $nodeDir = Join-Path $casa 'node'
 if (-not $node -and (Test-Path "$nodeDir\node.exe")) { $node = "$nodeDir\node.exe" }
 if (-not $node) {
-  $lts = (Invoke-RestMethod 'https://nodejs.org/dist/index.json' | Where-Object { $_.lts -and [int]($_.version.TrimStart('v').Split('.')[0]) -ge 22 } | Select-Object -First 1).version
+  # parênteses: no PowerShell 5.1 o irm entrega o array JSON como um objeto só e o Where-Object não enumera
+  $lts = ((Invoke-RestMethod 'https://nodejs.org/dist/index.json') | Where-Object { $_.lts -and [int]($_.version.TrimStart('v').Split('.')[0]) -ge 22 } | Select-Object -First 1).version
   if (-not $lts) { Pare 'não achei a versão LTS do Node.js em nodejs.org' }
   $nome = "node-$lts-win-x64.zip"; $zip = Join-Path $env:TEMP $nome
   Write-Host "  baixando $nome"
@@ -63,6 +64,11 @@ if (-not (Tem 'claude')) { Invoke-RestMethod 'https://claude.ai/install.ps1' | I
 if (-not (Tem 'claude')) { Pare 'o Claude Code não ficou instalado (veja a mensagem acima)' }
 NoPathDoUsuario $bin
 Write-Host "  ok: $(claude --version)"
+
+# 3b. Gemini CLI: quem só tem conta Google entra por ele (o app usa a conta que estiver logada). Falha aqui não para a instalação.
+Passo 'Gemini CLI'
+if (-not (Tem 'gemini')) { & (Join-Path (Split-Path $node) 'npm.cmd') install -g @google/gemini-cli --no-audit --no-fund --loglevel=error }
+if (Tem 'gemini') { Write-Host '  ok: para usar com a conta Google, abra "gemini" uma vez e entre' } else { Write-Host '  não instalou (siga com a conta Claude)' }
 
 # 4. Pasta de trabalho das conversas por assinatura: fora da home e só sua (o app recusa pasta dentro da home).
 $area = Join-Path ($env:SystemDrive + '\') "KoemaArea\$env:USERNAME"
