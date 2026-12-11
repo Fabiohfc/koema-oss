@@ -76,9 +76,9 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
                 <h1 className="sr-only">Primeiro uso da Koema</h1>
                 {fase === 'conferindo' && <Fala estado="trabalhando"><p className="flex items-center gap-2" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Preparando a Koema…</p></Fala>}
                 {fase === 'precisa_entrar' && <>
-                    <Fala estado="esperando"><p className="font-semibold">{texto || 'Falta só entrar na sua conta Claude.'}</p>
-                        <p>Vou abrir a página de login no seu navegador. Entre com a sua conta e volte para cá: eu percebo sozinha.</p></Fala>
-                    <p className="k-meta">Não tem conta Claude? Dá para começar com um modelo grátis da internet, sem cadastro.</p>
+                    <Fala estado="esperando"><p className="font-semibold">{texto || 'Como você quer conversar comigo?'}</p>
+                        <p><strong>Tem conta Claude?</strong> Eu abro o login no navegador; entre e volte para cá, que eu percebo sozinha.</p>
+                        <p><strong>Não tem?</strong> Comece grátis, sem cadastro: uso um modelo gratuito da internet. Dá para trocar depois.</p></Fala>
                     <div className="flex justify-end gap-2">{botaoGratis}<button className="k-btn k-btn-primary" data-entrar disabled={ocupado} onClick={() => void entrar()}>{ocupado ? 'Abrindo…' : 'Entrar com a conta Claude'}</button></div>
                     {erro && <p role="alert" className="text-k-sm text-koema-danger break-words">{erro}</p>}
                 </>}
@@ -87,7 +87,7 @@ export default function Primeira({ aoConcluir }: { estado: EstadoPrimeira; aoCon
                         <p className="k-meta">Quando terminar o login, volte para esta janela. Eu confiro sozinha.</p></Fala>
                 </>}
                 {fase === 'sem_claude' && <>
-                    <Fala estado="esperando"><p className="font-semibold" data-sem-claude>{texto || 'O Claude Code não foi encontrado neste computador. Peça a instalação ao TI ou instale pelo site oficial da Anthropic.'}</p>
+                    <Fala estado="esperando"><p className="font-semibold" data-sem-claude>{texto || 'O Claude Code não foi encontrado neste computador. Para usar a sua conta Claude, instale pelo site oficial da Anthropic; ou comece agora, grátis e sem cadastro.'}</p>
                         {endereco && <p><a className="k-btn inline-flex" href={endereco} target="_blank" rel="noreferrer">Abrir o site oficial</a></p>}
                         <p className="k-meta">Assim que o Claude Code estiver instalado, eu percebo sozinha.</p></Fala>
                     <div className="flex justify-end gap-2">{botaoGratis}<button className="k-btn k-btn-primary" onClick={tentarDeNovo}>Já instalei</button></div>
