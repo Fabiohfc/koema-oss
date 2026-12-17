@@ -1331,7 +1331,7 @@ const HARNESS0 = criarHarnessContinuo({
     ...(SO_LEITURA ? {} : { forja: { confere: (p) => FORJA_CONVERSA.confere(p), criar: (p) => FORJA_CONVERSA.criar(p) } }),
     skills: CONTEUDOS }, // D716 · catálogo de skills para a ferramenta instalar_skill; Boolean(ef.skills) libera o registro
   ...(ENSAIO_H ? { ...(ENSAIO_H.arrependimentoMs ? { limitesRegra: { arrependimentoMs: ENSAIO_H.arrependimentoMs } } : {}), ...(ENSAIO_H.contexto ? { contexto: ENSAIO_H.contexto } : {}) } : {}),
-  controle: { pastas: PASTAS_CONTROLE, bypassPadrao: process.env.KOEMA_UI_BYPASS_PADRAO !== '0' && !process.env.KOEMA_UI_DADOS },
+  controle: { pastas: PASTAS_CONTROLE, bypassPadrao: process.env.KOEMA_UI_BYPASS_PADRAO !== '0' && !process.env.KOEMA_UI_DADOS && !PARTIDA.portatil }, // pacote do time (portátil) segue pedindo cartão
   subagente: true, // D1038: delegar_tarefa (subagente de leitura, até 2 níveis, nós na árvore)
   // Onda 18f (C6): isolamento por tarefa (cópia da pasta de trabalho por conversa); a tela cria, lista e descarta, sempre com confirmação
   worktree: { pasta: pastaDasCopias(DADOS, HOME) }, // leitura só confere isolamento existente; escrita continua condicionada no harness

@@ -297,7 +297,7 @@ test('Nível B · resumo narrativo pedido pelo HARNESS ao motor (função injeta
 test('C6 · resumo que não reduz: UMA tentativa, depois reinício limpo; nenhuma segunda chamada de resumo; o resumo conta como passo', async () => {
   let chamadas = 0;
   const longo = (i) => `Mensagem longa ${codigo('P', i)}: ${'detalhe do pedido que ocupa espaço. '.repeat(70)}`;
-  const m = mundo({ janela: 6000, limites: { passos: 2 }, contexto: { reserva: 300, cauda: 4 }, resumir: async ({ texto }) => { chamadas++; return `${texto}\n${texto}`; } }), s = m.sessao('leitura');
+  const m = mundo({ janela: 6000, limites: { passos: 2, retomadasMax: 0 }, contexto: { reserva: 300, cauda: 4 }, resumir: async ({ texto }) => { chamadas++; return `${texto}\n${texto}`; } }), s = m.sessao('leitura');
   let i = 0;
   while (!m.tipos(s, 'context.restart').length && i < 20) await m.turno(s, longo(++i), [diz('recebido')]);
   const turno = m.tipos(s, 'context.restart')[0].turn, doTurno = m.ev(s).filter((e) => e.turn === turno && (e.type.startsWith('context.') || e.type === 'message.end')).map((e) => e.type + (e.payload.nivel ? `:${e.payload.nivel}` : ''));
@@ -310,7 +310,7 @@ test('C6 · resumo que não reduz: UMA tentativa, depois reinício limpo; nenhum
   assert.ok(depois.prompt < 0.85 * 6000 && depois.prompt < m.r.pedidos.at(-2).prompt, 'o reinício pôs o contexto abaixo do limiar');
   assert.deepEqual(depois.mensagens.map((x) => x.role), ['system', 'user'], 'depois do reinício no meio do turno, o contexto é só o pacote em texto');
   // Num turno em que o resumo foi chamado, ele gasta um passo do teto (aqui 2): a chamada de ferramenta fica sem o passo seguinte.
-  const m2 = mundo({ janela: 6000, limites: { passos: 2 }, contexto: { reserva: 300, cauda: 4 }, resumir: async () => 'curto' }), s2 = m2.sessao('leitura');
+  const m2 = mundo({ janela: 6000, limites: { passos: 2, retomadasMax: 0 }, contexto: { reserva: 300, cauda: 4 }, resumir: async () => 'curto' }), s2 = m2.sessao('leitura');
   i = 0;
   while (i < 20) {
     const o = m2.h.contexto(s2).orcamento;

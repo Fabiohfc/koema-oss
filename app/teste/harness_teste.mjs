@@ -478,10 +478,10 @@ test('S5 · partida: raiz em pasta do Syncthing, em monte do OneDrive, inexisten
 });
 
 test('S6 · limites: teto de passos, teto de tempo, Parar, um turno por vez; o turno para ao pedir aprovação', async () => {
-  let m = mundo({ limites: { passos: 3 } }), s = m.sessao();
+  let m = mundo({ limites: { passos: 3, retomadasMax: 0 } }), s = m.sessao(); // 17/12: sem retomada, para medir só o teto
   let p = await m.turno(s, ...Array.from({ length: 10 }, () => [chama('quadro', {})]));
   assert.deepEqual([p.turnos[0].estado, p.turnos[0].erro, m.rot.pedidos.length], ['error', 'teto de 3 passos por turno', 3]);
-  m = mundo({ limites: { ms: 1000 } }); s = m.sessao();
+  m = mundo({ limites: { ms: 1000, retomadasMax: 0 } }); s = m.sessao();
   p = await m.turno(s, () => { m.relogio.t += 2000; return [chama('quadro', {})]; }, [diz('nunca chega aqui')]);
   assert.deepEqual([p.turnos[0].estado, p.turnos[0].erro, m.rot.pedidos.length], ['error', 'teto de tempo por turno', 1]);
   m = mundo(); s = m.sessao(); const s2 = m.sessao(), no = adiado();

@@ -99,8 +99,18 @@ test('limite de tempo com tarefa aberta retoma cinco vezes e então para no teto
   assert.equal(ev.findLast(e => e.type === 'turn.end').payload.erro, 'teto de tempo por turno');
 });
 
-test('limite de tempo sem tarefa aberta não retoma', async t => {
+test('limite de tempo sem tarefa aberta retoma cinco vezes e então para no teto (17/12)', async t => {
   const m = mundo(t, { limites: { ms: -1 }, roteiro: () => [chamada('quadro')] });
-  await inicia(m);
-  assert.equal(m.eventos().filter(e => e.type === 'turn.start').length, 1);
+  await inicia(m); const ev = m.eventos();
+  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'continua_auto').length, 5);
+  assert.equal(ev.findLast(e => e.type === 'turn.end').payload.reason, 'error');
+});
+
+test('limite de passos sem tarefa aberta retoma cinco vezes e então para no teto (17/12)', async t => {
+  const m = mundo(t, { limites: { passos: 1 }, roteiro: () => [chamada('quadro')] });
+  await inicia(m); const ev = m.eventos();
+  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'continua_auto').length, 5);
+  assert.equal(ev.filter(e => e.type === 'turn.end' && e.payload.reason === 'passos_excedidos_retomada').length, 5);
+  assert.equal(ev.findLast(e => e.type === 'turn.end').payload.reason, 'error');
+  assert.match(ev.filter(e => e.type === 'message.user').at(-1).payload.text, /Continue de onde parou/);
 });

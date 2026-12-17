@@ -121,8 +121,9 @@ function devolverArquivo(a) {
   if (a.existia) { fs.writeFileSync(a.caminho, fs.readFileSync(a.pre)); if (sha(fs.readFileSync(a.caminho)) !== a.sha_antes) recusa(500, `não consegui devolver ${a.caminho}`); }
   else fs.unlinkSync(a.caminho);
 }
-// Tetos de partida do desenho (estimativa, a medir): 12 passos e 10 min por turno.
-export const LIMITES_TURNO = Object.freeze({ passos: 12, ms: 10 * 60_000, tokensSessao: 200_000, prazoAprovacaoMs: 300_000, prazoPerguntaMs: 300_000, mensagem: 8000,
+// Tetos de partida do desenho: 10 min por turno. Passos 12 -> 25 em 17/12: releitura e compactação comem passos
+// (40 conversas: 19 turnos mortos no teto de 12, 18 deles sem tarefa marcada).
+export const LIMITES_TURNO = Object.freeze({ passos: 25, ms: 10 * 60_000, tokensSessao: 200_000, prazoAprovacaoMs: 300_000, prazoPerguntaMs: 300_000, mensagem: 8000,
   fila: 5, // onda 3: teto de mensagens esperando na fila da sessão
   guardaIdioma: false, /* 18/11: refaz UMA vez a resposta final do motor local que saiu em inglês para pedido em português; desligada por padrão (decisão do Fábio) */
   planoEscritas: 5 }); // onda 3: sem plano aprovado, a escrita seguinte a esta quantidade no mesmo turno é recusada e o plano vira obrigatório (ponto de partida, a medir)
@@ -1077,10 +1078,17 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     const retomaOuFim = (reason, erro) => {
       const ev = s.log.eventos(), temTarefa = ev.some(e => e.type === 'task.marked' || e.type === 'plan.proposed'), tarefaConcluida = ev.some(e => e.type === 'task.closed');
       const retomadas = (s.retomadasAuto || 0) + 1;
-      if (!temTarefa || tarefaConcluida || retomadas > (L.retomadasMax ?? 5)) return fim('error', erro);
+      // 17/12: sem tarefa marcada nem /objetivo, o teto também retoma (antes encerrava com erro e o agente parava no meio).
+      // Só conversa que escreve (a do dono); sessão interna em leitura (automação, bot) segue parando no teto.
+      const semGuia = !temTarefa && !objetivoAtivo(s) && ESCREVE(vigente(s));
+      if ((!temTarefa && !semGuia) || tarefaConcluida || retomadas > (L.retomadasMax ?? 5)) return fim('error', erro);
       fechaPendentes(s, turno, { pulada: true, resumo: 'não executada: o turno terminou antes' }); s.fila = []; solta(s);
       s.log.acrescenta('turn.end', { reason, retomada: true, tentativa: retomadas }, { turno });
-      depoisDoTurno(s, 'completed');
+      const pp = proj(s);
+      if (semGuia && !decisaoPendente(pp) && !(pp.fila.itens.length && !pp.fila.pausada)) {
+        s.retomadasAuto = retomadas;
+        iniciaRetomada(s, `Continue de onde parou: o turno anterior chegou ao ${erro}. Os passos feitos estão no registro; não repita o que já foi feito.`, retomadas);
+      } else depoisDoTurno(s, 'completed');
       return undefined;
     };
     const parada = () => (s.guia ? 'steered' : 'interrupted'); // Parar encerra; "enviar já" (guiar) encerra como guiado e a mensagem entra
