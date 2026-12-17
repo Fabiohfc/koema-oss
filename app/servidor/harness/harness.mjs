@@ -393,8 +393,12 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     return true;
   }
   // O modo que vale AGORA. Controle total vencido (prazo, reinício, escrita desligada) volta sozinho ao modo anterior, com o motivo no registro.
+  // 17/12 (pedido do Fábio): `controle.bypassPadrao` = a conversa do dono nasce "Sem cartão" e o bypass padrão não cai com reinício,
+  // troca de conversa nem app fechado; só o dono desliga na tela. Sessões internas seguem em leitura.
+  const bypassPadrao = cfgControle.bypassPadrao === true;
+  const padraoVivo = (c) => bypassPadrao && c?.bypass === true && c?.padrao === true;
   const fimDoControle = (p) => p.modo !== 'controle_total' ? null : !partida.escrita ? 'a escrita está desligada nesta instância'
-    : p.controle?.boot !== BOOT ? 'o serviço do app reiniciou' : p.controle.ate != null && agora() >= p.controle.ate ? 'o prazo acabou' : null;
+    : p.controle?.boot !== BOOT && !padraoVivo(p.controle) ? 'o serviço do app reiniciou' : p.controle.ate != null && agora() >= p.controle.ate ? 'o prazo acabou' : null;
   // Ordem do Fábio (26/11, padrão de fábrica): a CONVERSA do dono abre em "escreve com aprovação" (cada escrita pede cartão; ler nunca pede).
   // Quem pede é a rota da tela (`sessao/nova`, ramificar); sessões internas (automações, bots, agentes, importação) seguem nascendo em leitura.
   // Instância sem escrita (só leitura ou raiz recusada) abre sempre em leitura.
@@ -1476,6 +1480,13 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
       const modo = modoInicial(pedido);
       s.log.acrescenta('session.meta', { mode: modo, criada: agora() }, { origem: 'tela' });
       sessoes.set(id, s);
+      if (bypassPadrao && modo === 'escrita_aprovada') {
+        reconfere();
+        if (ct.pastas.length) {
+          s.log.acrescenta('session.meta', { mode: 'controle_total', prazo: 'app', ate: null, anterior: modo, boot: BOOT, pastas: ct.pastas, bypass: true, padrao: true }, { origem: 'tela' });
+          return { sessao: id, modo: 'controle_total', prazo: 'app', ate: null, bypass: true };
+        }
+      }
       return { sessao: id, modo };
     },
     // Onda 29c (defeito 6): turno de assinatura (evento `ui.assinatura`, rota /h/assinatura/turno) não é turno do harness nem `message.user` —
@@ -1595,6 +1606,7 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     // mesmo com turno em curso. Só tira permissão; sem Controle total ligado não faz nada.
     encerrarControle(id, motivo = 'a conversa foi fechada') {
       const s = abre(id), c = vigente(s) === 'controle_total' ? proj(s).controle : null;
+      if (c && padraoVivo(c) && motivo !== 'desligado na tela') return { sessao: id, encerrado: false, modo: proj(s).modo };
       if (c) s.log.acrescenta('session.meta', { mode: c.anterior === 'escrita_aprovada' ? 'escrita_aprovada' : 'leitura', controle_fim: curto(motivo, 80) }, { origem: 'tela' });
       return { sessao: id, encerrado: Boolean(c), modo: proj(s).modo };
     },
