@@ -9,14 +9,14 @@ import { clica } from './_confirmacao.mjs';
 const texto = () => ({ tipo: 'texto', delta: 'Etapa concluída.' });
 const chamada = (nome, args = {}) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) });
 const grava = nome => chamada('gravar_arquivo', { caminho: nome, conteudo: 'conteúdo\n' });
-function mundo(t, { limites = {}, roteiro = () => [texto()] } = {}) {
+function mundo(t, { limites = {}, roteiro = () => [texto()], leituraExtra = {} } = {}) {
   const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'nunca-para-'));
   t.after(() => fs.rmSync(casa, { recursive: true, force: true }));
   const raiz = path.join(casa, 'area'); fs.mkdirSync(raiz);
   const pedidos = [];
   const h = criarHarness({ dir: path.join(casa, 'estado'), raiz, home: casa,
     sincronizadas: { pastas: [], falhas: [] }, limites: { prazoAprovacaoMs: 40, ...limites },
-    leitura: { quadro: { descricao: 'quadro', parametros: {}, roda: () => ({ resultado: pedidos.length }), resumo: () => 'lido' } },
+    leitura: { quadro: { descricao: 'quadro', parametros: {}, roda: () => ({ resultado: pedidos.length }), resumo: () => 'lido' }, ...leituraExtra },
     motor: async function* (entrada) { pedidos.push(entrada); for (const parte of roteiro(pedidos.length, entrada)) yield parte; } });
   const s = h.novaSessao().sessao; h.definirModo(s, 'escrita_aprovada');
   const eventos = () => h.desde(s).eventos;
@@ -99,6 +99,15 @@ test('limite de tempo com tarefa aberta retoma cinco vezes e então para no teto
   assert.equal(ev.findLast(e => e.type === 'turn.end').payload.erro, 'teto de tempo por turno');
 });
 
+test('até concluir (17/12): agindo, o teto retoma além de cinco vezes e só para no disjuntor retomadasTeto', async t => {
+  const anotar = { anotar: { descricao: 'anota (conta como ação)', parametros: {}, roda: () => ({ ok: true }), resumo: () => 'anotado' } };
+  const m = mundo(t, { limites: { passos: 1, retomadasTeto: 8 }, roteiro: () => [chamada('anotar')], leituraExtra: anotar });
+  await inicia(m); const ev = m.eventos();
+  assert.equal(ev.filter(e => e.type === 'turn.start' && e.payload.cliente?.id === 'continua_auto').length, 8);
+  assert.equal(ev.findLast(e => e.type === 'turn.end').payload.reason, 'error');
+  assert.match(ev.findLast(e => e.type === 'turn.end').payload.erro, /disjuntor de 8 retomadas/);
+});
+
 test('limite de tempo sem tarefa aberta retoma cinco vezes e então para no teto (17/12)', async t => {
   const m = mundo(t, { limites: { ms: -1 }, roteiro: () => [chamada('quadro')] });
   await inicia(m); const ev = m.eventos();
@@ -113,4 +122,5 @@ test('limite de passos sem tarefa aberta retoma cinco vezes e então para no tet
   assert.equal(ev.filter(e => e.type === 'turn.end' && e.payload.reason === 'passos_excedidos_retomada').length, 5);
   assert.equal(ev.findLast(e => e.type === 'turn.end').payload.reason, 'error');
   assert.match(ev.filter(e => e.type === 'message.user').at(-1).payload.text, /Continue de onde parou/);
+  assert.match(ev.findLast(e => e.type === 'turn.end').payload.erro, /parei: 5 turnos seguidos sem nenhuma ação/);
 });

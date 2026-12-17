@@ -1077,11 +1077,18 @@ export function criarHarness({ dir, raiz, prepararRaiz = null, portatil = false,
     // Teto de passos ou de tempo com tarefa aberta: retoma em turno novo (até retomadasMax); sem tarefa, encerra com erro.
     const retomaOuFim = (reason, erro) => {
       const ev = s.log.eventos(), temTarefa = ev.some(e => e.type === 'task.marked' || e.type === 'plan.proposed'), tarefaConcluida = ev.some(e => e.type === 'task.closed');
-      const retomadas = (s.retomadasAuto || 0) + 1;
       // 17/12: sem tarefa marcada nem /objetivo, o teto também retoma (antes encerrava com erro e o agente parava no meio).
       // Só conversa que escreve (a do dono); sessão interna em leitura (automação, bot) segue parando no teto.
       const semGuia = !temTarefa && !objetivoAtivo(s) && ESCREVE(vigente(s));
-      if ((!temTarefa && !semGuia) || tarefaConcluida || retomadas > (L.retomadasMax ?? 5)) return fim('error', erro);
+      // "Até concluir" (pedido do Fábio): turno que agiu não conta; para em retomadasMax turnos seguidos só lendo (laço)
+      // ou no disjuntor absoluto retomadasTeto, o mesmo do /objetivo.
+      if (semGuia && turnosSoLendo(ev, turno) === 0) s.retomadasAuto = 0;
+      if (semGuia) s.retomadasTotal = (s.retomadasTotal || 0) + 1;
+      const retomadas = (s.retomadasAuto || 0) + 1;
+      if ((!temTarefa && !semGuia) || tarefaConcluida) return fim('error', erro);
+      // §14: corte por limite se diz pelo motivo real, na hora.
+      if (retomadas > (L.retomadasMax ?? 5)) return fim('error', semGuia && retomadas > 1 ? `parei: ${retomadas - 1} turnos seguidos sem nenhuma ação (laço de leitura); ${erro}` : erro);
+      if (semGuia && s.retomadasTotal > (L.retomadasTeto ?? 40)) return fim('error', `parei no disjuntor de ${L.retomadasTeto ?? 40} retomadas desta conversa; ${erro}`);
       fechaPendentes(s, turno, { pulada: true, resumo: 'não executada: o turno terminou antes' }); s.fila = []; solta(s);
       s.log.acrescenta('turn.end', { reason, retomada: true, tentativa: retomadas }, { turno });
       const pp = proj(s);
