@@ -1,4 +1,5 @@
 // Onda 32r · item 2 (resumo) e item 3 (importar não pede microfone) — unidade. Rodar: node --test teste/reunioes_onda32r_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

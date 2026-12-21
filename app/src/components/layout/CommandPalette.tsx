@@ -3,7 +3,7 @@ import { Search, CornerDownLeft, SunMoon, Plus, MessageSquare } from 'lucide-rea
 import type { LucideIcon } from 'lucide-react';
 import { NAV } from '../../nav';
 import { buscaNaMemoria, useVivo, pega } from '../../v2/api';
-import { loja } from '../../v2/conversas';
+import { loja, abreConversa } from '../../v2/conversas';
 
 /** Comando rápido (Ctrl+K / Cmd+K): ir para uma tela ou buscar na memória. Setas navegam, Enter abre, Esc fecha. */
 const CommandPalette = ({ onPick, onOpenChange }: { onPick: (slug: string) => void, onOpenChange?: (v: boolean) => void }) => {
@@ -24,10 +24,13 @@ const CommandPalette = ({ onPick, onOpenChange }: { onPick: (slug: string) => vo
     const decisoes = useVivo().hoje?.decisoes;
     // Onda uso diário (item 6): texto de dentro das conversas, pela ponte (h/busca), 250 ms depois da última tecla
     type Achado = { sessao: string; titulo: string; turno: number | null; papel: string; seq: number; trecho: string };
-    const [achados, setAchados] = useState<{ q: string; r: Achado[] } | null>(null);
+    type Antiga = { id: string; origem: 'disco' | 'brain-antigo'; titulo: string; papel: string; trecho: string };
+    const [achados, setAchados] = useState<{ q: string; r: Achado[]; v: Antiga[] } | null>(null);
     useEffect(() => {
         const t = q.trim(); if (!open || t.length < 2) return;
-        const i = window.setTimeout(() => pega<{ resultados: Achado[] }>(`h/busca?q=${encodeURIComponent(t)}`).then((d) => setAchados({ q: t, r: d.resultados }), () => setAchados({ q: t, r: [] })), 250);
+        // D1015: junta as conversas de antes do harness (sessoes/busca); uma fonte fora do ar não apaga a outra
+        const i = window.setTimeout(() => void Promise.allSettled([pega<{ resultados: Achado[] }>(`h/busca?q=${encodeURIComponent(t)}`), pega<{ resultados: Antiga[] }>(`sessoes/busca?q=${encodeURIComponent(t)}`)])
+            .then(([h, v]) => setAchados({ q: t, r: h.status === 'fulfilled' ? h.value.resultados : [], v: v.status === 'fulfilled' ? v.value.resultados : [] })), 250);
         return () => window.clearTimeout(i);
     }, [q, open]);
 
@@ -63,7 +66,8 @@ const CommandPalette = ({ onPick, onOpenChange }: { onPick: (slug: string) => vo
         const config = !term ? [] : [...acoes.filter(([, nome, dicas]) => sem(`${nome} ${dicas}`).includes(t)).map(([slug, nome]) => ({ key: `__a_${slug}`, Icon: Plus, label: nome, direita: 'Ação', faz: () => onPick(slug) })),
             ...secoes.filter(([, nome, , , termos]) => sem(`${nome} ${termos} configuracoes`).includes(t)).map(([id, nome, , Icone]) => ({ key: `__c_${id}`, Icon: Icone, label: nome, direita: 'Configurações', faz: () => onPick(`config/${id}`) }))];
         const convs = term && achados?.q === q.trim() ? achados.r.map((a) => ({ key: `__s_${a.sessao}_${a.seq}`, Icon: MessageSquare, label: `${a.trecho} · em “${a.titulo || 'conversa sem título'}”`, direita: a.papel === 'voce' ? 'Conversa · você' : 'Conversa · Koema',
-            faz: () => { loja.irTurno = a.turno ? { sessao: a.sessao, turno: a.turno } : null; onPick(`conversa/${encodeURIComponent(a.sessao)}`); } })) : [];
+            faz: () => { loja.irTurno = a.turno ? { sessao: a.sessao, turno: a.turno } : null; onPick(`conversa/${encodeURIComponent(a.sessao)}`); } })).concat(achados.v.map((a, n) => ({ key: `__v_${a.origem}_${a.id}_${n}`, Icon: MessageSquare, label: `${a.trecho} · em “${a.titulo}”`, direita: 'Conversa antiga',
+            faz: () => { void abreConversa(a.id, a.origem === 'brain-antigo').then((ok) => { if (ok) onPick('conversa'); }); } }))) : [];
         return term ? [...telas, ...config, ...convs, ...decs, ...tema, { key: '__mem', Icon: Search, label: `Buscar “${q.trim()}” na memória`, direita: 'Memória', faz: () => { onPick('memoria'); buscaNaMemoria(q.trim()); } }] : [...telas, ...tema];
     }, [q, onPick, decisoes, secoes, achados]);
 

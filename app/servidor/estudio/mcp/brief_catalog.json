@@ -1,0 +1,642 @@
+{
+  "website": [
+    {
+      "id": "website.goal",
+      "label": "What should this website do?",
+      "description": "Choose the primary conversion goal.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "launch-product",
+      "options": [
+        {
+          "id": "launch-product",
+          "label": "Launch a product",
+          "description": "Explain the value and drive sign-ups."
+        },
+        {
+          "id": "sell-service",
+          "label": "Sell a service",
+          "description": "Establish trust and capture leads."
+        },
+        {
+          "id": "showcase-work",
+          "label": "Showcase work",
+          "description": "Highlight projects and invite inquiries."
+        }
+      ]
+    },
+    {
+      "id": "website.scope",
+      "label": "How much content should it include?",
+      "description": "Choose the smallest useful information architecture.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "focused-landing",
+      "options": [
+        {
+          "id": "focused-landing",
+          "label": "Focused landing page",
+          "description": "Hero, proof, benefits, and a primary call to action."
+        },
+        {
+          "id": "rich-single-page",
+          "label": "Rich single page",
+          "description": "Full story, features, proof, FAQ, and call to action."
+        },
+        {
+          "id": "small-multi-page",
+          "label": "Small multi-page site",
+          "description": "Home plus two or three supporting pages."
+        }
+      ]
+    },
+    {
+      "id": "website.character",
+      "label": "Pick a visual character",
+      "description": "Set the overall visual tone.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "refined-tech",
+      "options": [
+        {
+          "id": "refined-tech",
+          "label": "Refined tech",
+          "description": "Crisp, modern, and confident."
+        },
+        {
+          "id": "editorial-bold",
+          "label": "Editorial bold",
+          "description": "Expressive type and strong contrast."
+        },
+        {
+          "id": "warm-human",
+          "label": "Warm human",
+          "description": "Approachable, tactile, and optimistic."
+        }
+      ]
+    }
+  ],
+  "product-prototype": [
+    {
+      "id": "prototype.platform",
+      "label": "Which platform should the prototype target?",
+      "description": "Choose the primary interaction environment.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "web",
+      "options": [
+        {
+          "id": "web",
+          "label": "Web app",
+          "description": "Desktop-first responsive browser experience."
+        },
+        {
+          "id": "mobile",
+          "label": "Mobile app",
+          "description": "Touch-first phone experience."
+        },
+        {
+          "id": "cross-platform",
+          "label": "Cross-platform",
+          "description": "A responsive flow that demonstrates both."
+        }
+      ]
+    },
+    {
+      "id": "prototype.scope",
+      "label": "How much of the product should be interactive?",
+      "description": "Choose the smallest testable journey.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "core-flow",
+      "options": [
+        {
+          "id": "core-flow",
+          "label": "One core flow",
+          "description": "A focused happy path with its important states."
+        },
+        {
+          "id": "connected-flows",
+          "label": "Connected flows",
+          "description": "Two or three related journeys."
+        },
+        {
+          "id": "product-shell",
+          "label": "Product shell",
+          "description": "Navigation and the key product areas."
+        }
+      ]
+    },
+    {
+      "id": "prototype.fidelity",
+      "label": "What fidelity should the prototype use?",
+      "description": "Choose how polished the first version should feel.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "polished",
+      "options": [
+        {
+          "id": "wireframe",
+          "label": "Structured wireframe",
+          "description": "Prioritize information architecture and flow."
+        },
+        {
+          "id": "polished",
+          "label": "Polished product UI",
+          "description": "Use production-minded layout and visual hierarchy."
+        },
+        {
+          "id": "conceptual",
+          "label": "Exploratory concept",
+          "description": "Push a distinctive interaction direction."
+        }
+      ]
+    }
+  ],
+  "presentation": [
+    {
+      "id": "presentation.purpose",
+      "label": "What is the presentation for?",
+      "description": "Choose the audience outcome.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "persuade",
+      "options": [
+        {
+          "id": "persuade",
+          "label": "Persuade",
+          "description": "Win support for an idea, proposal, or product."
+        },
+        {
+          "id": "inform",
+          "label": "Inform",
+          "description": "Explain findings, plans, or progress clearly."
+        },
+        {
+          "id": "teach",
+          "label": "Teach",
+          "description": "Help the audience understand and apply a concept."
+        }
+      ]
+    },
+    {
+      "id": "presentation.length",
+      "label": "How long should the deck be?",
+      "description": "Choose a useful narrative depth.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "standard",
+      "options": [
+        {
+          "id": "short",
+          "label": "Short: 5–7 slides",
+          "description": "A concise executive narrative."
+        },
+        {
+          "id": "standard",
+          "label": "Standard: 8–12 slides",
+          "description": "A complete story with evidence."
+        },
+        {
+          "id": "detailed",
+          "label": "Detailed: 13–18 slides",
+          "description": "A deeper walkthrough with supporting material."
+        }
+      ]
+    },
+    {
+      "id": "presentation.character",
+      "label": "Pick a visual character",
+      "description": "Set the deck’s presentation style.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "editorial",
+      "options": [
+        {
+          "id": "editorial",
+          "label": "Editorial",
+          "description": "Strong typography and paced storytelling."
+        },
+        {
+          "id": "executive",
+          "label": "Executive",
+          "description": "Restrained, clear, and evidence-led."
+        },
+        {
+          "id": "visual",
+          "label": "Visual showcase",
+          "description": "Large visuals with minimal supporting copy."
+        }
+      ]
+    }
+  ],
+  "document": [
+    {
+      "id": "document.purpose",
+      "label": "What should the document accomplish?",
+      "description": "Choose its primary job.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "proposal",
+      "options": [
+        {
+          "id": "proposal",
+          "label": "Make a proposal",
+          "description": "Frame the problem, recommendation, and next steps."
+        },
+        {
+          "id": "specification",
+          "label": "Document a specification",
+          "description": "Define requirements, decisions, and acceptance."
+        },
+        {
+          "id": "guide",
+          "label": "Create a guide",
+          "description": "Teach a repeatable process or body of knowledge."
+        }
+      ]
+    },
+    {
+      "id": "document.depth",
+      "label": "How detailed should it be?",
+      "description": "Choose the expected reading depth.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "working",
+      "options": [
+        {
+          "id": "brief",
+          "label": "Executive brief",
+          "description": "A short decision-ready summary."
+        },
+        {
+          "id": "working",
+          "label": "Working document",
+          "description": "Enough detail for collaboration and execution."
+        },
+        {
+          "id": "reference",
+          "label": "Reference document",
+          "description": "Comprehensive coverage and supporting detail."
+        }
+      ]
+    },
+    {
+      "id": "document.tone",
+      "label": "Choose the writing tone",
+      "description": "Set the document’s voice.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "clear-professional",
+      "options": [
+        {
+          "id": "clear-professional",
+          "label": "Clear professional",
+          "description": "Direct, structured, and approachable."
+        },
+        {
+          "id": "formal",
+          "label": "Formal",
+          "description": "Precise and policy-minded."
+        },
+        {
+          "id": "conversational",
+          "label": "Conversational",
+          "description": "Friendly and easy to scan."
+        }
+      ]
+    }
+  ],
+  "image": [
+    {
+      "id": "image.purpose",
+      "label": "What is the image for?",
+      "description": "Choose the delivery context.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "campaign",
+      "options": [
+        {
+          "id": "campaign",
+          "label": "Campaign visual",
+          "description": "A high-impact marketing image."
+        },
+        {
+          "id": "editorial",
+          "label": "Editorial illustration",
+          "description": "A conceptual image that supports a story."
+        },
+        {
+          "id": "product",
+          "label": "Product visual",
+          "description": "Showcase a product, feature, or interface."
+        }
+      ]
+    },
+    {
+      "id": "image.ratio",
+      "label": "Choose an aspect ratio",
+      "description": "Match the intended placement.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "landscape",
+      "options": [
+        {
+          "id": "landscape",
+          "label": "Landscape 16:9",
+          "description": "Best for banners and presentations."
+        },
+        {
+          "id": "square",
+          "label": "Square 1:1",
+          "description": "Best for flexible social placement."
+        },
+        {
+          "id": "portrait",
+          "label": "Portrait 4:5",
+          "description": "Best for mobile feeds and posters."
+        }
+      ]
+    },
+    {
+      "id": "image.style",
+      "label": "Pick an image style",
+      "description": "Set the visual medium.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "graphic",
+      "options": [
+        {
+          "id": "graphic",
+          "label": "Graphic design",
+          "description": "Designed shapes, type, and intentional composition."
+        },
+        {
+          "id": "photographic",
+          "label": "Photographic",
+          "description": "Naturalistic light, space, and material."
+        },
+        {
+          "id": "illustrative",
+          "label": "Illustrative",
+          "description": "Expressive drawn or rendered imagery."
+        }
+      ]
+    }
+  ],
+  "video": [
+    {
+      "id": "video.purpose",
+      "label": "What should the video do?",
+      "description": "Choose the viewer outcome.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "promote",
+      "options": [
+        {
+          "id": "promote",
+          "label": "Promote",
+          "description": "Create interest and a clear call to action."
+        },
+        {
+          "id": "explain",
+          "label": "Explain",
+          "description": "Walk through a product or concept."
+        },
+        {
+          "id": "atmosphere",
+          "label": "Set a mood",
+          "description": "Create a visual atmosphere or brand moment."
+        }
+      ]
+    },
+    {
+      "id": "video.duration",
+      "label": "Choose a target duration",
+      "description": "Keep the story appropriate for its channel.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "short",
+      "options": [
+        {
+          "id": "micro",
+          "label": "6–10 seconds",
+          "description": "A compact loop or attention hook."
+        },
+        {
+          "id": "short",
+          "label": "15–30 seconds",
+          "description": "A complete short-form story."
+        },
+        {
+          "id": "medium",
+          "label": "45–60 seconds",
+          "description": "Room for explanation and progression."
+        }
+      ]
+    },
+    {
+      "id": "video.ratio",
+      "label": "Choose an aspect ratio",
+      "description": "Match the main playback surface.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "landscape",
+      "options": [
+        {
+          "id": "landscape",
+          "label": "Landscape 16:9",
+          "description": "Presentations, websites, and video platforms."
+        },
+        {
+          "id": "vertical",
+          "label": "Vertical 9:16",
+          "description": "Mobile stories, shorts, and reels."
+        },
+        {
+          "id": "square",
+          "label": "Square 1:1",
+          "description": "Flexible social distribution."
+        }
+      ]
+    }
+  ],
+  "audio": [
+    {
+      "id": "audio.purpose",
+      "label": "What kind of audio should this be?",
+      "description": "Choose the intended use.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "music",
+      "options": [
+        {
+          "id": "music",
+          "label": "Background music",
+          "description": "A complete musical bed for content or a product."
+        },
+        {
+          "id": "voice",
+          "label": "Voice narration",
+          "description": "Spoken delivery of supplied content."
+        },
+        {
+          "id": "sound",
+          "label": "Sound design",
+          "description": "An effect, ident, or atmospheric soundscape."
+        }
+      ]
+    },
+    {
+      "id": "audio.duration",
+      "label": "Choose a target duration",
+      "description": "Match the audio to its use.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "short",
+      "options": [
+        {
+          "id": "sting",
+          "label": "5–10 seconds",
+          "description": "A short ident or transition."
+        },
+        {
+          "id": "short",
+          "label": "15–30 seconds",
+          "description": "A compact content or campaign asset."
+        },
+        {
+          "id": "extended",
+          "label": "60–90 seconds",
+          "description": "A developed cue or narration."
+        }
+      ]
+    },
+    {
+      "id": "audio.mood",
+      "label": "Pick an audio mood",
+      "description": "Set the emotional direction.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "optimistic",
+      "options": [
+        {
+          "id": "optimistic",
+          "label": "Optimistic",
+          "description": "Bright, energetic, and forward-looking."
+        },
+        {
+          "id": "calm",
+          "label": "Calm",
+          "description": "Measured, spacious, and reassuring."
+        },
+        {
+          "id": "dramatic",
+          "label": "Dramatic",
+          "description": "Tense, cinematic, and high contrast."
+        }
+      ]
+    }
+  ],
+  "design-system": [
+    {
+      "id": "design-system.scope",
+      "label": "What should the design system cover?",
+      "description": "Choose the initial product surface.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "product-ui",
+      "options": [
+        {
+          "id": "product-ui",
+          "label": "Product UI",
+          "description": "Foundations and reusable application components."
+        },
+        {
+          "id": "marketing",
+          "label": "Marketing surfaces",
+          "description": "Brand-led web and campaign patterns."
+        },
+        {
+          "id": "unified",
+          "label": "Unified brand and product",
+          "description": "One system spanning product and marketing."
+        }
+      ]
+    },
+    {
+      "id": "design-system.maturity",
+      "label": "What is the starting point?",
+      "description": "Choose how much existing brand direction to preserve.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "evolve",
+      "options": [
+        {
+          "id": "new",
+          "label": "Start fresh",
+          "description": "Establish a new visual and interaction foundation."
+        },
+        {
+          "id": "evolve",
+          "label": "Evolve an existing brand",
+          "description": "Translate current cues into a coherent system."
+        },
+        {
+          "id": "formalize",
+          "label": "Formalize an existing UI",
+          "description": "Extract and normalize patterns already in use."
+        }
+      ]
+    },
+    {
+      "id": "design-system.depth",
+      "label": "How deep should the first version go?",
+      "description": "Choose the deliverable coverage.",
+      "type": "radio",
+      "required": true,
+      "allowCustom": false,
+      "defaultOptionId": "core",
+      "options": [
+        {
+          "id": "foundations",
+          "label": "Foundations",
+          "description": "Color, type, spacing, elevation, and accessibility."
+        },
+        {
+          "id": "core",
+          "label": "Foundations + core components",
+          "description": "Add the most reusable controls and states."
+        },
+        {
+          "id": "comprehensive",
+          "label": "Comprehensive starter system",
+          "description": "Add patterns, templates, and governance."
+        }
+      ]
+    }
+  ]
+}

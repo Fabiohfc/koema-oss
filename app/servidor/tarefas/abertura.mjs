@@ -7,8 +7,8 @@ export const ORIGEM_RETOMADA = 'retomada_auto';
 const doTurno = (ev, turno, tipo) => ev.filter((e) => e.type === tipo && e.turn === turno);
 // F4: origem por marca POSITIVA. Automático = turn.start com cliente retomada_auto (gravado antes do message.user). Humano = turn.start sem
 // essa marca E message.user presente (a ponte grava `cliente` em todo pedido da tela, então só a marca automática distingue). Turno sem message.user (queda entre os dois eventos) é ambíguo: nunca elegível.
-const ehAutomatico = (ev, turno) => doTurno(ev, turno, 'turn.start').some((e) => e.payload?.cliente?.id === ORIGEM_RETOMADA)
-  || doTurno(ev, turno, 'message.user').some((e) => e.payload?.origem === ORIGEM_RETOMADA);
+const ehAutomatico = (ev, turno) => doTurno(ev, turno, 'turn.start').some((e) => [ORIGEM_RETOMADA, 'continua_auto'].includes(e.payload?.cliente?.id))
+  || doTurno(ev, turno, 'message.user').some((e) => [ORIGEM_RETOMADA, 'continua_auto'].includes(e.payload?.origem));
 const ehHumano = (ev, turno) => !ehAutomatico(ev, turno) && doTurno(ev, turno, 'turn.start').some((e) => e.origin === 'tela') && doTurno(ev, turno, 'message.user').some((e) => e.origin === 'tela'); // registro confiável: origem 'tela' gravada pelo servidor
 const reservado = (ev, turno) => ev.some((e) => e.type === 'ui.retomada_auto' && e.payload?.turno_origem === turno);
 const depoisDe = (ev, turno) => ev.some((e) => e.type === 'turn.start' && e.turn > turno);

@@ -19,11 +19,12 @@ const TIPO_BLOQUEIO = { aprovacao: 'cartao', pergunta: 'pergunta', plano: 'plano
 
 // `eventos` = registro inteiro de UMA conversa. Devolve null se a conversa não é tarefa. `detalhe: true` acrescenta linha do tempo e resultado.
 export function tarefaDe(eventos, { agora = Date.now(), detalhe = false } = {}) {
-  let criterio = null, primeira = null, fecho = null, primeiroPlano = null; // `primeira` fixa o nascimento (e o objetivo); marcar de novo só reabre ou troca o critério
+  let criterio = null, primeira = null, fecho = null, primeiroPlano = null, objetivoMarcado = null, paradaObjetivo = null; // `primeira` fixa o nascimento (e o objetivo); marcar de novo só reabre ou troca o critério
   for (const e of eventos) {
     if (e.type === 'task.created' && e.origin === 'servidor') { primeira ??= e; }
-    else if (e.type === 'task.marked') { if (e.origin === 'tela') { primeira ??= e; fecho = null; if (e.payload?.criterio) criterio = e.payload.criterio; } } // marcar de novo reabre; evento que não veio da tela não vale
-    else if (e.type === 'task.closed') { if (e.origin === 'tela') fecho = e; }
+    else if (e.type === 'task.marked') { if (e.origin === 'tela') { primeira ??= e; fecho = null; paradaObjetivo = null; if (e.payload?.objetivo === true) objetivoMarcado = e; if (e.payload?.criterio) criterio = e.payload.criterio; } } // marcar de novo reabre; evento que não veio da tela não vale
+    else if (e.type === 'task.closed') { if (e.origin === 'tela' || (e.origin === 'servidor' && e.payload?.objetivo === true && objetivoMarcado && eventos.some(j => j.seq === e.seq - 1 && j.type === 'objetivo.juiz' && j.origin === 'servidor' && j.payload?.cumprido === true))) fecho = e; }
+    else if (e.type === 'task.updated' && e.origin === 'servidor' && e.payload?.estado === 'parou' && objetivoMarcado) paradaObjetivo = e;
     else if (e.type === 'plan.proposed' && !primeiroPlano) primeiroPlano = e;
   }
   const nasce = [primeira, primeiroPlano].filter(Boolean).sort((a, b) => a.seq - b.seq)[0];
@@ -42,6 +43,7 @@ export function tarefaDe(eventos, { agora = Date.now(), detalhe = false } = {}) 
     : i.tipo === 'plano' ? pl?.seq : i.tipo === 'ajuda' ? eventos.findLast((e) => e.type === 'turn.end' && e.turn === i.turno)?.seq : eventos.findLast((e) => e.type === 'inbox.paused')?.seq) ?? null;
   let estado, bloqueio = null;
   if (fecho) estado = 'concluida';
+  else if (paradaObjetivo) { estado = 'parou'; bloqueio = { tipo: 'erro', texto: linha(paradaObjetivo.payload.motivo), desde: paradaObjetivo.ts, prazo: null, turno: ultimoTurno?.turno ?? null, seq: paradaObjetivo.seq, ref: null }; }
   else if (aberto && aberto.tipo !== 'ajuda') { estado = 'esperando'; bloqueio = { tipo: TIPO_BLOQUEIO[aberto.tipo], texto: linha(aberto.titulo), desde: aberto.desde ?? null, prazo: aberto.prazo ?? null, turno: aberto.turno ?? ultimoTurno?.turno ?? null, seq: seqDe(aberto), ref: aberto.ref ?? null }; }
   else if (p.status === 'running') estado = 'andando';
   else if (ultimoTurno && ['error', 'interrupted'].includes(ultimoTurno.estado)) { estado = 'parou'; bloqueio = { tipo: 'erro', texto: linha(ultimoTurno.estado === 'error' ? (ultimoTurno.erro || 'o turno parou com erro') : 'interrompida por você'), desde: ultimoTurno.fim, prazo: null, turno: ultimoTurno.turno, seq: eventos.findLast((e) => e.type === 'turn.end' && e.turn === ultimoTurno.turno)?.seq ?? null, ref: null }; }

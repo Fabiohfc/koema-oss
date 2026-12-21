@@ -1,5 +1,6 @@
 // Onda 18c (P1-5) · Repositórios: "pasta não encontrada" deixa o estado AMARELO e conta; nunca verde com dado falso.
 // Rodar: node --test teste/repos_estado_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

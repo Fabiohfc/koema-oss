@@ -1,6 +1,7 @@
 // Onda 19a · Criar: guia do topo + os 4 módulos (Deck, Design system, Quadro, Animação). Cada módulo: criar, salvar, reabrir, exportar.
 // A lógica de tela é a MESMA que o app usa (src/v2/criar/guia.ts e formatos.ts, tipos tirados pelo node); o servidor é a ponte de
 // verdade em ensaio (teste/_servidor_vivo.mjs: casa e dados isolados, motor desligado). Rodar: node --test teste/onda19a_criar_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

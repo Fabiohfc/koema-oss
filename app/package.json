@@ -1,7 +1,7 @@
 {
   "name": "koema-canvas",
   "private": true,
-  "version": "1.1.10",
+  "version": "1.1.125",
   "description": "Koema: assistente que roda neste computador",
   "author": {
     "name": "Koema",
@@ -33,6 +33,26 @@
           "!REVISAO_SEGURANCA_PENDENTE.md",
           "!onda3/*.md"
         ]
+      },
+      {
+        "from": "node_modules/@babel/parser",
+        "to": "servidor/node_modules/@babel/parser"
+      },
+      {
+        "from": "node_modules/postcss",
+        "to": "servidor/node_modules/postcss"
+      },
+      {
+        "from": "node_modules/nanoid",
+        "to": "servidor/node_modules/nanoid"
+      },
+      {
+        "from": "node_modules/picocolors",
+        "to": "servidor/node_modules/picocolors"
+      },
+      {
+        "from": "node_modules/source-map-js",
+        "to": "servidor/node_modules/source-map-js"
       },
       {
         "from": "dist-renderer",
@@ -133,6 +153,7 @@
     "build:web": "vite build --config vite.web.config.ts --outDir dist-web",
     "build:predador-tools": "bash scripts/predador/montar_ferramentas.sh",
     "lint": "eslint .",
+    "test:suite": "bash scripts/testar.sh",
     "test:local-runtime": "node --test electron/lemonade.test.ts electron/openbot.test.ts",
     "preview": "vite preview"
   },

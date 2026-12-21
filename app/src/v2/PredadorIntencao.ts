@@ -234,9 +234,14 @@ const SEPARA = /\n+|(?:(?!["#%'*@])\p{Po})+|(?:(?![=<>~])[\p{Sm}\p{So}\p{Extende
 // "aí"/"daí" só com acento ("AI" é palavra do ofício); o último grupo é o da onda 18m ("usando…", "com a minha senha…")
 const CONECTIVO = /(?:^|\s+)(?:e\s+j[aá]|e|depois(?:\s+disso)?|em\s+seguida|bem\s+como|inclusive|al[eé]m\s+d(?:e|o|a|isso)|tamb[eé]m|aproveita(?:r|ndo)?(?:\s+e)?|da[ií]|aí|ent[aã]o|j[aá]|mas(?:\s+antes)?|por[eé]m|antes(?:\s+disso)?|por\s+fim)(?=\s|$)|\s+(?=usando\s|com\s+(?:a|o|minha|meu)\s+(?:senha|token|chave|credencia|conta))/giu;
 const ENDERECO = /https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]/gi; // a pontuação colada no fim não é do endereço
+// D1033: caminho local (/…, ~/…, C:\…) também não é cortado por dentro: "/" é pontuação para o SEPARA
+const CAMINHO = /(?:^|(?<=\s))(?:~?\/|[A-Za-z]:\\)[^\s<>"']*[^\s<>"'.,;:!?)\]]/g;
+/** D1033: o que a pessoa escreveu vira item do caso: endereço = url; caminho absoluto deste computador = caminho (o servidor lê a pasta); o resto = texto. */
+export const entradaDoTexto = (t: string): { url: string } | { caminho: string } | { texto: string } =>
+    (/^https?:\/\/\S+$/i.test(t) ? { url: t } : /^(?:\/|[A-Za-z]:\\)\S*$/.test(t) ? { caminho: t } : { texto: t });
 export function oracoes(t0: string): { principal: string; aMais: string[] } {
     const links: string[] = []; // endereço não é cortado por dentro (tem ".", "/" e ":")
-    const t = normalizar(t0).replace(ENDERECO, (u) => `\x01${links.push(u) - 1}\x01`); // \x01 nunca vem do pedido (normalizar tira controle)
+    const t = normalizar(t0).replace(ENDERECO, (u) => `\x01${links.push(u) - 1}\x01`).replace(CAMINHO, (u) => `\x01${links.push(u) - 1}\x01`); // \x01 nunca vem do pedido (normalizar tira controle)
     const partes = t.split(SEPARA).flatMap((x) => (x ?? '').split(CONECTIVO))
         .map((x) => (x ?? '').replace(/\x01(\d+)\x01/g,(_m, i: string) => links[Number(i)]).trim())
         .filter(Boolean);

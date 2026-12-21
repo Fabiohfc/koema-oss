@@ -1,5 +1,6 @@
 // C4 · capacidades declaradas do artefato (arquivos, dados de outro artefato, perguntar à Koema), cada uma com CARTÃO de aprovação; nada de rede externa (CSP inalterada).
 // A aprovação vale para a declaração EXATA: mudou a declaração, volta a pedir. Dados fictícios em os.tmpdir(). Rodar: node --test teste/artefatos_c4_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';

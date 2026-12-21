@@ -14,13 +14,6 @@
 
 **Koema is a personal assistant that lives on your computer.** The server listens only on `127.0.0.1`, and every action that writes, deletes or sends goes through an **approval card** showing the exact command. The language model is a swappable engine — a local model, a subscription CLI (Claude Code, Codex and others) or any compatible API. Identity and memory stay on her side, in Markdown files any surface can read.
 
-## Install in 2 minutes
-
-- **Windows:** download [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd) and double-click it. If Windows warns, click **More info › Run anyway**. No admin needed.
-- **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh | bash` (needs Node.js 22+ and git).
-
-Koema opens in your browser. On the first screen, either **sign in with your Claude account** or click **"Usar grátis, sem conta"** (free model from the internet, no sign-up). Only have a Google account? On Windows the installer brings Antigravity: run `agy` once in a terminal, sign in with Google, and Koema picks it up by itself. You can switch later in Settings › Models and accounts.
-
 ## Who Koema is
 
 The name comes from Old Tupi *coema*, spelled with a K. It has two meanings, and both explain who she is:
@@ -67,15 +60,13 @@ They are five ways of looking at a piece of work, and they ship in the quality f
 
 ## Quick start
 
-Runs on **Linux**; **macOS and Windows are being validated** (CI runs all three on every push, and both still have failing tests). macOS and Linux need **Node.js 22+** and git; the Windows installer brings everything.
+Runs on **Linux**; **macOS and Windows are being validated** (CI runs all three on every push, and both still have failing tests). Needs **Node.js 22+** and git.
 
 ```bash
 # macOS / Linux
 curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh | bash
 cd ~/koema-oss/app && npm start
 ```
-
-**Windows: two clicks, no typing.** Download [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd), double-click it (if Windows warns, click **More info › Run anyway**) and wait: Koema opens by itself and adds a desktop shortcut. Node.js, Git and Claude Code come along, per-user, no admin.
 
 ```powershell
 # Windows (PowerShell)

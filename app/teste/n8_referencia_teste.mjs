@@ -1,4 +1,5 @@
 // N8 · referência navegável a uma tabela de outra página, sem materializar a grade. Espec: evidencias/retomada-maquina-a/n8-referencia/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

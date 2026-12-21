@@ -1,6 +1,7 @@
 // Onda 18b/18d · "Confiar nas pastas". HOME isolada (pasta temporária): o ~/.claude.json real nunca é lido nem escrito.
 // 18d (P1-2): a preferência é lida pelo servidor (nunca do corpo); só pasta que o app abriu no Terminal; casa, raiz e pastas sensíveis
 // recusadas; backup com carimbo, os 5 últimos guardados. Uma recusa por teste nomeado.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

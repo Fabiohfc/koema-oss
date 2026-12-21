@@ -1,5 +1,6 @@
 // N3 · bloco de tarefa marcável em Documentos (Notion: marcar/desmarcar tarefa dentro da página, persistindo após reabrir).
 // Espec: evidencias/retomada-maquina-a/n3-tarefa/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

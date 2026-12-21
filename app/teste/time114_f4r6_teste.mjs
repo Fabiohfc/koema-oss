@@ -1,5 +1,6 @@
 // TIME-PORTATIL 1.1.4 · F4 r5 → r6: vínculo da pasta conferida no worktree, prazo da primeira saída só antes dela, e retomada presa
 // ao transporte sondado. Ponte real em modo portátil com motores falsos locais.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -1,4 +1,5 @@
 // P1 · feed ICS privado das tarefas com data, UID estável, negado sem token. Espec: evidencias/retomada-maquina-a/p1-feed-ics/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

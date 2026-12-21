@@ -232,13 +232,14 @@ export const destinoDe = (u) => { const e = enderecoRemoto(u); return e ? `${e.h
 // não passa mais), ajudantes de credencial só da config global/sistema. O receive-pack vai na linha de comando (vale mais que a config).
 // Onda 18l (P1): na linha de comando do push, valem mais que qualquer config que tenha escapado da lista.
 export const TRANSPORTE_FIXO = [['http.sslVerify', 'true'], ['http.proxy', ''], ['http.followRedirects', 'false']];
+const SSH_SEM_CONFIG = process.platform === 'win32' ? 'ssh -F NUL' : 'ssh -F /dev/null';
 export async function transporteDeRede(raiz) {
     const ajudantes = [];
     for (const escopo of ['--system', '--global']) {
         const r = await rodaGit(raiz, ['--no-optional-locks', '-C', raiz, 'config', escopo, '--get-all', 'credential.helper'], TRAVAS, { cru: true }).catch(() => ({ out: '' }));
         ajudantes.push(...r.out.split('\n').filter(Boolean));
     }
-    return [['core.sshCommand', 'ssh'], ['credential.helper', ''], ...ajudantes.map((h) => ['credential.helper', h])];
+    return [['core.sshCommand', SSH_SEM_CONFIG], ['credential.helper', ''], ...ajudantes.map((h) => ['credential.helper', h])];
 }
 
 // Onda 18i (P1-1b) · push só para remoto de rede (ssh ou https). Remoto local (caminho, file://) faz o git rodar os ganchos do repositório
@@ -475,6 +476,20 @@ export async function gitAcao(raiz, acao, corpo = {}, { confirmacao } = {}) {
             // caminho literal nos dois sentidos: update-index pelo stdin; reset com GIT_LITERAL_PATHSPECS (sempre ligado) depois de `--`
             const r = tirar ? await execGit(raiz, ['reset', '-q', '--', arq]) : await execGit(raiz, ['update-index', '--add', '--remove', '-z', '--stdin'], { entrada: `${arq}\0` });
             return { ok: r.code === 0, feito: tirar ? `${arq} saiu do preparado` : `${arq} preparado para o commit`, erro: r.code ? r.err || 'o git recusou' : undefined };
+        }
+        case 'ramo': { // D1035 · abre um ramo novo a partir de onde você está e passa para ele; o que mudou na pasta vai junto
+            const nome = String(corpo.nome || '').trim();
+            if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/.test(nome) || /\.\.|\/\/|\/$|\.$|\.lock$|\/\./.test(nome) || /^head$/i.test(nome))
+                recusa(400, `nome de ramo não aceito: "${nome.slice(0, 60)}" (letras, números, ponto, hífen e barra)`);
+            if ((await execGit(raiz, ['check-ref-format', '--branch', nome])).code) recusa(400, `o git não aceita "${nome}" como nome de ramo`);
+            if (!(await execGit(raiz, ['show-ref', '--verify', '--quiet', `refs/heads/${nome}`])).code) recusa(409, `o ramo "${nome}" já existe`);
+            await exigeConfigPermitida(raiz, 'Ramo');
+            const atual = (await execGit(raiz, ['symbolic-ref', '-q', '--short', 'HEAD'])).out.trim() || 'commit solto';
+            const resumo = `Abrir o ramo "${nome}" a partir de ${atual} no repositório ${path.basename(raiz)} e passar para ele.\nNada sai desta máquina; o que mudou na pasta continua como está, agora no ramo novo.`;
+            if (!confirmacao) return { precisaConfirmar: true, resumo, pedido: pedirConfirmacao(resumo) };
+            exigeConfirmacao({ confirmacao }, resumo);
+            const r = await execGit(raiz, ['switch', '--no-track', '-c', nome]);
+            return { ok: r.code === 0, feito: `ramo ${nome} aberto (antes: ${atual})`, erro: r.code ? r.err || 'o git recusou' : undefined };
         }
         case 'stash_guardar': {
             const msg = String(corpo.mensagem || '').trim().replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 200);

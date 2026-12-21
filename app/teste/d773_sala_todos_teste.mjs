@@ -1,5 +1,6 @@
 // D773 (aprovada 26/11) · Sala "Enviar a todos" também nos terminais do koema-aba, com cartão a cada envio.
 // Mundo sintético (tmux de mentira), mesmo padrão do D680. Espec: evidencias/retomada-maquina-a/d773-sala/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

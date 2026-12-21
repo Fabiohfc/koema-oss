@@ -1,5 +1,6 @@
 // r23 · primeiro uso SEM guia + motor Claude automático (3 estados) + pasta de trabalho criada sozinha + memórias em Configurações.
 // CLI de assinatura FALSO (nenhum processo real, nenhuma rede). Rodar: node --test teste/r23_primeira_automatica_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -196,16 +197,14 @@ test('r23 · (b) processo de login que não abre vira erro, sem lançar', async 
 test('r23 · (b) estado de login ilegível também oferece o botão de entrar', async () => {
   const { p, w } = mundo({ claude: 'desconhecido' });
   w.motivo = 'Não consegui conferir o login. Confira a conta no Terminal.';
-  const r = await p.automatico();
-  assert.equal(r.estado, 'precisa_entrar'); assert.equal(r.texto, w.motivo);
-  assert.ok(r.opcoes.some((o) => o.id === 'gratis'), 'a lista de opções vem junto: nunca só Claude');
-  assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /texto \|\| 'Como você quer conversar comigo\?'/);
+  assert.deepEqual(await p.automatico(), { estado: 'precisa_entrar', texto: w.motivo });
+  assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /texto \|\| 'Falta só entrar na sua conta Claude/);
 });
 
 test('r23 · (c) Claude Code NÃO instalado: aviso claro, nada instalado, sem login; volta a detectar sozinho', async () => {
   const { p, w } = mundo({ claude: 'ausente' });
   const a = await p.automatico();
-  assert.equal(a.estado, 'sem_claude'); assert.match(a.texto, /O Claude Code não foi encontrado neste computador\. Para usar a sua conta Claude, instale pelo site oficial da Anthropic; ou comece agora, grátis e sem cadastro/);
+  assert.equal(a.estado, 'sem_claude'); assert.match(a.texto, /O Claude Code não foi encontrado neste computador\. Peça a instalação ao TI ou instale pelo site oficial da Anthropic/);
   assert.ok(!('endereco' in a) || a.endereco === CLAUDE_CODE_SITE_OFICIAL);
   await assert.rejects(p.entrar(), (e) => e.status === 404 || e.status === 409);
   assert.equal(w.spawns.length, 0, 'nunca roda nada para instalar');
@@ -262,8 +261,7 @@ test('r23 · tela do primeiro uso: sem nome, inventário, permissões, primeira 
   const t = lerFonte('src/v2/primeira/Primeira.tsx');
   for (const f of ['o2/primeira/nome', 'o2/primeira/computador', 'padroes/aplicar', 'o2/primeira/passo', 'o2/primeira/motor/chave', 'o2/primeira/motor/local', 'PAPEIS', 'estado.papeis', 'BuscaMemoriasComputador', 'MemoriasEncontradas', 'EscolherMotor', 'ComputadorPasso'])
     assert.ok(!t.includes(f), `Primeira.tsx ainda tem ${f}`);
-  // 11/12 (Fábio): a primeira tela não se limita ao Claude; um botão por motor da máquina, lista vinda do servidor.
-  for (const f of ['o2/primeira/automatico', 'o2/primeira/motor/conta/entrar', 'o2/primeira/motor/escolher', 'Como você quer conversar comigo?', 'Usar grátis, sem conta', 'Tentar de novo'])
+  for (const f of ['o2/primeira/automatico', 'o2/primeira/motor/conta/entrar', 'Entrar com a conta Claude', 'O Claude Code não foi encontrado neste computador', 'Já instalei', 'Tentar de novo'])
     assert.ok(t.includes(f), `Primeira.tsx não tem ${f}`);
   assert.match(t, /setInterval|setTimeout/, 'consulta o estado sozinha');
 });
@@ -294,63 +292,4 @@ test('r23 · versão 1.1.8 e config do instalador (package.json › build; confi
   assert.equal(n.oneClick, true); assert.equal(n.perMachine, false); assert.equal(n.allowElevation, false); assert.equal(n.runAfterFinish, true);
   assert.equal(n.createDesktopShortcut, true); assert.equal(n.createStartMenuShortcut, true); assert.equal(String(n.language), '1046');
   assert.match(n.installerIcon, /icon\.ico$/); assert.match(n.uninstallerIcon, /icon\.ico$/); assert.equal(j.win.target, 'nsis'); assert.equal(j.win.icon, 'build/icon.ico');
-});
-
-// Caso real 11/12: pessoa só com Gemini (sem conta Claude) travava na tela "Entrar com a conta Claude".
-function mundoGemini({ falha = false } = {}) {
-  const dir = temp(), w = { spawns: [], fluxos: 0 };
-  const contas = [{ id: 'claude', nome: 'Claude Code', instalado: true, suportado: true, caminho: '/x/claude', estado: 'nao_logado' },
-    { id: 'gemini', nome: 'Gemini', instalado: true, suportado: true, caminho: '/x/gemini', estado: 'desconhecido' }];
-  const p = criarPrimeira({ arquivo: path.join(dir, 'primeira.json'), dados: dir, raizTrabalho: path.join(dir, 'area'), precisaPorModo: true, casa: temp(),
-    fontes: { listar: async () => ({ fontes: [], contas }) },
-    assinaturas: { testar: async () => ({}), fluxo: async function* () { w.fluxos++; if (falha) throw new Error('sem resposta'); yield 'pronto'; } },
-    criarProcesso: (bin, args) => { w.spawns.push({ bin, args }); const e = new EventEmitter(); e.kill = () => {}; return e; },
-    novaSessao: () => 's_' + 'b'.repeat(16), conversaFonte: { escolher() {}, escolha: () => null }, lerMaquina: async () => null, achar: () => ({ caminho: null }),
-    prepararPasta: () => ({ pronta: true }), env: { PATH: '/x' } });
-  return { p, w, dir };
-}
-
-test('r23 · só Gemini logado (Claude sem login): entra sozinho pelo Gemini, sem abrir login do Claude', async () => {
-  const { p, w, dir } = mundoGemini();
-  const r = await p.automatico();
-  assert.equal(r.estado, 'pronto'); assert.equal(w.spawns.length, 0, 'não abriu login do Claude');
-  const j = JSON.parse(fs.readFileSync(path.join(dir, 'primeira.json'), 'utf8'));
-  assert.equal(j.motor.conta, 'gemini'); assert.equal(j.concluida, true);
-});
-
-test('r23 · Gemini instalado mas o teste falha: volta para a tela do Claude e não testa de novo a cada consulta', async () => {
-  const { p, w, dir } = mundoGemini({ falha: true });
-  assert.equal((await p.automatico()).estado, 'precisa_entrar');
-  assert.equal((await p.automatico()).estado, 'precisa_entrar');
-  assert.equal(w.fluxos, 1, 'Gemini testado uma vez só');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'primeira.json'), 'utf8')).motor, null, 'nada ficou escolhido');
-});
-
-test('r23 · "Usar grátis, sem conta": funciona no navegador (o servidor emite o token interno), só antes de concluir', async () => {
-  const dir = temp(), vistos = [];
-  const fontes = { listar: async () => ({ fontes: [], contas: [] }),
-    adicionar: async (c) => { vistos.push(c); const e = new Error('falta confirmar na tela'); e.status = 428; e.extra = { resumo: 'resumo do servidor' }; throw e; } };
-  const p = criarPrimeira({ arquivo: path.join(dir, 'primeira.json'), dados: dir, precisaPorModo: true, casa: temp(), fontes,
-    novaSessao: () => 's_' + 'c'.repeat(16), conversaFonte: { escolher() {}, escolha: () => null }, lerMaquina: async () => null, achar: () => ({ caminho: null }), env: { PATH: '/x' } });
-  const r = await p.gratis();
-  assert.equal(r.estado, 'erro', 'o falso recusa de novo; o que importa é a segunda tentativa');
-  assert.equal(vistos.length, 2, 'segunda tentativa com token');
-  assert.match(vistos[1].confirmacao, /^cf_/, 'token interno do servidor, não da tela');
-  assert.equal(vistos[0].base, 'https://text.pollinations.ai/openai'); assert.equal(vistos[0].tipo, 'local', 'sem chave: não depende do cofre'); assert.equal(vistos[0].chave, undefined);
-  fs.writeFileSync(path.join(dir, 'primeira.json'), JSON.stringify({ concluida: true }));
-  await assert.rejects(p.gratis(), (e) => e.status === 409, 'depois de concluído o atalho fecha');
-  assert.match(lerFonte('src/v2/primeira/Primeira.tsx'), /Usar grátis, sem conta/);
-});
-
-test('r23 · primeira tela lista TODO motor da máquina (não só Claude) e "escolher" liga o escolhido', async () => {
-  const { p, w, dir } = mundoGemini({ falha: true });
-  const r = await p.automatico();
-  assert.equal(r.estado, 'precisa_entrar');
-  assert.deepEqual(r.opcoes.map((o) => o.id), ['conta:claude', 'conta:gemini', 'gratis']);
-  w.fluxos = 0;
-  const e = await p.escolher({ id: 'conta:gemini' });
-  assert.equal(e.estado, 'erro'); assert.match(e.frase, /digite gemini/, 'conta sem resposta: diz como entrar pelo programa');
-  await assert.rejects(p.escolher({ id: 'conta:../x' }), (x) => x.status === 400);
-  fs.writeFileSync(path.join(dir, 'primeira.json'), JSON.stringify({ concluida: true }));
-  await assert.rejects(p.escolher({ id: 'gratis' }), (x) => x.status === 409);
 });

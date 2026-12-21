@@ -1,5 +1,6 @@
 // C1-S · Artifacts nativo: publicar da conversa, URL estável, fixar, apagar com confirmação (lixeira). Dados fictícios em os.tmpdir(); nada escreve fora do candidato.
 // Rodar: node --test teste/artefatos_c1_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

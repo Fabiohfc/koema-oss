@@ -1,4 +1,5 @@
 // CAL7 · webhook de reserva assinado (HMAC-SHA256), ligar/desligar, só destino local. Espec: evidencias/retomada-maquina-a/cal7-webhook/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto, { randomUUID } from 'node:crypto';

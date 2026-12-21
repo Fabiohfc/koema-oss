@@ -2,6 +2,7 @@
 // agrupado com favorito e as duas travas. SERVIDOR SIMULADO local no lugar de qualquer provedor: nada sai desta máquina.
 // O único contato com algo real é o cofre do sistema (`secret-tool`), com um segredo FALSO sob um atributo de teste, apagado no fim.
 // Rodar: node --test teste/fontes_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { clica, confirmaPelaTela } from './_confirmacao.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';

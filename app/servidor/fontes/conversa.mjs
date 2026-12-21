@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { custoInformado } from '../harness/log.mjs';
 import { PROTOCOLOS, RECUSA_CONFIDENCIAL } from './fontes.mjs';
-import { deDataUrl } from './visao.mjs';
+import { deDataUrl, imagensDeFerramenta } from './visao.mjs';
 import { ID_SESSAO } from '../harness/log.mjs';
 import { reterLeiturasReservadas } from '../harness/contexto_reservado.mjs';
 import { limpa, tenta, recusa as recusaPadrao } from '../onda2/comum.mjs';
@@ -47,7 +47,7 @@ export function paraAnthropic(mensagens) {
 // Conselho 2 (2) · fonte FORA desta máquina com ferramentas desligadas: não segue nada do que ferramenta trouxe. Sai o resultado de
 // ferramenta, a chamada (vira o marcador), o bloco de resumos do começo da conversa e o bloco [ESTADO] (os dois são derivados do registro,
 // com o que as ferramentas leram). Fica o que você escreveu e o texto das respostas.
-export const RETIDO = '[conteúdo retido: ferramentas desligadas para esta fonte]';
+export const RETIDO = '[retido por política: fonte fora desta máquina sem ferramentas; o dono libera no seletor de modelo]';
 const ESTADO = /\[ESTADO DA SESSÃO[\s\S]*?\[\/ESTADO\]/g;
 // Conselho 3 (7): sai só o BLOCO de resumos (do cabeçalho ao último fecho), não a mensagem inteira: o montador do contexto cola os pedidos
 // seguintes do dono na mesma mensagem. Bloco sem fecho (cortado) = retém a mensagem inteira, como antes.
@@ -243,9 +243,12 @@ export function criarConversaPorFonte({ fontes, cofre, arquivo, buscar = fetch, 
       return { feito: `conversa: passa a responder por "${f.nome}" (${c.modelo})`, sessao, fonte: f.id, modelo: c.modelo, esforco: c.esforco ?? null, local: f.local, ferramentas: f.ferramentas, so_daqui_em_diante: !f.local && !f.ferramentas };
     },
     // O motor da conversa que escolheu uma fonte. Quem chama já sabe que `escolha(sessao)` existe.
-    async* motor({ sessao, mensagens, ferramentas = [], sinal, escolhaConfirmada }) {
+    // `leImagem`: o dono declarou que este modelo lê imagem. Imagem devolvida por ferramenta MCP só segue para fonte com ferramentas ligadas
+    // (em "só texto para fora" nada de ferramenta segue); a conversão vem antes da retenção, que só lê texto.
+    async* motor({ sessao, mensagens, ferramentas = [], sinal, escolhaConfirmada, leImagem = false }) {
       const e = escolhaConfirmada ?? escolha(sessao) ?? recusa(409, 'esta conversa não escolheu uma fonte');
       const f = fontes.paraUso({ fonte: e.fonte, conversa: sessao });
+      mensagens = imagensDeFerramenta(mensagens, leImagem && (f.local || f.ferramentas) ? 'mensagem' : null).mensagens;
       if (!f.local) {
         const retencao = reterLeiturasReservadas(mensagens);
         mensagens = retencao.mensagens;

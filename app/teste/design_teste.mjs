@@ -1,6 +1,7 @@
 // node --test teste/design_teste.mjs    (a única prova que abre o Chrome headless só roda com KOEMA_DESIGN_TESTE_CHROME=1:
 // dentro do app, teste de servidor não sobe navegador por padrão; KOEMA_TESTE_SEM_CHROME=1 continua pulando)
 // Modelo simulado, relógio na mão, tudo em pasta temporária.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

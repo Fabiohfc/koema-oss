@@ -1,5 +1,6 @@
 // Onda 18c (P2-13) · Reuniões: as marcações de decisões e ações ficam no app (arquivo em <dados>), não só no navegador.
 // Rodar: node --test teste/reunioes_marcas_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

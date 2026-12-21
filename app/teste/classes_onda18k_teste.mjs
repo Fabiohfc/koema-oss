@@ -2,6 +2,7 @@
 // (1) git: submódulo hostil com nome qualquer + filtro do repo, de info/attributes e da config global → nenhuma rota roda programa
 //     (controle: o git cru, no mesmo repositório, roda); (2) Sincronizar: segredo em qualquer forma que não seja booleano ou enum fixo
 //     não sai sozinho; (3) intenção: frase de risco sempre pergunta, com motor ou sem; (4) Predador: restrição segue o dado.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';

@@ -1,6 +1,7 @@
 // Onda servidor (item F) · Personalizar: carga em massa de conexões MCP e de habilidades, procedência, verificar atualização e a
 // listagem Suas × Descobrir. Tudo em pasta temporária, com arquivos de mentira; a rede não é usada (o `fetch` global fica trocado por
 // uma função que falha o teste se for chamada). Rodar: node --test teste/personalizar_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

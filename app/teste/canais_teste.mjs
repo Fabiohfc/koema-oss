@@ -14,9 +14,21 @@ import { confirmaPelaTela } from './_confirmacao.mjs';
 
 const AGORA = Date.parse('2026-11-16T12:00:00Z');
 const H = 3_600_000;
-const DIR_BASE = path.join(process.env.HOME || os.homedir(), 'work/koema_canvas_v2_onda18_C2/.tmp_testes/canais');
+const DIR_BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'koema-canais-'));
+const ENV_CANAIS = {
+    slack: process.env.KOEMA_CANAL_SLACK_LIGADO,
+    discord: process.env.KOEMA_CANAL_DISCORD_LIGADO,
+};
 
 function limpa() { fs.rmSync(DIR_BASE, { recursive: true, force: true }); }
+test.after(() => {
+    limpa();
+    for (const [nome, valor] of Object.entries(ENV_CANAIS)) {
+        const chave = `KOEMA_CANAL_${nome.toUpperCase()}_LIGADO`;
+        if (valor === undefined) delete process.env[chave];
+        else process.env[chave] = valor;
+    }
+});
 
 // ── Telegram: leitor por arquivo de estado ─────────────────────────────────────────────────────────────────
 test('telegram: lista mensagens do arquivo de estado, filtra janela e ignora minhas', async () => {
@@ -260,3 +272,34 @@ test('D683 ligarCanal/desligarCanal: canal desconhecido (400); sem preferência 
 });
 
 limpa();
+// D1041 · conversa cuja última mensagem é minha some da lista; envio vai ao serviço local (só JSON, motivo volta)
+test('telegram: resposta minha mais nova encerra a conversa; envio pelo serviço local', async () => {
+    const dir = path.join(DIR_BASE, 'tg-respondido');
+    fs.mkdirSync(dir, { recursive: true });
+    const arqEstado = path.join(dir, 'inbox.json');
+    fs.writeFileSync(arqEstado, JSON.stringify({ mensagens: [
+        { id: 'tg_9', texto: 'Koema aqui: feito', minha: true, quando: AGORA - 1 * H, chat: 'c1' },
+        { id: 'tg_8', texto: 'faz isso', quando: AGORA - 2 * H, chat: 'c1' },
+        { id: 'tg_7', texto: 'e aquilo?', quando: AGORA - 3 * H, chat: 'c2' },
+    ] }));
+    const r = await TG.leitorTelegram({ arqEstado, urlLeitura: null }).listar({ agora: AGORA });
+    assert.deepEqual(r.itens.map((i) => i.id), ['tg_7']);
+    const http = await import('node:http');
+    const vistos = [];
+    const server = http.createServer((req, res) => {
+        let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+            vistos.push({ tipo: req.headers['content-type'], corpo: JSON.parse(b) });
+            const ok = JSON.parse(b).chat === 'c2';
+            res.writeHead(ok ? 200 : 403, { 'content-type': 'application/json' });
+            res.end(JSON.stringify(ok ? { enviado: true } : { enviado: false, motivo: 'so o chat do dono' }));
+        });
+    });
+    await new Promise((ok) => server.listen(8803, '127.0.0.1', ok));
+    try {
+        const env = TG.enviarTelegramServico('http://127.0.0.1:8803/enviar');
+        assert.deepEqual(await env({ chat: 'c2', texto: 'Koema aqui: oi' }), { enviado: true, motivo: null });
+        assert.deepEqual(await env({ chat: 'outro', texto: 'x' }), { enviado: false, motivo: 'so o chat do dono' });
+        assert.equal(vistos[0].tipo, 'application/json');
+        assert.deepEqual(vistos[0].corpo, { chat: 'c2', texto: 'Koema aqui: oi' });
+    } finally { server.close(); }
+});

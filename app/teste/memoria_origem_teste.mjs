@@ -1,4 +1,5 @@
 // Onda ação e extensões · item 6: de onde veio cada proposta de memória (sessão, data) e "esquecer o que veio da sessão X" (prévia, lixeira, restaurar).
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { clica } from './_confirmacao.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -45,6 +45,17 @@ export const PERMITIDO = Object.freeze([
   { arquivo: 'servidor/modelos/escolher.mjs', termo: 'EmpresaX', motivo: 'regex que reconhece a pasta local de documentos da empresa (caminho, nunca mostrado)' },
   { arquivo: 'src/v2/conversas.ts', termo: 'Fulano', motivo: 'chave interna canal_reservado do mesmo marcador; o rótulo mostrado é genérico ("nome de canal reservado")' },
   { arquivo: 'src/v2/conversas.ts', termo: 'EmpresaX', motivo: 'chave interna caminho_empresa do mesmo marcador; o rótulo mostrado é genérico ("pasta de documentos da empresa")' },
+  { arquivo: 'servidor/estudio/od/skills.mjs', termo: 'budget', motivo: 'regex do OD (skills.ts) que infere a categoria finance de uma skill pelo texto dela; não é dado da empresa' },
+  { arquivo: 'servidor/estudio/marca/engine/artifacts/form.mjs', termo: 'e-mail',
+    motivo: 'placeholder "you@company.com" verbatim do OD (brands/engine/artifacts/form.ts:292), Apache-2.0' },
+  { arquivo: 'servidor/estudio/marca/engine/kit.mjs', termo: 'e-mail',
+    motivo: 'placeholder "you@example.com" verbatim do OD (brands/engine/kit.ts:1024), Apache-2.0' },
+  { arquivo: 'servidor/estudio/sistemas/prompt-budget.mjs', termo: 'budget',
+    motivo: 'nomes de função do OD (runtimes/prompt-budget.ts: checkPromptArgvBudget etc.), limite de argv' },
+  { arquivo: 'servidor/estudio/sistemas-od.mjs', termo: 'budget',
+    motivo: 'reexporta as funções de prompt-budget.ts do OD (checkPromptArgvBudget etc.)' },
+  { arquivo: 'servidor/estudio/artefatos/chat-capas.mjs', termo: 'budget',
+    motivo: 'campo budgetMs exigido pelo contrato OD video-cover.ts:71 para o extrator de quadros' },
   { arquivo: 'servidor/conexoes/quarentena.mjs', termo: 'caminho pessoal (Linux)', motivo: "'/home/mcp' é um HOME fictício da caixa de areia (conta de isolamento), não o diretório pessoal de ninguém" },
 ]);
 

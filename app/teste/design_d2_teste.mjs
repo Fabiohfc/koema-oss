@@ -1,5 +1,6 @@
 // D2: testes da rota /api/k/d/pedir e das operações de edição direta (selecionar, mover, editar texto, salvar com base, 409, versões, diff, pedir sobre elemento).
 // Rodar: node --test teste/design_d2_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

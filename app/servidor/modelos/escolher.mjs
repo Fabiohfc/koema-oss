@@ -112,6 +112,20 @@ export function evidencia(classe, modelo, { politica, avaliacoes, catalogo, agor
   return { ok: true, sha256: r._sha, resumo: `100% em ${r.case_count} casos, ${ganho.toFixed(2)}× mais rápido que ${padrao}, medido em ${r.measured_at.slice(0, 10)}, sha ${r._sha.slice(0, 12)}` };
 }
 
+// D1034 · placar da classe: avaliações válidas comparáveis com a do padrão (mesma suíte, casos, repetições e perfil), do mais
+// rápido ao mais lento. Diz se o padrão fica por medida (venceu) e não só por falta de alternativa.
+export function placar(classe, { politica, avaliacoes, agora }) {
+  const c = CLASSES[classe];
+  if (!c?.tarefa || avaliacoes.erro) return null;
+  const v = medidasValidas(politica, c.tarefa, avaliacoes.lidas, agora), base = v.find((r) => r.model === politica.default_model);
+  if (!base) return null;
+  const comp = v.filter((r) => r.suite_sha256 === base.suite_sha256 && r.repetitions_per_case === base.repetitions_per_case && r.backend_profile === base.backend_profile
+    && r.context_profile === base.context_profile && [...r.case_ids].sort().join('\n') === [...base.case_ids].sort().join('\n')).sort((a, b) => a.median_seconds - b.median_seconds);
+  if (comp.length < 2) return null;
+  const [rapido, segundo] = comp, s = (x) => `${x.median_seconds.toFixed(2)} s`;
+  return { vencedor: rapido.model, resumo: `${rapido.model} é o mais rápido medido em ${c.nome} (${s(rapido)} contra ${s(segundo)} de ${segundo.model}; 100% em ${rapido.case_count} casos, medido em ${rapido.measured_at.slice(0, 10)}, sha ${rapido._sha.slice(0, 12)})` };
+}
+
 // Capacidade: o que o motor informa ao vivo vence o catálogo; ausente = não provado = não serve.
 const cap = (id, { catalogo, vivo }) => {
   const c = catalogo.modelos[id]?.capacidades || {}, v = vivo.modelos?.[id] || {};
@@ -130,7 +144,10 @@ function tabela(classe, pedido, estado, avisos) {
   const padrao = estado.politica.default_model, c = CLASSES[classe], apontado = estado.politica.tabela?.[classe];
   if (c.fixo) return { alvo: padrao, motivo: `${c.nome}: ${c.fixo}` };
   if (pedido.ferramentas) return { alvo: padrao, motivo: `pedido de ${c.nome} com ferramentas: fica no modelo padrão, o único já testado usando ferramentas` } // onda 18f (P1-4): linguagem simples;
-  if (!apontado || apontado === padrao) return { alvo: padrao, motivo: `${c.nome}: sem avaliação comparável na tabela, mantém o padrão ${padrao}` };
+  if (!apontado || apontado === padrao) {
+    const pl = placar(classe, estado);
+    return { alvo: padrao, motivo: pl?.vencedor === padrao ? `${c.nome}: ${padrao} por avaliação medida (${pl.resumo})` : `${c.nome}: sem avaliação comparável na tabela, mantém o padrão ${padrao}` };
+  }
   const e = evidencia(classe, apontado, estado);
   if (e.ok) return { alvo: apontado, motivo: `${c.nome}: ${apontado} por avaliação medida (${e.resumo})` };
   avisos.push(`a tabela aponta ${c.nome} para ${apontado}, mas ${e.motivo}: ignorado`);
@@ -172,7 +189,8 @@ export function escolher(pedido = {}, sessao = {}, estado) {
   const travado = filas.length ? `fila de bake-off viva (${filas.join(', ')})` : vivo.ocupado ? 'o motor está respondendo outro pedido' : null;
   if (sessao.fixado && manual) {
     if (classe === 'visao' && vivo.modelos[modo]?.visao !== true) return segueNoAuto('não tem visão confirmada no motor local');
-    if (travado || vivo.slotsIncertos) return segueNoAuto(`não está disponível agora (${travado || 'slots do motor não conferidos'})`);
+    // 1.1.30: fixado = o carregado e o motor só está ocupado: o pedido entra na fila do motor; antes virava falha do turno (missão, turno 21).
+    if ((travado && modo !== carregado) || vivo.slotsIncertos) return segueNoAuto(`não está disponível agora (${travado || 'slots do motor não conferidos'})`);
     if (!['ready', 'starting'].includes(vivo.estadoFixado)) return segueNoAuto('não está disponível no motor local');
     return fim(modo, 'manual', 'modelo fixado nesta conversa', { estadoFixado: vivo.estadoFixado, observadoEm: vivo.observadoEm });
   }

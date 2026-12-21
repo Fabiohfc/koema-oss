@@ -1,6 +1,7 @@
 // D709 · restaurar uma versão não duplica a moldura de CSP no HTML baixado (nem no salvo).
 // ler() devolve o HTML com a meta de CSP injetada; quem salva de volta o que leu (restaurar) não pode gravar essa meta.
 // Rodar: TMPDIR=$HOME/work/nav1_tmp node --test teste/artefatos_csp_restaurar_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

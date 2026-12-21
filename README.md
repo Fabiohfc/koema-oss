@@ -31,13 +31,6 @@
 
 **Koema é uma assistente pessoal que mora no seu computador.** O servidor escuta só em `127.0.0.1`, e toda ação que escreve, apaga ou envia passa por um **cartão de aprovação** que mostra o comando exato. O modelo de linguagem é um motor trocável: modelo local, assinatura (Claude Code, Codex e outros CLIs) ou qualquer API compatível. A identidade e a memória ficam do lado dela, em arquivos Markdown que qualquer superfície lê.
 
-## Instalar em 2 minutos
-
-- **Windows:** baixe o [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd) e dê dois cliques. Se o Windows avisar, clique em **Mais informações › Executar assim mesmo**. Não pede administrador. **Para atualizar, é só rodar o mesmo arquivo de novo**: ele fecha a Koema aberta, puxa a versão nova e reabre.
-- **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh | bash` (precisa de Node.js 22+ e git).
-
-A Koema abre no navegador. Na primeira tela, escolha: **entrar com a sua conta Claude**, se tiver, ou **"Usar grátis, sem conta"**, que liga um modelo gratuito da internet sem cadastro. Tem só conta Google? No Windows o instalador já traz o Antigravity: digite `agy` uma vez no terminal, entre com a conta Google, e a Koema passa a usá-lo sozinha. Dá para trocar depois em Configurações › Modelos e contas. Detalhes em [Começo rápido](#começo-rápido).
-
 ## Quem é a Koema
 
 O nome vem do tupi antigo *coema*, grafado com K. Tem dois sentidos, e os dois explicam quem ela é:
@@ -92,7 +85,7 @@ São os cinco jeitos de olhar um trabalho, e vão no piso de qualidade que ela c
 
 ## Começo rápido
 
-Roda em **Linux**; **macOS e Windows estão em validação** (a CI roda os três a cada push, e os dois ainda têm testes falhando). No macOS e Linux o requisito é **Node.js 22+** e git; no Windows o instalador traz tudo.
+Roda em **Linux**; **macOS e Windows estão em validação** (a CI roda os três a cada push, e os dois ainda têm testes falhando). Requisito: **Node.js 22+** e git.
 
 **macOS / Linux**
 ```bash
@@ -100,13 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.sh 
 cd ~/koema-oss/app && npm start
 ```
 
-**Windows: dois cliques, sem digitar nada**
-
-1. Baixe o [**Instalar-Koema.cmd**](https://github.com/Fabiohfc/koema-oss/releases/latest/download/Instalar-Koema.cmd).
-2. Dê dois cliques nele. Se o Windows avisar, clique em **Mais informações › Executar assim mesmo**.
-3. Espere a janela terminar: a Koema abre sozinha e cria o atalho na Área de Trabalho. Node.js, Git e Claude Code vêm junto, só no seu usuário, sem administrador.
-
-**Windows (PowerShell), para quem prefere o terminal**
+**Windows (PowerShell)**
 ```powershell
 iex (irm https://raw.githubusercontent.com/Fabiohfc/koema-oss/main/install.ps1)
 cd ~\koema-oss\app; npm start

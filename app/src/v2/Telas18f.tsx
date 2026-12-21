@@ -141,7 +141,7 @@ export function IsolamentoTarefas() {
     const titulo = (id: string) => s.dado?.sessoes.find((x) => x.sessao === id)?.titulo || 'conversa sem título';
     const lista = l.dado?.worktrees ?? [];
     return <section data-isolamento className="k-card px-4 py-3 space-y-3">
-        <div><p className="font-semibold text-koema-text">Isolamento por tarefa</p><p className="k-meta">A conversa escolhida passa a escrever numa cópia separada da pasta de trabalho. Quando terminar, você leva o que mudou para a pasta ou descarta a cópia. Até 3 ao mesmo tempo.</p></div>
+        <div><p className="font-semibold text-koema-text">Isolamento por tarefa</p><p className="k-meta">A conversa escolhida passa a escrever numa cópia separada da pasta de trabalho. Quando terminar, você leva o que mudou para a pasta ou descarta a cópia. Até 5 ao mesmo tempo.</p></div>
         <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] items-end" onSubmit={(e) => { e.preventDefault(); if (nome.trim() && sessao) void age('h/worktree/abrir', { nome: nome.trim(), sessao }, 'Isolar esta tarefa?', 'Isolar'); }}>
             <label className="text-k-sm text-koema-muted">Nome da tarefa<input aria-label="Nome da tarefa" className={`${campo} mt-1`} maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex.: refazer a tela inicial" /></label>
             <label className="text-k-sm text-koema-muted">Conversa<select aria-label="Conversa isolada" className={`${campo} mt-1`} value={sessao} onChange={(e) => setSessao(e.target.value)}><option value="">escolha…</option>{(s.dado?.sessoes ?? []).slice(0, 40).map((x) => <option key={x.sessao} value={x.sessao}>{x.titulo || 'conversa sem título'}</option>)}</select></label>
@@ -237,14 +237,14 @@ export function ImportarHistorico() {
 
 // ── D692 · Fila durável de canal: estado visível (só leitura, sem ação). Lê /api/k/fila-canal/estado.
 interface FilaCanalItem { id: string; chave: string; direcao: string; canal: string; criado_em: number; tentativas: number; resumo: string }
-interface FilaCanalFalha extends FilaCanalItem { ultimo_erro: string | null }
-interface FilaCanalEstadoD { contagem: { pendente: number; enviando: number; enviado: number; falha: number; total: number }; pendentes: FilaCanalItem[]; falhas: FilaCanalFalha[] }
+interface FilaCanalFalha extends FilaCanalItem { ultimo_erro: string | null; situacao?: string }
+interface FilaCanalEstadoD { contagem: { pendente: number; enviando: number; enviado: number; falha: number; incerto?: number; total: number }; pendentes: FilaCanalItem[]; falhas: FilaCanalFalha[] }
 export function FilaCanalEstado() {
     const r = useRota<FilaCanalEstadoD>('fila-canal/estado');
     if (!r.dado) return r.erro ? <Vazio erro titulo="Sem resposta da fila de canal" sub="O serviço local não respondeu." /> : <Esqueleto linhas={3} oQue="a fila de canal" />;
     const { contagem, pendentes, falhas } = r.dado;
     return <div className="space-y-4" data-fila-canal>
-        <Bloco titulo="Fila de mensagens do canal" sub={`${contagem.total} itens no total · ${contagem.enviado} enviados · ${contagem.pendente + contagem.enviando} aguardando · ${contagem.falha} com falha`}>
+        <Bloco titulo="Fila de mensagens do canal" sub={`${contagem.total} itens no total · ${contagem.enviado} enviados · ${contagem.pendente + contagem.enviando} aguardando · ${contagem.falha} com falha · ${contagem.incerto ?? 0} incertos`}>
             {!pendentes.length && !falhas.length
                 ? <p className="k-meta">Nenhuma mensagem pendente ou com falha agora.</p>
                 : <>
@@ -254,9 +254,9 @@ export function FilaCanalEstado() {
                             <span className="min-w-0 flex-1 truncate text-koema-text">{p.resumo}</span>
                             <span className="k-meta">{p.canal} · {plural(p.tentativas, 'tentativa', 'tentativas')} · {ha(p.criado_em)}</span>
                         </li>)}</ul></div>}
-                    {falhas.length > 0 && <div className="mt-3"><p className="text-k-sm font-medium text-koema-warn mb-1">Com falha ({falhas.length})</p>
+                    {falhas.length > 0 && <div className="mt-3"><p className="text-k-sm font-medium text-koema-warn mb-1">Com falha ou envio incerto ({falhas.length})</p>
                         <ul>{falhas.map((f) => <li key={f.id} className="k-rowline py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-k-sm">
-                            <Chip tom="vermelho">{f.direcao}</Chip>
+                            <Chip tom="vermelho">{f.situacao === 'incerto' ? `${f.direcao} · incerto` : f.direcao}</Chip>
                             <span className="min-w-0 flex-1 truncate text-koema-text">{f.resumo}</span>
                             <span className="k-meta">{f.canal} · {plural(f.tentativas, 'tentativa', 'tentativas')} · {f.ultimo_erro || 'sem detalhe'}</span>
                         </li>)}</ul></div>}

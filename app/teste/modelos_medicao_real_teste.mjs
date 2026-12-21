@@ -1,6 +1,7 @@
 // D688 · Teste: medição real alimenta R4 do seletor
 // Prova que registrarMedicaoReal grava tok_s no catálogo e escolher() passa a preferir
 // o modelo medido sobre o padrão quando ambos são capazes.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

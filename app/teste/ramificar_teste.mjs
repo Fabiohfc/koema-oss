@@ -1,4 +1,5 @@
 // Onda uso diário · item 4: ramificar a conversa (servidor/harness/rotas.mjs, ramificar). Harness de mentira, só memória.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { confirmaPelaTela } from './_confirmacao.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld('koemaOpenBot', {
     inicio: () => ipcRenderer.invoke('openbot:inicio'),
     tema: (tema: unknown) => ipcRenderer.invoke('openbot:tema', tema),
 });
+// porta de apps/web/src/components/NewProjectPanel.tsx:1159-1171
+contextBridge.exposeInMainWorld('koemaEstudio', {
+    selecionarPasta: () => ipcRenderer.invoke('estudio:selecionar-pasta', {
+        ativo: Boolean((navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive),
+    }),
+});
 contextBridge.exposeInMainWorld('koemaModulos', {
     abrir: (d: unknown) => ipcRenderer.invoke('modulos:abrir', d),
     posicionar: (d: unknown) => ipcRenderer.send('modulos:posicionar', d),

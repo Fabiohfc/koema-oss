@@ -47,11 +47,11 @@ export interface Resultado { id: string; pontos: number; tag: string; data: stri
 // Token entregue só no HTML servido pela ponte. Servido por outro caminho (vite dev, gateway), fica o marcador: escrita desligada.
 const meta = () => document.querySelector<HTMLMetaElement>('meta[name="koema-token"]');
 const bruto = meta()?.content || '';
-let token = /^[0-9a-f]{64}$/.test(bruto) ? bruto : '';
+let token = bruto.trim(); // porta de apps/daemon/src/api-token-auth.ts:16
 /** O token em vigor (muda se a ponte reiniciar com a janela aberta): quem abre canal próprio (WebSocket do terminal) lê na hora de abrir. */
 export const tokenAtual = () => token;
 /** Onda 18h (P0-1): toda rota /api/k pede o token, leitura também. Quem não manda cabeçalho (EventSource, <img>, <audio>, link de download) leva na URL. */
-export const naUrl = (u: string) => `${u}${u.includes('?') ? '&' : '?'}kt=${token}`;
+export const naUrl = (u: string) => `${u}${u.includes('?') ? '&' : '?'}kt=${encodeURIComponent(token)}`;
 /** O identificador desta janela (vai em toda chamada): serve para dizer "respondida em outra janela". */
 export const origemDaJanela = () => ORIGEM;
 
@@ -61,7 +61,7 @@ export const origemDaJanela = () => ORIGEM;
 export const PONTE_REINICIOU = 'A ponte reiniciou e esta janela ficou com o acesso antigo; recarregue a janela (Ctrl R)';
 let renovando: Promise<boolean> | null = null;
 const renova = () => (renovando ||= fetch('/index.html', { cache: 'no-store' }).then((r) => r.text()).then((h) => {
-    const novo = /<meta name="koema-token" content="([0-9a-f]{64})"/.exec(h)?.[1];
+    const novo = new DOMParser().parseFromString(h, 'text/html').querySelector<HTMLMetaElement>('meta[name="koema-token"]')?.content.trim();
     if (!novo || novo === token) return false;
     token = novo; meta()?.setAttribute('content', novo); return true;
 }).catch(() => false).finally(() => { renovando = null; }));

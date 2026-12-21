@@ -1,5 +1,6 @@
 // C2 · tipos prontos de artefato (página, documento editável, slides, dashboard, quadro): cada tipo é um MODELO que recebe o conteúdo e devolve uma página autocontida.
 // Conteúdo é DADO: sempre escapado, com limites. Rodar: node --test teste/artefatos_c2_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

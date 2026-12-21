@@ -12,6 +12,7 @@ import { Plus, X, Search, Copy, ClipboardPaste, Columns2, ChevronUp, ChevronDown
 import { useRota, posta, tokenAtual, casa, plural } from './api';
 import { Vazio, Esqueleto, Ponto, confirma, avisa, useEsc } from './kit';
 import { novaConversa, rascunha } from './conversas';
+import SessaoRemota from './SessaoRemota';
 
 export interface Catalogo { lancadores: { id: string; nome: string; comando: string; instalado: boolean }[]; raizes: string[]; limite: number }
 export interface Sessao { nome: string; do_app: boolean; lancador: string | null; pasta: string | null; criada: number | null; anexada: boolean }
@@ -82,7 +83,10 @@ export function Tela({ s, compacto, acoes }: { s: Sessao; compacto?: boolean; ac
             if (fim) return;
             // o motivo fica na linha de estado, acima do terminal (rodada 10: só "não ligou" não dizia o que fazer)
             if (!r?.ok) { setEstado('erro'); setPorque(d.erro || 'sem conexão com o serviço local'); return; }
-            ws = new WebSocket(`ws://${window.location.host}/api/k/o2/terminal/ws`, ['koema-term', `tk.${tokenAtual()}`, `bilhete.${d.bilhete}`]); // o token é lido agora: o POST acima já o renovou se a ponte reiniciou
+            const tokenB64 = btoa(String.fromCharCode(...new TextEncoder().encode(tokenAtual())))
+                .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+            ws = new WebSocket(`ws://${window.location.host}/api/k/o2/terminal/ws`, ['koema-term', `tk64.${tokenB64}`, `bilhete.${d.bilhete}`]);
+            // porta de app/src/v2/api.ts:52
             // Ao anexar, o servidor pinta um retrato da tela sem a posição do cursor: programa de tela cheia (Claude Code, Codex) desenharia por cima,
             // torto. Uma coluna a menos e, em seguida, o tamanho certo fazem o programa redesenhar a tela inteira (rodada 10).
             const tamanho = (c: number) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'r', c, l: term.rows })); };
@@ -203,6 +207,7 @@ export default function Terminal() {
             </div>
             {s ? <Paineis key={s.nome} sessoes={sessoes} s={s} />
                 : <div className="k-card flex-1 flex items-center justify-center"><Vazio titulo={ativa ? 'Esta sessão não está disponível' : sessoes.length ? 'Escolha um terminal acima' : 'Nenhum terminal aberto'} acao={ativa ? <button className="k-btn" onClick={lista.denovo}>Tentar novamente</button> : undefined} sub={`${direto ? `“${direto.nome}” abre direto; “Outros” lista os demais lançadores` : '“Novo terminal” lista os lançadores'} (até ${c.limite} terminais). Ele continua rodando se você fechar a janela; ao voltar, é só escolher de novo. ${sessoes.length - doApp.length ? `${plural(sessoes.length - doApp.length, 'sessão que já existia aparece', 'sessões que já existiam aparecem')} só para leitura.` : ''}`} /></div>}
+            <SessaoRemota />
         </div>
     );
 }

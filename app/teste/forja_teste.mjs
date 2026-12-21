@@ -2,6 +2,7 @@
 // Rodar: node --test teste/forja_teste.mjs
 // Motor, construtor e auditor são SIMULADOS; o modelo local não é chamado. Tudo em pasta temporária, que FICA em disco (o caminho
 // sai no fim): ~/.koema/forja e ~/.koema/modulos nunca são criadas, e nenhum módulo real é instalado.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

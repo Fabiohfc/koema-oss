@@ -138,14 +138,27 @@ export function criarTerminalLinha({ token, hosts, registro = () => {}, prefixo 
       for (const [k, b] of bilhetes) if (b.expira < agora()) bilhetes.delete(k);
       if (bilhetes.size >= 500) recusa(429, 'aguarde os bilhetes de terminal vencerem');
       const bilhete = crypto.randomBytes(24).toString('hex'); bilhetes.set(bilhete, { nome: s.nome, modo, expira: agora() + 30000 });
-      return { feito: s.pty ? 'Terminal anexado' : 'Terminal em modo linha anexado', bilhete, ...(modo === 'escrita' ? { passe: passeDe(s.nome) } : {}), caminho: CAMINHO_WS, protocolos: ['koema-term', 'tk.<token>', `bilhete.${bilhete}`] };
+      return { feito: s.pty ? 'Terminal anexado' : 'Terminal em modo linha anexado', bilhete,
+        ...(modo === 'escrita' ? { passe: passeDe(s.nome) } : {}), caminho: CAMINHO_WS,
+        protocolos: ['koema-term', 'tk64.<base64url>', `bilhete.${bilhete}`] };
     },
     atendeUpgrade(req, socket) {
       if (new URL(req.url, 'http://local').pathname !== CAMINHO_WS) return false;
       const negar = () => { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return true; };
       const p = String(req.headers['sec-websocket-protocol'] || '').split(',').map((x) => x.trim()), id = p.find((x) => x.startsWith('bilhete.'))?.slice(8), b = bilhetes.get(id);
-      const tk = Buffer.from(p.find((x) => x.startsWith('tk.'))?.slice(3) || ''), esperado = Buffer.from(token || '');
-      if (!hosts.has(req.headers.host) || !hosts.has(String(req.headers.origin || '').replace(/^http:\/\//, '')) || !p.includes('koema-term') || !req.headers['sec-websocket-key'] || !esperado.length || tk.length !== esperado.length || !crypto.timingSafeEqual(tk, esperado) || !b || b.expira < agora() || canais >= maxCanais) return negar();
+      const novos = p.filter((x) => x.startsWith('tk64.')), antigos = p.filter((x) => x.startsWith('tk.'));
+      const codificado = novos.length === 1 ? novos[0].slice(5) : '';
+      const decodificado = Buffer.from(codificado, 'base64url');
+      const tk64Valido = novos.length === 1 && /^[A-Za-z0-9_-]+$/.test(codificado)
+        && decodificado.toString('base64url') === codificado;
+      const valores = [ ...(tk64Valido ? [decodificado] : []), ...(antigos.length === 1 ? [Buffer.from(antigos[0].slice(3))] : []) ];
+      const esperado = Buffer.from(token || '');
+      const origem = String(req.headers.origin || '').replace(/^http:\/\//, '');
+      const valido = valores.length > 0 && valores.every((v) => v.length === esperado.length && crypto.timingSafeEqual(v, esperado))
+        && novos.length <= 1 && antigos.length <= 1 && (novos.length === 0 || tk64Valido);
+      if (!hosts.has(req.headers.host) || !hosts.has(origem) || !p.includes('koema-term')
+        || !req.headers['sec-websocket-key'] || !esperado.length || !valido || !b
+        || b.expira < agora() || canais >= maxCanais) return negar();
       let s; try { s = acharSessao(b.nome); } catch { return negar(); } bilhetes.delete(id);
       const aceite = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
       socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${aceite}\r\nSec-WebSocket-Protocol: koema-term\r\n\r\n`);

@@ -31,6 +31,28 @@ export function ler({ pasta, legado }, origem, id, { limpa = limpaPadrao } = {})
     .map((m) => ({ role: m.role === 'user' ? 'user' : m.role === 'assistant' ? 'assistant' : 'outro', content: limpa(m.content.slice(0, 8000)) })) };
 }
 
+// D1015: busca de texto nas conversas de antes do harness (pasta da v2 e histórico do brain), só leitura; mesmo corte da busca do harness.
+const semAcento = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function buscar({ pasta, legado }, q, { limpa = limpaPadrao } = {}) {
+  const termo = semAcento(String(q ?? '').trim());
+  if (termo.length < 2 || termo.length > 100) throw new Recusa(400, 'busca: de 2 a 100 letras');
+  const { sessoes, antigas } = listar({ pasta, legado }, { limpa }), resultados = [];
+  for (const s of [...sessoes, ...antigas]) {
+    if (resultados.length >= 30) break;
+    const msgs = tenta(() => ler({ pasta, legado }, s.origem, s.id, { limpa }).mensagens, []);
+    let n = 0;
+    for (const m of msgs) {
+      const i = semAcento(m.content).indexOf(termo);
+      if (i < 0 || n >= 3 || resultados.length >= 30) continue;
+      const de = Math.max(0, i - 20), ate = Math.min(m.content.length, i + termo.length + 100);
+      resultados.push({ id: s.id, origem: s.origem, titulo: s.titulo, papel: m.role === 'user' ? 'voce' : 'koema',
+        trecho: `${de ? '…' : ''}${m.content.slice(de, ate).replace(/\s+/g, ' ')}${ate < m.content.length ? '…' : ''}` });
+      n++;
+    }
+  }
+  return { q: String(q).trim(), resultados, cortado: resultados.length >= 30 };
+}
+
 // Escrita em pasta própria (0700/0600), gravação atômica. Sem rota na onda 1.
 export function salvar(pasta, sessao) {
   const { id, titulo: t = '', mensagens } = sessao || {};

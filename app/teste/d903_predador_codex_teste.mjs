@@ -1,5 +1,6 @@
 // D903 · Predador aberto para Codex. Rodar: TMPDIR=$HOME/work/nav1_tmp node --test teste/d903_predador_codex_teste.mjs
 // Tudo em pasta temporária; "Codex" é uma função simulada (nenhum modelo, nenhuma rede, nenhuma sessão). A chamada real é a prova no instalado.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

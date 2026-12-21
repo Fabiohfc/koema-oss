@@ -1,4 +1,5 @@
 // Execute dentro de unshare -rn: nenhum provedor externo nem chave real participa desta prova.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -114,6 +115,13 @@ test('19e · fallback do app preserva confirmação, raízes, token, Origin e bi
   let confirmacaoAnexar;
   try { await terminal.anexar({ sessao, modo: 'escrita' }); assert.fail('anexou em escrita sem confirmação'); }
   catch (e) { assert.equal(e.status, 428); abrirConfirmacao(e.extra.pedido); confirmacaoAnexar = liberarConfirmacao(e.extra.pedido).token; }
+  const preferido = await terminal.anexar({ sessao, modo: 'leitura' });
+  const socket64 = new Socket();
+  const req64 = { url: preferido.caminho, headers: { host, origin: `http://${host}`,
+    'sec-websocket-key': Buffer.alloc(16).toString('base64'),
+    'sec-websocket-protocol': `koema-term, tk64.${Buffer.from(token).toString('base64url')}, bilhete.${preferido.bilhete}` } };
+  terminal.atendeUpgrade(req64, socket64);
+  assert.match(socket64.dados[0].toString(), /101 Switching/, 'tk64 preferido'); socket64.end();
   const bilhete = await terminal.anexar({ sessao, modo: 'escrita', confirmacao: confirmacaoAnexar });
   const req = { url: bilhete.caminho, headers: { host, origin: `http://${host}`, 'sec-websocket-key': Buffer.alloc(16).toString('base64'), 'sec-websocket-protocol': `koema-term, tk.${token}, bilhete.${bilhete.bilhete}` } };
   const negado = new Socket(); terminal.atendeUpgrade({ ...req, headers: { ...req.headers, origin: 'http://127.0.0.1:9' } }, negado);

@@ -24,7 +24,7 @@ export interface EsforcoDoTurno {
     solicitado: { nivel: string; valor: string } | null;
     observado: { nivel: string; valor: string } | null;
 }
-export interface Turno { rotaPrivada?: {motivo: string; modelo: string}; turno: number; estado: 'rodando' | 'completed' | 'interrupted' | 'error' | 'steered'; erro: string | null; inicio: number; fim: number | null; guiado: boolean; arquivos: Arquivo[]; nao_desfaz: { tipo: string; texto: string }[]; mods?: { mod: string; quando: string; acao: string; texto: string | null }[]; desfeito: boolean;
+export interface Turno { tempo?: { passos: number; primeira_ms: number | null; tokens: number; gera_ms: number; ms?: number; fonte: string | null }; rotaPrivada?: {motivo: string; modelo: string}; turno: number; estado: 'rodando' | 'completed' | 'interrupted' | 'error' | 'steered'; erro: string | null; inicio: number; fim: number | null; guiado: boolean; arquivos: Arquivo[]; nao_desfaz: { tipo: string; texto: string }[]; mods?: { mod: string; quando: string; acao: string; texto: string | null }[]; desfeito: boolean;
     chamadas: number; usos?: number; esforco?: EsforcoDoTurno;
     carga?: { modelo: string; estado: 'starting' | 'ready'; desde: number };
     recibo_local?: { versao: 1; espera_ms: number | null; pedido_ms: number | null; total_ms: number; desfecho: string;
@@ -39,12 +39,12 @@ export interface Passo { n: number; texto: string; le: string[]; escreve: string
 export interface Plano { id: string; autor: 'koema' | 'fabio'; titulo: string; passos: Passo[]; pendencias: string[]; riscos: string[]; texto: string; pedido?: string; contaminado: boolean; fontes: string[]; trechos_externos: string[]; estado: 'proposto' | 'aprovado' | 'recusado' | 'encerrado' }
 export interface Tarefa { n: number; texto: string; estado: 'pendente' | 'em_andamento' | 'feita' | 'pulada'; por: string | null }
 export interface Proj {
-    ultimo_seq: number; status: 'idle' | 'running' | 'waiting_approval'; modo: 'leitura' | 'escrita_aprovada' | 'controle_total'; controle?: { prazo: string; ate: number; desde: number; anterior: string; pastas: string[] } | null; controle_fim?: { motivo: string; em: number; modo: string } | null; contaminada: boolean; fontes_externas: string[]; concessoes?: string[]; concessoes_desde?: Record<string, number>; // "Nesta sessão" em vigor: ferramentas e desde quando
+    ultimo_seq: number; status: 'idle' | 'running' | 'waiting_approval'; modo: 'leitura' | 'escrita_aprovada' | 'controle_total'; controle?: { prazo: string; ate: number | null; desde: number; anterior: string; pastas: string[]; bypass?: boolean } | null; controle_fim?: { motivo: string; em: number; modo: string } | null; contaminada: boolean; fontes_externas: string[]; concessoes?: string[]; concessoes_desde?: Record<string, number>; // "Nesta sessão" em vigor: ferramentas e desde quando
     mensagens: { seq: number; turno: number; papel: 'user' | 'assistant'; texto: string }[]; chamadas: Chamada[]; aprovacoes: Aprovacao[]; perguntas?: Pergunta[]; turnos: Turno[]; tokens: number;
     medidas?: { passos: number; tps: number | null; cache: number | null; contexto: number | null; janela: number | null };
     custo?: number; // soma do que a fonte informou por passo, na unidade dela (sem conversão)
     planejar: boolean; plano: { fase: 'livre' | 'planejando' | 'executando'; obrigatorio: boolean; atual: Plano | null; comentarios: { seq: number; passo: number | null; texto: string }[] };
-    tarefas: Tarefa[]; fila: { itens: { id: string; texto: string }[]; pausada: boolean; motivo: string | null };
+    tarefas: Tarefa[]; objetivo: { texto: string; estado: 'andando' | 'esperando' | 'parou' | 'pausado' | 'concluido'; nota?: string } | null; fila: { itens: { id: string; texto: string }[]; pausada: boolean; motivo: string | null };
 }
 /** Nó da árvore de subchamadas (GET arvore): o resultado é o que o SERVIDOR gravou; o texto do modelo não decide cor nenhuma. */
 export interface No { id: string; turno: number | null; tipo: string; nome: string | null; ms: number | null; resultado: 'rodando' | 'ok' | 'falha' | 'recusada' | 'negada' | 'pulada' | 'interrompida'; filhos: No[]; falhas_abaixo: number; motivo?: string | null; tokens?: number; custo?: number }
@@ -71,14 +71,19 @@ export function causaDaMarca(): string | null {
     if (!m?.length) return null;
     return m.map((x) => `marcada em ${new Date(x.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}: ${x.origem === 'tela' ? 'você marcou na tela' : `mensagem citou ${x.tipos.map((t) => TIPO_MARCA[t] || 'termo reservado').join(', ')}`}`).join('; ');
 }
-export interface EstadoH { escrita: boolean; motivos: string[]; raiz: string | null; limites: { fila: number; prazoAprovacaoMs: number }; controle?: { disponivel: boolean; pastas: string[]; prazos: { id: string; nome: string }[]; caixa?: boolean; fora?: { caminho: string; motivos: string[] }[] } }
+export interface EstadoH { escrita: boolean; modo_padrao?: 'leitura' | 'escrita_aprovada'; motivos: string[]; raiz: string | null; limites: { fila: number; prazoAprovacaoMs: number }; controle?: { disponivel: boolean; pastas: string[]; prazos: { id: string; nome: string }[]; caixa?: boolean; fora?: { caminho: string; motivos: string[] }[] } }
 
 /** Conversa da lista. `velha` = guardada antes do harness (rodada 5 ou app antigo): abre com o histórico e, na primeira mensagem nova, passa para o harness. */
 export interface Guardada { id: string; titulo: string; em: number; chat?: Msg[]; n?: number; velha?: boolean }
 export interface Antiga { id: string; titulo: string; mensagens: number }
 /** Assinatura escolhida para a conversa e um turno respondido por ela (rota /api/k/a). `apos` = turno do harness que estava por último na tela. */
 export interface EscolhaA { id: string; nome: string; nuvem: boolean }
-export interface TurnoA extends EscolhaA { n: number; apos: number; pergunta: string; texto: string; estado: 'andando' | 'fim' | 'erro' | 'cancelada' | 'tempo' | 'cortada' | 'recusada'; aviso?: string | null; erro?: string | null; precisa_entrar?: boolean; confidencial?: boolean; pedido?: string }
+/** D1027: esforço pedido à assinatura e o que ela disse ter usado (só o Codex diz). */
+export interface EsforcoA { preferencia: string; solicitado: { nivel: string; valor: string } | null; observado: { nivel: string; valor: string } | null }
+/** D1028 · uso/custo/cota como a assinatura informou (null = não informou). */
+export interface UsoA { entrada?: number | null; saida?: number | null; tokens?: number | null; custo_usd?: number | null }
+export interface CotaA { janela: string; usado_pct: number; renova_em: string | null }
+export interface TurnoA extends EscolhaA { n: number; apos: number; pergunta: string; texto: string; estado: 'andando' | 'fim' | 'erro' | 'cancelada' | 'tempo' | 'cortada' | 'recusada'; aviso?: string | null; erro?: string | null; precisa_entrar?: boolean; confidencial?: boolean; esforco?: EsforcoA | null; modelo?: string | null; uso?: UsoA | null; cota?: CotaA[] | null; pedido?: string }
 export interface Anexo { id: number; nome: string; servidor?: string; // `servidor`: o identificador do anexo guardado (vinculado à conversa no envio)
     texto?: string; aviso?: string; erro?: string; enviando?: boolean; cortado?: boolean;
     imagem?: { id: string; url: string } } // imagem: o id do anexo no servidor (vai em `imagens` no envio) e o endereço local da miniatura
@@ -153,6 +158,14 @@ async function age(rota: string, corpo: Record<string, unknown> = {}) {
     void atualiza();
     return r;
 }
+// Objetivo: cria/atualiza a tarefa-objetivo da sessão e inicia o turno.
+export async function mandaObjetivo(texto: string, criterio?: string) {
+    const r = await pede('objetivo', { sessao: loja.id, texto, criterio });
+    if (!r.ok) { avisa(frase(r), true); return null; }
+    void atualiza();
+    return r.d;
+}
+export const encerraObjetivo = () => age('tarefa/encerrar');
 
 // ── Ligação com a sessão: lê a projeção, a árvore e o contexto; o fluxo (SSE) avisa quando reler e traz o texto parcial.
 let fluxo: EventSource | null = null, relendo = 0, lidaEm = 0;
@@ -491,10 +504,10 @@ export async function enviarAssinatura(texto: string, imagens: { imagem?: { id: 
         loja.enviando = false; pinta(); // o pedido já existe no servidor: Parar passa a valer
         void (async () => { for (let desde = 0, falhas = 0; ;) { // leitura repetida (400 ms) até o servidor dizer que acabou; não segura o campo de mensagem
             await new Promise((ok) => window.setTimeout(ok, 400));
-            const s = await pega<{ estado: TurnoA['estado']; acabou: boolean; texto: string; proximo: number; aviso: string | null; erro: string | null; precisa_entrar: boolean }>(`a/saida?pedido=${t.pedido}&desde=${desde}`).catch(() => null);
+            const s = await pega<{ estado: TurnoA['estado']; acabou: boolean; texto: string; proximo: number; aviso: string | null; erro: string | null; precisa_entrar: boolean; esforco?: EsforcoA | null; modelo?: string | null; uso?: UsoA | null; cota?: CotaA[] | null }>(`a/saida?pedido=${t.pedido}&desde=${desde}`).catch(() => null);
             if (!s) { if (++falhas > 8) { fecha({ estado: 'erro', aviso: 'Perdi a conexão com o serviço local antes do fim da resposta.' }); break; } continue; }
             falhas = 0; desde = s.proximo;
-            fecha({ texto: t.texto + s.texto, ...(s.acabou ? { estado: s.estado, aviso: s.aviso, erro: s.erro, precisa_entrar: s.precisa_entrar } : {}) });
+            fecha({ texto: t.texto + s.texto, ...(s.acabou ? { estado: s.estado, aviso: s.aviso, erro: s.erro, precisa_entrar: s.precisa_entrar, esforco: s.esforco ?? null, modelo: s.modelo ?? null, uso: s.uso ?? null, cota: s.cota ?? null } : {}) });
             if (s.acabou) break;
         } })();
         return true;
@@ -504,7 +517,9 @@ export async function enviarAssinatura(texto: string, imagens: { imagem?: { id: 
 export async function respondeLocal(t: TurnoA) {
     if (!(await escolheAssinatura(null))) return;
     loja.fioA[loja.id] = (loja.fioA[loja.id] || []).filter((x) => x !== t); pinta();
-    await enviar(t.pergunta);
+    // D1022: a troca dispara a releitura da escolha; enviar no meio dela voltava false calado e a pergunta sumia
+    for (let i = 0; i < 100 && (conferindoAssinatura() || loja.enviando); i++) await new Promise((r) => window.setTimeout(r, 100));
+    if (!(await enviar(t.pergunta)) && !assinaturaDe()) avisa('A pergunta não seguiu para o modelo local. Mande de novo pelo campo de mensagem.', true);
 }
 export const guiaItem = (item: string) => age('fila/guiar', { item });
 export const tiraDaFila = (item: string) => age('fila/remover', { item });
@@ -535,28 +550,35 @@ export function mostraVersao(raiz: number, turno: number) { loja.versao = { ...l
 export const sessaoGarantida = garante;
 export async function mudaModo(modo: Proj['modo']) { if (await garante()) await age('modo', { modo }); }
 /** Controle total (D512), em dois tempos: o servidor devolve o texto exato do que liga (pastas, prazo, o que sempre pede cartão); a pessoa confirma esse texto. */
-export async function ligaControle(prazo: string) {
+export async function ligaControle(prazo: string, bypass = false) {
     if (!(await garante())) return;
-    const previa = await pede('modo', { sessao: loja.id, modo: 'controle_total', prazo });
+    const previa = await pede('modo', { sessao: loja.id, modo: 'controle_total', prazo, bypass });
     if (previa.status !== 428 || !previa.d.resumo) return void avisa(frase(previa), true);
     const [titulo, ...linhas] = previa.d.resumo.split('\n');
-    if (await confirma({ titulo: 'Ligar o Controle total?', linhas: [titulo, ...linhas], rotulo: 'Ligar Controle total', perigo: true })) await age('modo', { modo: 'controle_total', prazo, confirmacao: previa.d.resumo });
+    if (await confirma({ titulo: bypass ? 'Ligar o modo sem cartão (bypass)?' : 'Ligar o Controle total?', linhas: [titulo, ...linhas], rotulo: bypass ? 'Ligar sem cartão' : 'Ligar Controle total', perigo: true })) await age('modo', { modo: 'controle_total', prazo, bypass, confirmacao: previa.d.resumo });
 }
 export const relerConversa = () => void atualiza();
 export async function desligaControle() { const r = await age('controle/encerrar', { motivo: 'dono' }); if (r.ok) avisa('Controle total desligado: a conversa voltou ao modo anterior.'); }
 export async function mudaPlanejar(ligado: boolean) { if (await garante()) await age('planejar', { ligado }); }
 
-/** Resposta à pergunta do agente: uma opção (número) ou texto livre. A resposta volta ao turno como resultado da ferramenta. */
-export async function respondePergunta(q: Pergunta, r: { opcao: number } | { texto: string }) { await age('pergunta/responder', { pergunta: q.id, ...r }); }
+/** Resposta à pergunta do agente: uma opção (número) ou texto livre. A resposta volta ao turno como resultado da ferramenta.
+ *  `sessao` explícita para quem não é a tela de Conversa (o Estúdio reusa o MESMO cartão com a própria sessão). */
+export async function respondePergunta(q: Pergunta, r: { opcao: number } | { texto: string }, sessao?: string) {
+    if (sessao) { const rr = await pede('pergunta/responder', { pergunta: q.id, sessao, ...r }); if (!rr.ok) avisa(frase(rr), true); void atualiza(); return rr; }
+    await age('pergunta/responder', { pergunta: q.id, ...r });
+}
 
 /** Resposta ao cartão de aprovação: vai com o texto exato do cartão. "Sempre" tem dois tempos: sem `confirmacao_regra` o servidor
  *  devolve o texto exato da regra (`resumo`); com ele, cria a regra e aprova. Devolve o resumo quando é só a prévia. */
-const tokenDoCartao = new Map<string, string>();
+// Token do clique vale 2 min no servidor (TTL.token): guardado só enquanto novo, para não reenviar token vencido (missão 03/12, turno 66).
+const tokenDoCartao = new Map<string, { token: string; em: number }>();
+export const TOKEN_CARTAO_MS = 100e3;
 export async function respondeAprovacao(a: Aprovacao, escolha: string, regra?: Record<string, unknown>, confirmacao_regra?: string): Promise<{ resumo?: string; ok: boolean }> {
     // onda 18e (P2-7): o cartão é a tela de confirmação; o clique troca o pedido dele por token (o texto do cartão sozinho não responde mais)
     // o "Sempre" pede a prévia da regra antes (só confere o token do cartão, não gasta): o mesmo token serve até a resposta final
-    const token = tokenDoCartao.get(a.id) ?? (a.pedido ? await liberaPedido(a.pedido) : null);
-    if (token) tokenDoCartao.set(a.id, token);
+    const guardado = tokenDoCartao.get(a.id);
+    const token = guardado && Date.now() - guardado.em < TOKEN_CARTAO_MS ? guardado.token : (a.pedido ? await liberaPedido(a.pedido) : null);
+    if (token && token !== guardado?.token) tokenDoCartao.set(a.id, { token, em: Date.now() });
     const corpo = { id: a.id, escolha, texto: token ?? a.texto, ...(regra ? { regra } : {}), ...(confirmacao_regra ? { confirmacao_regra } : {}) };
     if (confirmacao_regra) await confirmacaoClicada(); // onda 18e: o botão do cartão (com o texto da regra à vista) libera o token
     let r = await pede('aprovacao/responder', corpo);
@@ -564,7 +586,7 @@ export async function respondeAprovacao(a: Aprovacao, escolha: string, regra?: R
     if (r.status === 428 && r.d.fora_da_conversa) {
         const sim = await confirma({ titulo: 'Este pedido foi aberto em outra janela', rotulo: 'Responder daqui mesmo', cancelar: 'Não responder',
             linhas: [`Conversa: ${r.d.conversa || 'sem título'}.`, `Quem abriu: ${r.d.aberto_por || 'outra janela'}. Você está respondendo de uma janela diferente.`, 'Se não foi você quem pediu isto, não responda: o pedido fecha negado sozinho no fim do prazo.'] });
-        if (!sim) return { ok: false };
+        if (!sim) { tokenDoCartao.delete(a.id); return { ok: false }; }
         r = await pede('aprovacao/responder', { ...corpo, fora_da_conversa: true });
     }
     // onda 18e: o texto da regra aparece no cartão (é a tela de confirmação dela): marca o pedido como aberto

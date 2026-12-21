@@ -1,5 +1,6 @@
 // Onda 31k · "o último X": buscar nas pastas liberadas (reaproveita servidor/onda1/arquivos.mjs), ler só depois de
 // confirmação, nunca sozinho, nunca fora da jaula. node --test teste/onda31k_fontes_raizes_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
