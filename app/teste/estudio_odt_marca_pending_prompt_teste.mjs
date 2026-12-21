@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +11,7 @@ import {
   openEstudioProjectDb,
 } from '../servidor/estudio/marca/projetos-db.mjs';
 
-const assets = new URL('../servidor/estudio/od/', import.meta.url).pathname;
+const assets = fileURLToPath(new URL('../servidor/estudio/od/', import.meta.url));
 const PROJECT_ID = '11111111-1111-4111-8111-111111111111';
 
 function fixture(t, { falhaEnvio = false, id = PROJECT_ID } = {}) {

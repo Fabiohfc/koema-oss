@@ -10,6 +10,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 // OD149: o registro real (as 27 defs do OD + perfis locais) mora em registry.mjs.
 import { AGENT_DEFS, getAgentDef as getRegisteredAgentDef } from './registry.mjs';
+import { semPsModulePath } from '../../plataforma/ambiente.mjs';
 
 export { AGENT_DEFS, SHIPPED_AGENT_DEFS, readLocalAgentProfileDefs } from './registry.mjs';
 
@@ -691,7 +692,7 @@ async function readWindowsProcessIdentities(pids) {
   ].join(' ');
   const stdout = await executeFile('powershell.exe', [
     '-NoProfile', '-NonInteractive', '-Command', script,
-  ]);
+  ], semPsModulePath());
   const parsed = stdout.trim() ? JSON.parse(stdout) : [];
   const rows = Array.isArray(parsed) ? parsed : [parsed];
   const identities = new Map();

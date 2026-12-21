@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -5,7 +7,7 @@ import { carregarTs } from './_carregar_ts.mjs';
 
 const appRequire = createRequire(new URL('../package.json', import.meta.url));
 const odRequire = createRequire(
-  (process.env.KOEMA_OD_SRC || process.env.HOME + '/src/open-design') + '/apps/web/tests/edit-mode/bridge.test.ts',
+  (process.env.KOEMA_OD_SRC || path.join(os.homedir(), 'src/open-design')) + '/apps/web/tests/edit-mode/bridge.test.ts',
 );
 const { JSDOM } = appRequire('jsdom'); // jsdom é dependência de teste do app (antes vinha do Open Design)
 const { manualEditDomPathForElement, manualEditStableIdForElement } =

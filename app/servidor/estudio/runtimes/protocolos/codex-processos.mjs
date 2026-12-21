@@ -3,6 +3,7 @@
 // thread-cleanup.ts importa, mais waitForProcessExit usado pelos testes do OD.
 import { execFile } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { semPsModulePath } from '../../../plataforma/ambiente.mjs';
 
 // porta de packages/platform/src/process.ts:22
 function snapshotlimit(options) {
@@ -86,7 +87,7 @@ async function listWindowsProcessSnapshots(options = {}) {
       + '| ConvertTo-Json -Compress',
   ].join('; ');
   const stdout = await execText('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command],
-    { maxBuffer: 8 * 1024 * 1024, ...snapshotlimit(options) });
+    { maxBuffer: 8 * 1024 * 1024, env: semPsModulePath(), ...snapshotlimit(options) });
   return parseWindowsProcessSnapshots(stdout);
 }
 

@@ -7,6 +7,8 @@ import {
 } from './estudio_odt_149_helpers.mjs';
 import { codexNeedsDangerFullAccessSandbox } from '../servidor/estudio/runtimes/defs/codex.mjs';
 import { isKnownServiceTier } from '../servidor/estudio/runtimes/models.mjs';
+
+const SH_WIN = process.platform === 'win32' && 'CLI falso é script #!/bin/sh (no OD estes testes só rodam no Linux)';
 import { readLocalAgentProfileDefs } from '../servidor/estudio/runtimes/registry.mjs';
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:9
@@ -347,7 +349,7 @@ test('codex args keep plugins enabled when OD_CODEX_DISABLE_PLUGINS is not 1', (
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:333
-test('codex model picker includes current OpenAI choices in priority order', async () => {
+test('codex model picker includes current OpenAI choices in priority order', { skip: SH_WIN }, async () => {
   const expectedModels = [
     'default',
     'gpt-5.5',
@@ -480,7 +482,7 @@ test('codex preserves explicit live service tiers from debug models JSON', () =>
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:463
-test('codex live model metadata falls back to static service tiers', async () => {
+test('codex live model metadata falls back to static service tiers', { skip: SH_WIN }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'od-agents-codex-live-tier-'));
   try {
     await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'CODEX_BIN'], async () => {
@@ -515,7 +517,7 @@ exit 2
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:497
-test('claude probes auth status so rescans reflect CLI auth changes', async () => {
+test('claude probes auth status so rescans reflect CLI auth changes', { skip: SH_WIN }, async () => {
   assert.deepEqual(claude.authProbe, {
     args: ['auth', 'status'],
     timeoutMs: 5000,
@@ -552,7 +554,7 @@ exit 0
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:533
-test('claude API key env satisfies auth probe without requiring local login', async () => {
+test('claude API key env satisfies auth probe without requiring local login', { skip: SH_WIN }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'od-agents-claude-api-key-auth-'));
   try {
     await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'CLAUDE_BIN', 'ANTHROPIC_API_KEY'], async () => {
@@ -585,7 +587,7 @@ exit 0
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:565
-test('codex probes login status so rescans reflect CLI auth changes', async () => {
+test('codex probes login status so rescans reflect CLI auth changes', { skip: SH_WIN }, async () => {
   assert.deepEqual(codex.authProbe, {
     args: ['login', 'status'],
     timeoutMs: 5000,
@@ -621,7 +623,7 @@ exit 0
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:600
-test('codex API key env satisfies auth probe without requiring local login', async () => {
+test('codex API key env satisfies auth probe without requiring local login', { skip: SH_WIN }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'od-agents-codex-api-key-auth-'));
   try {
     await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'CODEX_BIN', 'CODEX_API_KEY'], async () => {
@@ -761,7 +763,7 @@ test('codex preserves service tier labels from bare-array debug models JSON', ()
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:735
-test('codex detection surfaces live debug models separately from fallback models', async () => {
+test('codex detection surfaces live debug models separately from fallback models', { skip: SH_WIN }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'od-agents-codex-live-models-'));
   try {
     await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'CODEX_BIN'], async () => {
@@ -800,7 +802,7 @@ exit 2
 });
 
 // porta de apps/daemon/tests/runtimes/registry-and-args.test.ts:773
-test('codex detection enriches sparse live GPT-5.5 metadata from fallback tiers', async () => {
+test('codex detection enriches sparse live GPT-5.5 metadata from fallback tiers', { skip: SH_WIN }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'od-agents-codex-sparse-live-models-'));
   try {
     await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'CODEX_BIN'], async () => {

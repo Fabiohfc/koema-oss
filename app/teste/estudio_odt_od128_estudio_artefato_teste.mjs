@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -7,7 +9,7 @@ import ts from 'typescript';
 const appRequire = createRequire(new URL('../package.json', import.meta.url));
 const Module = appRequire('node:module');
 const odRequire = createRequire(
-  (process.env.KOEMA_OD_SRC || process.env.HOME + '/src/open-design') + '/apps/web/tests/components/FileViewer.manual-edit.test.tsx',
+  (process.env.KOEMA_OD_SRC || path.join(os.homedir(), 'src/open-design')) + '/apps/web/tests/components/FileViewer.manual-edit.test.tsx',
 );
 const { JSDOM } = appRequire('jsdom'); // jsdom é dependência de teste do app (antes vinha do Open Design)
 const sourceFile = new URL('../src/v2/criar/EstudioArtefato.tsx', import.meta.url);

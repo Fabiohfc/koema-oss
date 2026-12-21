@@ -14,6 +14,8 @@ import { mataGrupo } from '../plataforma/processo.mjs';
 import { detectar } from '../modelos/escolher.mjs';
 import { checkWindowsCmdShimCommandLineSize } from '../estudio/sistemas/limite-comando-windows.mjs';
 import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, ESFORCO_CLI, FAMILIAS_COM_ESFORCO, esforcoObservado, modeloObservado, usoCodex, cotaCodex } from './tabela.mjs';
+import { semPsModulePath } from '../plataforma/ambiente.mjs';
+
 
 export const RECUSA_CONFIDENCIAL = 'Conversa confidencial: só modelo local. Nada foi enviado à assinatura.';
 // Variáveis que o filho recebe. Nada de token do app, chave de API ou variável da sessão que subiu a ponte.
@@ -100,7 +102,7 @@ const LER_ACL_PS = "$a=Get-Acl -LiteralPath $env:KOEMA_PASTA_ACL;$S=[System.Secu
   "protegida=$a.AreAccessRulesProtected;regras=@($a.GetAccessRules($true,$true,$S)|%{[pscustomobject]@{sid=$_.IdentityReference.Value;tipo=[string]$_.AccessControlType}})}|ConvertTo-Json -Compress -Depth 4";
 // Aberto de dentro do PowerShell 7, o filho herda o PSModulePath do 7 e o powershell.exe (5.1) não carrega o Get-Acl.
 // Sem a variável, o 5.1 monta o caminho padrão dele.
-export const semPsModulePath = (amb) => Object.fromEntries(Object.entries(amb).filter(([k]) => k.toUpperCase() !== 'PSMODULEPATH'));
+export { semPsModulePath };
 export function protegerPastaWindows(pastaBase, { ambiente = process.env, executar = execFileSyncReal } = {}) {
   const dono = ambiente.USERDOMAIN ? `${ambiente.USERDOMAIN}\\${ambiente.USERNAME}` : ambiente.USERNAME;
   if (!dono) recusa(500, 'não foi possível identificar o usuário do Windows para proteger a pasta das assinaturas: nada foi rodado');

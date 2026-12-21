@@ -1,10 +1,12 @@
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { carregarTs } from './_carregar_ts.mjs';
 
 const appRequire = createRequire(new URL('../package.json', import.meta.url));
-const odRequire = createRequire((process.env.KOEMA_OD_SRC || process.env.HOME + '/src/open-design') + '/apps/web/tests/edit-mode/source-patches.test.ts');
+const odRequire = createRequire((process.env.KOEMA_OD_SRC || path.join(os.homedir(), 'src/open-design')) + '/apps/web/tests/edit-mode/source-patches.test.ts');
 const { JSDOM } = appRequire('jsdom'); // jsdom é dependência de teste do app (antes vinha do Open Design)
 const { applyManualEditPatch } = await carregarTs(
   new URL('../src/v2/criar/sourcePatches.ts', import.meta.url),

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import fs from 'node:fs';
@@ -145,7 +146,7 @@ test('OD070 · deduplicates repeated requests case-insensitively', async t => {
 });
 
 test('OD070 · loaded sections retain bundled state-coverage guidance', async () => {
-  const dir = new URL('../servidor/estudio/od/craft/', import.meta.url).pathname;
+  const dir = fileURLToPath(new URL('../servidor/estudio/od/craft/', import.meta.url));
   const result = await loadCraftSections(dir, ['state-coverage']);
   assert.deepEqual(result.sections, ['state-coverage']);
   assert.match(result.body, /Render-and-screenshot test/);

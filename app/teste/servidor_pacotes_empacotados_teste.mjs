@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { builtinModules } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
-const raiz = new URL('..', import.meta.url).pathname;
+const raiz = fileURLToPath(new URL('..', import.meta.url));
 const empacotados = new Set(JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).build.extraResources
   .map(e => e.to).filter(t => t?.startsWith('servidor/node_modules/')).map(t => t.slice('servidor/node_modules/'.length)));
 const nativos = new Set(builtinModules);

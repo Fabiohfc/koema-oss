@@ -19,8 +19,13 @@ import {
 } from '../servidor/estudio/nucleo/auth.mjs';
 import { testAgentConnection } from '../servidor/estudio/runtimes/connection-test.mjs';
 import { minimalAgentDef } from './estudio_odt_149_helpers.mjs';
-// collectProcessTreePids/createCommandInvocation/listProcessSnapshots/stopProcesses
-// (@open-design/platform) só servem ao caso Windows real, pulado abaixo pelo it.runIf.
+// @open-design/platform no porte: createCommandInvocation em invocation.mjs; listProcessSnapshots = captureProcessSnapshot.
+import { createCommandInvocation } from '../servidor/estudio/runtimes/invocation.mjs';
+import {
+  captureProcessSnapshot as listProcessSnapshots,
+  collectProcessTreePids,
+  stopProcesses,
+} from '../servidor/estudio/runtimes/protocolos/codex-processos.mjs';
 
 // porta de apps/daemon/tests/runtimes/deepseek-harness-windows.test.ts:30
 function writeFakeDshCarrier(dir) {

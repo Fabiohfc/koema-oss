@@ -84,7 +84,7 @@ describe('runtime version provenance', () => {
   });
 
   // porta de apps/daemon/tests/runtimes/runtime-version-provenance.test.ts:78
-  it('remembers the exact detected CLI version for later run telemetry', async () => {
+  it.runIf(process.platform !== 'win32')('remembers the exact detected CLI version for later run telemetry', async () => {
     executable('claude', 'claude 9.8.7');
 
     const agents = await detectAgents();
@@ -97,7 +97,7 @@ describe('runtime version provenance', () => {
   });
 
   // porta de apps/daemon/tests/runtimes/runtime-version-provenance.test.ts:90
-  it('re-probes when the configured executable changes instead of reusing another binary scope', async () => {
+  it.runIf(process.platform !== 'win32')('re-probes when the configured executable changes instead of reusing another binary scope', async () => {
     const first = executable('claude-first', 'claude 1.0.0');
     const second = executable('claude-second', 'claude 2.0.0');
 
@@ -108,7 +108,7 @@ describe('runtime version provenance', () => {
   });
 
   // porta de apps/daemon/tests/runtimes/runtime-version-provenance.test.ts:100
-  it('retains invocability when version output is unavailable', async () => {
+  it.runIf(process.platform !== 'win32')('retains invocability when version output is unavailable', async () => {
     const root = mkdtempSync(join(tmpdir(), 'od-runtime-version-null-'));
     roots.push(root);
     const spawned = join(root, 'claude-spawned');

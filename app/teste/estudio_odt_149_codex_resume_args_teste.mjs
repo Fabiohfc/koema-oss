@@ -49,7 +49,9 @@ describe('codex buildArgs session resume', () => {
     expect(args.some((a) => a.startsWith('sandbox_mode='))).toBe(true);
     // The `-c key=value` override carries the value (workspace-write default).
     expect(args).toContain('-c');
-    expect(args.some((a) => a.includes('sandbox_mode="workspace-write"'))).toBe(true);
+    // no Windows o Codex não tem sandbox de escrita e o def usa danger-full-access (codexNeedsDangerFullAccessSandbox)
+    const modo = process.platform === 'win32' ? 'danger-full-access' : 'workspace-write';
+    expect(args.some((a) => a.includes(`sandbox_mode="${modo}"`))).toBe(true);
   });
 
   // porta de apps/daemon/tests/runtimes/codex-resume-args.test.ts:49
