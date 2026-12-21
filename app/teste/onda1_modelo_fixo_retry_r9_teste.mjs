@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const arquivo = fileURLToPath(import.meta.url);
 const servidorDaCopia = process.env.KOEMA_TEST_SERVER_COPY
-  || fs.mkdtempSync(path.join(os.tmpdir(), 'onda1-r9-servidor-'));
+  || fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda1-r9-servidor-'))); // macOS: /var é link; --allow-fs-read compara o caminho real
 if (!process.env.KOEMA_TEST_SERVER_COPY) {
   fs.cpSync(fileURLToPath(new URL('../servidor/', import.meta.url)), servidorDaCopia, { recursive: true });
   for (const pacote of ['@babel/parser', 'postcss', 'nanoid', 'picocolors', 'source-map-js']) {

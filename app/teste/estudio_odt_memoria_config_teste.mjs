@@ -24,7 +24,7 @@ const esperaAte = async (condicao, teto = 1000) => {
 };
 
 function estudio(t, { llm = null } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'od-memcfg-'));
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'od-memcfg-'))); // macOS: /var é link e o Estúdio recusa raiz com link
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let n = 0;
   const sessions = new Map();
