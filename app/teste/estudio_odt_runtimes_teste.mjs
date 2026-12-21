@@ -69,7 +69,7 @@ test('OD147 · createAgentRuntimeEnv não duplica o diretório de Node no PATH',
 });
 
 test('OD148 · cwd do agente usa a raiz absoluta do projeto e recusa outra pasta', () => {
-  assert.equal(resolveAgentCwd('/tmp/project'), '/tmp/project');
+  assert.equal(resolveAgentCwd('/tmp/project'), path.resolve('/tmp/project'));
   assert.throws(() => resolveAgentCwd('/tmp/project', '/tmp'), /cwd/);
   assert.throws(() => resolveAgentCwd('relative'), /absoluto/);
 });
@@ -161,7 +161,7 @@ test('OD153 · openCompletePromptAsStdin grava prompt completo com permissão pr
   const staged = openCompletePromptAsStdin(directory, 'first\nsecond');
   try {
     assert.equal(fs.readFileSync(staged.filePath, 'utf8'), 'first\nsecond');
-    assert.equal(fs.statSync(staged.filePath).mode & 0o777, 0o600);
+    process.platform === 'win32' || assert.equal(fs.statSync(staged.filePath).mode & 0o777, 0o600);
     assert.equal(path.dirname(staged.filePath), directory);
   } finally {
     staged.releaseAfterSpawn();

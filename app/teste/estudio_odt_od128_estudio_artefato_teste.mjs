@@ -1,4 +1,5 @@
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -58,7 +59,7 @@ test('OD128 · EstudioArtefato salva o commit de arraste como patch de estilo na
   const React = appRequire('react');
   const { createRoot } = appRequire('react-dom/client');
   const { act } = React;
-  const { default: EstudioArtefato } = appRequire(sourceFile.pathname);
+  const { default: EstudioArtefato } = appRequire(fileURLToPath(sourceFile));
   const original = '<!doctype html><html><body><main data-od-id="hero" style="color: red">Hero</main>' +
     '<aside data-od-id="side" style="opacity: 1">Side</aside>' +
     '<script id="app">window.original = true;</script></body></html>';

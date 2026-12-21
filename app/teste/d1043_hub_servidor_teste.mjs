@@ -74,7 +74,7 @@ test('servidor próprio: chave gerada sozinha, sem chave recusa, com chave sincr
   const { criarServidorHub } = await import('../scripts/koema_hub_servidor.mjs');
   const dados = path.join(TMP, 'srv');
   const { servidor, chave, nova } = criarServidorHub({ dados });
-  assert.equal(nova, true); assert.equal((fs.statSync(path.join(dados, 'chave')).mode & 0o777), 0o600);
+  assert.equal(nova, true); process.platform === 'win32' || assert.equal((fs.statSync(path.join(dados, 'chave')).mode & 0o777), 0o600);
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${servidor.address().port}/hub/sync`;
   try {

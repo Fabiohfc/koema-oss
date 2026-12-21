@@ -144,7 +144,7 @@ test('OD209 · índice privado do projeto persiste e é retornado', () => {
     const index = '# Memory\n\n- [UI preferences](user_ui_preferences)\n';
     memoria.gravarIndice(projeto, index);
     assert.equal(memoria.lerIndice(projeto), index);
-    assert.equal(fs.statSync(path.join(projeto, '.estudio-memory-index.md')).mode & 0o777, 0o600);
+    process.platform === 'win32' || assert.equal(fs.statSync(path.join(projeto, '.estudio-memory-index.md')).mode & 0o777, 0o600);
   } finally { limpar(base); }
 });
 

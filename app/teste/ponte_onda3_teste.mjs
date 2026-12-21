@@ -79,7 +79,7 @@ test('OD091 · contexto ativo do Estúdio exige token e preserva projeto e arqui
   const sessaoEstudio = JSON.parse(fs.readFileSync(arquivoSessao, 'utf8'));
   assert.equal(sessaoEstudio.token, TOKEN);
   assert.equal(sessaoEstudio.url, BASE);
-  assert.equal(fs.statSync(arquivoSessao).mode & 0o777, 0o600);
+  process.platform === 'win32' || assert.equal(fs.statSync(arquivoSessao).mode & 0o777, 0o600);
   assert.equal((await pede('/api/k/estudio/ativo', { corpo: { projeto: 'inexistente', projetoNome: 'Forjado' } })).status, 400);
   assert.equal((await pede('/api/k/estudio/ativo', { token: '' })).status, 403);
   assert.deepEqual(

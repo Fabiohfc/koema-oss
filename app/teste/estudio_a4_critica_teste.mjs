@@ -90,7 +90,7 @@ test('OD144 · persistência JSON da corrida é privada e reabre o histórico', 
     projeto: { critica: { rodadas: 1, habilitada: true } },
     harness: () => ({ desde: () => ({ eventos: [] }) }), rodarRodada: async () => round(1, 5), gravarArtefato: async () => {} });
   const file = path.join(dir, 'estudio', 'criticas', r.id + '.json');
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600); assert.equal(JSON.parse(fs.readFileSync(file)).rodadas.length, 1);
+  process.platform === 'win32' || assert.equal(fs.statSync(file).mode & 0o777, 0o600); assert.equal(JSON.parse(fs.readFileSync(file)).rodadas.length, 1);
 });
 
 test('OD145 · registro degradado aplica TTL, limpa e remove entrada vencida', () => {

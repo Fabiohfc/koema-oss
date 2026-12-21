@@ -569,7 +569,7 @@ test('Onda 1 real · OD019: o perfil de handheld grava as molduras em .od-frames
 test('guardas do projeto, ferramentas de leitura/escrita e rotas do Estúdio', async (t) => {
     const f = fixture(t);
     const { id, sessao } = f.api.criarProjeto({ nome: 'Guardas' });
-    assert.equal(fs.statSync(path.join(f.dir, 'estudio')).mode & 0o777, 0o700);
+    process.platform === 'win32' || assert.equal(fs.statSync(path.join(f.dir, 'estudio')).mode & 0o777, 0o700);
     const confere = args => f.api.confere({ ferramenta: 'escrever_arquivo', argumentos: args }, { sessao });
     for (const caminho of ['../fora.html', '/tmp/fora.html', '.env', 'pasta/../fora.html', 'x.png'])
         assert.throws(() => confere({ caminho, conteudo: '', shaAnterior: null }));

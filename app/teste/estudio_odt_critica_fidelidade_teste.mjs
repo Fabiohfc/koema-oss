@@ -898,7 +898,7 @@ test('OD209 · store cria, relê e filtra entradas sem compartilhar perfis', () 
   memory.adicionar(profileA, { texto: 'Use contraste alto', tags: ['a11y'] });
   assert.equal(memory.ler(profileA, 'CONTRASTE').items.length, 1);
   assert.equal(memory.ler(profileB).items.length, 0);
-  assert.equal(fs.statSync(path.join(profileA, '.estudio-memory.json')).mode & 0o777, 0o600);
+  process.platform === 'win32' || assert.equal(fs.statSync(path.join(profileA, '.estudio-memory.json')).mode & 0o777, 0o600);
 });
 
 test('OD210 · regras rejeitam item vazio, longo e perfil fora do diretório real', () => {

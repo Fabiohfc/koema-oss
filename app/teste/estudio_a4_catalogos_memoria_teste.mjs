@@ -62,7 +62,7 @@ test('OD208 · projeto ativa skill e plugin e eles entram no contexto composto',
 test('OD209 · store de memória grava dado somente no perfil local e lê por consulta', () => {
   const dir = tmp('od209-'); const profile = path.join(dir, 'project-a'); fs.mkdirSync(profile);
   const memory = criarMemoriaEstudio(); assert.equal(memory.adicionar(profile, { texto: 'Preferir tipografia editorial', tags: ['visual'] }).added, true);
-  assert.equal(memory.ler(profile, 'tipografia').items.length, 1); assert.equal(fs.statSync(path.join(profile, '.estudio-memory.json')).mode & 0o777, 0o600);
+  assert.equal(memory.ler(profile, 'tipografia').items.length, 1); process.platform === 'win32' || assert.equal(fs.statSync(path.join(profile, '.estudio-memory.json')).mode & 0o777, 0o600);
   const other = path.join(dir, 'project-b'); fs.mkdirSync(other); assert.equal(memory.ler(other).items.length, 0);
 });
 

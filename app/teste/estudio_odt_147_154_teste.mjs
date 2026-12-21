@@ -157,9 +157,9 @@ test('OD147 · ambiente de mídia mantém OD_DATA_DIR canônico sobre configura�
     });
     const childEnv = { ...agentEnv, ...toolEnv };
     assert.equal(childEnv.OD_DATA_DIR, '/daemon/data');
-    assert.equal(childEnv.OPENCODE_TEST_HOME, '/daemon/data/amr/opencode-home');
+    assert.equal(childEnv.OPENCODE_TEST_HOME, path.join('/daemon/data', 'amr', 'opencode-home'));
     assert.equal(childEnv.OD_PROJECT_ID, 'project-1');
-    assert.equal(childEnv.OD_PROJECT_DIR, '/tmp/project');
+    assert.equal(childEnv.OD_PROJECT_DIR, path.resolve('/tmp/project'));
     assert.equal(childEnv.OD_HYPERFRAMES_BIN, '/tools/hyperframes.mjs');
   } finally {
     if (previous === undefined) delete process.env.OD_DATA_DIR;
@@ -262,8 +262,8 @@ test('OD147 · ferramentas fixam contexto stock e workspace e limpam identidade 
 // porta de apps/daemon/tests/runtimes/exec-agent-cwd.test.ts:33-43;
 // a regra da onda fixa cwd de execução na raiz do projeto.
 test('OD148 · cwd de execução é a raiz absoluta do projeto', () => {
-  assert.equal(resolveAgentCwd('/tmp/project'), '/tmp/project');
-  assert.equal(resolveAgentCwd('/tmp/project/../project'), '/tmp/project');
+  assert.equal(resolveAgentCwd('/tmp/project'), path.resolve('/tmp/project'));
+  assert.equal(resolveAgentCwd('/tmp/project/../project'), path.resolve('/tmp/project'));
   assert.throws(() => resolveAgentCwd('relative'), /absoluto/);
   assert.throws(() => resolveAgentCwd('/tmp/project', '/tmp'), /cwd/);
 });
@@ -599,7 +599,7 @@ test('OD151 · applyAgentLaunchEnv mantém ordem, deduplica e preserva chave Pat
   assert.deepEqual(result.Path.split(path.delimiter), [
     '/node/bin', '/opt/agent', '/usr/bin', '/home/user/.bun/bin',
   ]);
-  assert.equal(original.Path, '/usr/bin:/opt/agent');
+  assert.equal(original.Path, ['/usr/bin', '/opt/agent'].join(path.delimiter));
 });
 
 // porta de apps/daemon/tests/runtimes/agent-runtime-env.test.ts:350-384.
@@ -679,7 +679,7 @@ test('OD153 · prompt fica privado, completo no descritor e é removido após sp
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const prompt = `${'large prompt '.repeat(20_000)}end`;
   const staged = openCompletePromptAsStdin(directory, prompt);
-  assert.equal(fs.statSync(staged.filePath).mode & 0o777, 0o600);
+  process.platform === 'win32' || assert.equal(fs.statSync(staged.filePath).mode & 0o777, 0o600);
   assert.equal(fs.readFileSync(staged.fd, 'utf8'), prompt);
   staged.releaseAfterSpawn();
   assert.equal(fs.existsSync(staged.filePath), false);
