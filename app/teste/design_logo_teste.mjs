@@ -1,5 +1,6 @@
 // Onda 26e · prova do logo do Deck: sniff por conteúdo (servidor/design/logo.mjs) + integração com o Design (definir/ajustar/remover,
 // prévia HTML e exportação .pptx). Sem Chrome, sem rede, tudo em pasta temporária. node --test teste/design_logo_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

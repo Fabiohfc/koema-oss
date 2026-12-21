@@ -60,7 +60,8 @@ const BASE_BUILD = {
   bundle: true, platform: 'node', format: 'esm', target: 'node22',
   minify: true, legalComments: 'none', sourcemap: false, write: false, logLevel: 'warning',
   define: { KOEMA_MANIFESTO_RUNTIME_PORTATIL_SHA: JSON.stringify(shaRuntimePortatil) },
-  external: ['@lydell/node-pty'], // nativo: vai inteiro em node_modules/ ao lado (ver fim do arquivo)
+  banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
+  external: ['@lydell/node-pty', '@babel/parser'], // dependências vão ao lado do servidor protegido
 };
 
 async function empacotar(entrada, relSaida, { sibling = false, doAppExterno = null } = {}) {
@@ -136,6 +137,8 @@ const estat = {};
 const DADOS_AO_LADO = [
   'identidade/pacote',
   'design/regras',
+  'estudio/od', // Estúdio: arquivos do OpenDesign lidos como texto (LICENSE + NOTICE juntos)
+  path.join('estudio', 'marca', 'templates'), // kit de marca do OD (brand-kit.html) lido por kit-render.mjs
   path.join('modelos', 'catalogo.semente.json'),
   'mods/da_casa',
   path.join('plataforma', 'versao.json'),
@@ -151,6 +154,9 @@ for (const rel of DADOS_AO_LADO) {
 // TIME-PORTATIL 1.1.4 (7.2): o pacote do time não leva node_modules; o QuickJS-WASM (MIT) vai ao lado do executor, inteiro e sem mexer.
 { const qjs = path.join(SERVIDOR, '..', 'node_modules', '@tootallnate', 'quickjs-emscripten');
   fs.cpSync(qjs, path.join(SAIDA, 'capacidades', 'quickjs'), { recursive: true }); }
+// Onda 3 · o parser usado pelo StandaloneBundler fica dentro da árvore lida pelo servidor protegido.
+{ const parser = path.join(RAIZ, 'node_modules', '@babel', 'parser');
+  fs.cpSync(parser, path.join(SAIDA, 'node_modules', '@babel', 'parser'), { recursive: true }); }
 // Terminal sem tmux (plataforma/terminal_app.mjs): node-pty + binário de cada plataforma do pacote (o build não distingue alvo).
 // Ficam em servidor/node_modules/@lydell/, onde o require do bundle (servidor/koema-ui.mjs) procura. Faltando, o app cai no modo linha.
 for (const p of ['node-pty', 'node-pty-win32-x64', 'node-pty-linux-x64']) {

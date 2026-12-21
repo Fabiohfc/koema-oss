@@ -1,6 +1,7 @@
 // Onda 19d · seção 10 (MCP e conectores) e seção 16 (conectar a qualquer modelo). Um ou mais testes por item do pedido.
 // Tudo em pasta temporária e em 127.0.0.1: provedor falso, servidor MCP falso (stdio e por endereço com OAuth), secret-tool falso no PATH.
 // Os segredos são sorteados a cada rodada; o último teste procura cada um nos arquivos gravados e nos registros e não pode achar nenhum.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

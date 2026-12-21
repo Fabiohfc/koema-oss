@@ -32,6 +32,7 @@ import { htmlDe } from './criar/publicarHtml';
 import { loja, useLoja, enviar, para, guiaItem, tiraDaFila, retoma, enfileiraA, tiraDaFilaA, retomaA, proximaA, anexa, tiraAnexo, comAnexos, refaz, semAnexos, nomesAnexos, mudaModo, ligaControle, desligaControle, relerConversa, mudaPlanejar, respondeAprovacao, respondePergunta, desfazTurno,
     decidePlano, encerraPlano, comentaPlano, marcaTarefa, reinicia, compacta, cancelaNestaSessao, enviaCandidato, mostraVersao, sessaoGarantida, enviarAssinatura, responderCom, escolheAssinatura, conferindoAssinatura, respondeLocal, causaDaMarca, recusaDaImagem, repoeAnexos, ramifica, novaConversa, trocaModelo, modeloPendente, avisoModeloPendente } from './conversas';
 import type { No, NoTurno, Chamada, Aprovacao, Pergunta, LinhaUso, Turno, Plano, Proj, Contexto, EstadoH, TurnoA, AcaoAviso } from './conversas';
+import { mandaObjetivo, encerraObjetivo } from './conversas';
 import { usePrefs } from './prefs';
 // onda 19b (seção 11): terminal acoplado, diferença em duas vistas, aceitar/rejeitar por arquivo e diff da sessão
 import { ComTerminal, BotaoTerminal, abreTerminal } from './sec11/acoplado';
@@ -177,6 +178,9 @@ function Resposta({ t, no, h, ctx, ultima, versoes, cadeia }: { t: Turno; no?: N
                     return <a key={k} className="k-btn k-btn-sm" href="#/config/motor">Configurar motor</a>;
                 })}
             </div>}
+            {/* D1034: tempo medido do turno, igual para modelo local e assinatura */}
+            {!vivo && t.tempo && t.fim && <p className="k-meta mt-1" aria-label="Tempo do turno">
+                {`1ª resposta em ${num((t.tempo.primeira_ms ?? 0) / 1000, 1)} s · ${t.tempo.passos} ${t.tempo.passos === 1 ? 'passo' : 'passos'}${!t.tempo.tokens ? ' · a fonte não informou tokens' : t.tempo.gera_ms ? ` · ${t.tempo.tokens} tokens a ${num(t.tempo.tokens / (t.tempo.gera_ms / 1000), 1)} tok/s` : t.tempo.ms ? ` · ${t.tempo.tokens} tokens a ${num(t.tempo.tokens / (t.tempo.ms / 1000), 1)} tok/s (resposta inteira de uma vez; conta a espera)` : ` · ${t.tempo.tokens} tokens`} · total ${num((t.fim - t.inicio) / 1000, 1)} s`}</p>}
             {t.recibo_local?.versao === 1 && <details className="k-meta mt-2">
                 <summary>Tempos do turno local</summary>
                 <dl><dt>Espera de carga</dt><dd>{dur(t.recibo_local.espera_ms) || 'Sem medição'}</dd>
@@ -261,6 +265,7 @@ function Resposta({ t, no, h, ctx, ultima, versoes, cadeia }: { t: Turno; no?: N
 }
 
 // ── Cartão de aprovação: o texto exato do que será feito, quatro respostas e o prazo. "Sempre" mostra o texto da regra antes de criar.
+// Onda 1b: exportado para reuso — o Estúdio (criar/Estudio.tsx) mostra o MESMO cartão da gravação, com a mesma confirmação forte.
 const O_QUE: Record<string, string> = { gravar_arquivo: 'gravar um arquivo', executar_rotina: 'executar rotina local', criar_frente_tarefa: 'criar frente e próxima tarefa', criar_pendencia: 'criar uma pendência no quadro', propor_memoria: 'propor uma memória',
     editar_arquivo: 'editar um arquivo', mover_arquivo: 'mover um arquivo', terminal_enviar: 'escrever num terminal do app', terminal_abrir: 'abrir um terminal', rodar_comando: 'rodar um comando na caixa de areia' };
 const ROTULO: Record<string, string> = { negar: 'Negar', uma_vez: 'Uma vez', sessao: 'Nesta sessão', sempre: 'Sempre' };
@@ -271,7 +276,7 @@ const CLASSE_ROTULO: Record<string, string> = { ler: 'Leitura', gravar_aqui: 'Gr
  *  que é o que a resposta ao cartão confirma, fica inteiro logo abaixo, dobrado. */
 const semCodigos = (t: string) => t.replace(/ · sha256 [a-f0-9]{64}/g, '').replace(/ \(origem: [\w-]+\)/g, '').replace(/\(origem: [\w-]+; /g, '(');
 type CfgRegra = { alcance: 'arquivo' | 'pasta'; pasta: string; validadeMs: number; tetoDia: number };
-function CartaoAprovacao({ a, h }: { a: Aprovacao; h: Proj }) {
+export function CartaoAprovacao({ a, h }: { a: Aprovacao; h: Proj }) {
     const agora = useAgora(1000), resta = Math.max(0, a.expira - agora), cartao = useRef<HTMLElement>(null);
     const caminho = String((h.chamadas.find((c) => c.turno === a.turno && c.call_id === a.call_id)?.args as { caminho?: string } | undefined)?.caminho || ''), partes = caminho.split('/').slice(0, -1);
     const pastas = partes.map((_, i) => partes.slice(0, i + 1).join('/')), arquivo = a.ferramenta === 'gravar_arquivo';
@@ -327,11 +332,13 @@ function CartaoAprovacao({ a, h }: { a: Aprovacao; h: Proj }) {
 
 // ── Pergunta do agente à pessoa (onda modelos, item 1). Não é aprovação: responder só devolve o dado ao turno, que continua.
 // O texto da pergunta e das opções vem do MODELO: entra como texto do React (nunca HTML, nunca markdown).
-function CartaoPergunta({ q }: { q: Pergunta }) {
+// Onda 1 real: exportado para o Estúdio mostrar a MESMA pergunta do harness (a corrida C1 perdeu 5 min de prazo porque
+// a tela do Estúdio só sabia o cartão de aprovação, não o de pergunta).
+export function CartaoPergunta({ q, sessaoId }: { q: Pergunta; sessaoId?: string }) {
     const agora = useAgora(1000), resta = Math.max(0, q.expira - agora), cartao = useRef<HTMLElement>(null);
     const [texto, setTexto] = useState(''), [ocupado, setOcupado] = useState(false);
     useEffect(() => { cartao.current?.querySelector<HTMLElement>('button, input')?.focus(); cartao.current?.scrollIntoView({ block: 'end' }); }, [q.id]);
-    const responde = async (r: { opcao: number } | { texto: string }) => { setOcupado(true); await respondePergunta(q, r); setOcupado(false); };
+    const responde = async (r: { opcao: number } | { texto: string }) => { setOcupado(true); await respondePergunta(q, r, sessaoId); setOcupado(false); };
     return (
         <section ref={cartao} role="group" aria-label="Pergunta da Koema" data-pergunta className="k-hero p-4 sm:p-5">
             <p className="flex flex-wrap items-center gap-2"><span className="k-label !text-koema-accent">A Koema pergunta</span>
@@ -392,6 +399,7 @@ function CartaoPlano({ pl, h, sessao }: { pl: Plano; h: Proj; sessao: string }) 
 // ── Ditado (onda modelos, item 4): grava um trecho curto, transcreve NESTE computador (voz/transcrever) e põe o texto no campo para a pessoa
 // revisar. Nunca envia sozinho. Sem motor de voz instalado, ou com o sentido Microfone desligado, o botão diz isso em vez de gravar.
 interface VozE extends EstadoVozArquivo { microfone: { ligado: boolean }; transcrever: { disponivel: boolean; motivo: string | null }; limites: EstadoVozArquivo['limites'] & { audio_segundos: number } }
+const rotuloEsforco = (n: string) => ESFORCOS.find(([k]) => k === n)?.[1] ?? n; // D1027: "Baixo", como na linha do modelo local
 function Ditado({ poe, avisaLinha, voz }: { poe: (t: string) => void; avisaLinha: (t: string) => void; voz: ReturnType<typeof useRota<VozE>> }) {
     const [fase, setFase] = useState<'parado' | 'gravando' | 'transcrevendo'>('parado'), [seg, setSeg] = useState(0);
     const grav = useRef<MediaRecorder | null>(null), relogio = useRef(0), geracao = useRef(0), ocupado = useRef(false);
@@ -528,7 +536,8 @@ function RespostaA({ t }: { t: TurnoA }) {
                 {t.texto && !t.erro && <button className={`-ml-1.5 ${acao}`} title="Copiar a resposta" onClick={() => navigator.clipboard.writeText(t.texto).then(() => avisa('Resposta copiada.'), () => avisa('Não deu para copiar; selecione o texto à mão.', true))}><Copy size={13} />Copiar</button>}
                 {t.texto && !t.erro && <OuvirResposta texto={t.texto} />}
                 {t.texto && !t.erro && htmlDe(t.texto) && <PublicarArtefato html={htmlDe(t.texto) as string} />}
-                <span>{t.nome} · assinatura · {t.nuvem ? 'nuvem' : 'local'}</span>
+                <span>{t.nome}{t.modelo ? ` · ${t.modelo}` : ''} · assinatura · {t.nuvem ? 'nuvem' : 'local'}</span>
+                {t.esforco && <span data-esforco-turno>{t.esforco.solicitado ? `Esforço solicitado: ${rotuloEsforco(t.esforco.solicitado.nivel)}` : `Esforço ${rotuloEsforco(t.esforco.preferencia)} não se aplica a esta assinatura`}{t.esforco.observado ? ` · observado: ${rotuloEsforco(t.esforco.observado.nivel)}` : ' · observado: não informado'}</span>}
             </p>}
         </article>
     );
@@ -580,7 +589,9 @@ function Modelos({ atual }: { atual?: string }) {
                         if (await largaFonte(id)) return true;
                         await escolheAssinatura(anterior, id);
                         return false;
-                    }), causa }} />
+                    }), causa, esforco: modo.esforco,
+                    // D1027: o esforço da conversa vale também para a assinatura (Claude Code e Codex aceitam; o Codex diz o que usou)
+                    mudaEsforco: (e) => void troca(async () => { const id = conversa || await sessaoGarantida(); return !!id && id === loja.id && !!await modo.escolhe(modo.modo, async () => id, e); }) }} />
                 <GrupoFontes conversa={conversa} garante={sessaoGarantida} fecha={() => setAberto(false)} troca={troca}
                     preferencia={modo.esforco} antes={async (id) => !loja.assinatura[id] || escolheAssinatura(null, id)} causa={causa} />
             </div>
@@ -595,6 +606,7 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
     const [estadoConferido, setEstadoConferido] = useState<EstadoH | null>(null);
     const [ponteDisponivel, setPonteDisponivel] = useState(true);
     const estado = estadoConferido || estadoRecebido;
+    const fonteModo = useFonte(/^s_[a-f0-9]{16}$/.test(loja.id) ? loja.id : ''), soTextoFora = !!fonteModo && !fonteModo.local && !fonteModo.ferramentas; // D994 (1)
     const [aberto, setAberto] = useState(false), [prazo, setPrazo] = useState('conversa');
     const [areaTrabalho, setAreaTrabalho] = useState<{ preparar: boolean; raiz: string; motivos: string[] } | null>(null);
     const [preparando, setPreparando] = useState(false), [resultado, setResultado] = useState<{ texto: string; pronta: boolean } | null>(null);
@@ -623,20 +635,22 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
         finally { setPreparando(false); }
     };
     useEsc(aberto, () => setAberto(false));
-    const total = h?.modo === 'controle_total' && h.controle ? h.controle : null, agora = useAgora(20_000), resta = total ? total.ate - agora : 0;
+    const total = h?.modo === 'controle_total' && h.controle ? h.controle : null, agora = useAgora(20_000), resta = !total ? 0 : total.ate == null ? Infinity : total.ate - agora;
     useEffect(() => { if (total && resta <= 0) relerConversa(); }, [total, resta]); // o prazo acabou: o servidor já voltou ao modo anterior, a tela só relê
     const ct = estado?.controle, pastas = (ct?.pastas || []).map(casa).join(' e ') || 'as pastas permitidas';
-    const escreve = h?.modo === 'escrita_aprovada', pode = ponteDisponivel && !!estado?.escrita, parada = !h || h.status === 'idle';
+    // D1020: conversa ainda sem sessão mostra o modo com que ela vai nascer (o servidor diz qual), não "Só leitura" por falta de dado.
+    const modoAtual = h?.modo ?? estado?.modo_padrao ?? 'leitura';
+    const escreve = modoAtual === 'escrita_aprovada', pode = ponteDisponivel && !!estado?.escrita, parada = !h || h.status === 'idle';
     const semEscrita = !ponteDisponivel ? 'O serviço local não respondeu. A escrita permanece indisponível.' : `A escrita não liga: ${areaTrabalho?.motivos.length ? areaTrabalho.motivos.join('; ') : estado?.motivos.join('; ') || 'o serviço local não respondeu'}.`;
-    const opcao = (modo: Proj['modo'], nome: string, sub: string, travada: boolean) => <button role="radio" aria-checked={(h?.modo ?? 'leitura') === modo} disabled={travada || !parada}
-        onClick={() => { setAberto(false); if ((h?.modo ?? 'leitura') !== modo) void (modo === 'controle_total' ? ligaControle(prazo) : mudaModo(modo)); }} className="w-full text-left flex gap-2.5 px-2 py-2 rounded-k-sm hover:bg-koema-line/[0.06] disabled:opacity-50 disabled:hover:bg-transparent">
-        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{(h?.modo ?? 'leitura') === modo && <Check size={14} />}</span>
+    const opcao = (modo: Proj['modo'], nome: string, sub: string, travada: boolean) => <button role="radio" aria-checked={modoAtual === modo && !(modo === 'controle_total' && total?.bypass)} disabled={travada || !parada}
+        onClick={() => { setAberto(false); if (modoAtual !== modo) void (modo === 'controle_total' ? ligaControle(prazo) : mudaModo(modo)); }} className="w-full text-left flex gap-2.5 px-2 py-2 rounded-k-sm hover:bg-koema-line/[0.06] disabled:opacity-50 disabled:hover:bg-transparent">
+        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{modoAtual === modo && !(modo === 'controle_total' && total?.bypass) && <Check size={14} />}</span>
         <span className="min-w-0"><span className="block text-k-sm font-medium text-koema-text">{nome}</span><span className="block k-meta [overflow-wrap:anywhere]">{sub}</span></span></button>;
     return <span className="relative min-w-0 flex">
         <button onClick={() => setAberto((x) => !x)} aria-expanded={aberto} aria-haspopup="dialog" {...(total ? { 'data-selo-controle': true } : {})} title={total ? 'Controle total ligado nesta conversa: abrir para ver o que libera ou desligar' : 'O que a Koema pode fazer nesta conversa'}
             className={`min-w-0 h-7 -mx-1.5 px-1.5 flex items-center gap-1.5 rounded-k-sm hover:text-koema-text hover:bg-koema-line/[0.06] ${total ? 'text-koema-warn font-medium' : escreve ? 'text-koema-text' : ''}`}>
             {total ? <Unlock size={13} className="shrink-0" /> : escreve ? <PenLine size={13} className="shrink-0" /> : <ShieldCheck size={13} className="shrink-0" />}
-            <span className="truncate">{total ? <>Controle total · <span role="timer">resta {falta(resta)}</span></> : escreve ? 'Escreve com aprovação' : 'Só leitura'}</span><ChevronDown size={12} className="shrink-0" /></button>
+            <span className="truncate">{total ? <>{total.bypass ? 'Sem cartão' : 'Controle total'} · <span role="timer">{resta === Infinity ? 'sem prazo' : `resta ${falta(resta)}`}</span></> : escreve ? 'Escreve com aprovação' : 'Só leitura'}</span><ChevronDown size={12} className="shrink-0" /></button>
         {aberto && <>
             <button aria-hidden tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={() => setAberto(false)} />
             <div role="dialog" aria-label="Permissão desta conversa" className="k-shell z-50 fixed left-4 right-4 bottom-24 sm:left-auto sm:right-4 sm:w-[360px] overflow-y-auto overflow-x-hidden p-2 text-left" style={{ maxHeight: '70vh' }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); } }}>
@@ -644,13 +658,20 @@ function Modo({ h, estado: estadoRecebido, temRascunho }: { h: Proj | null; esta
                     {opcao('leitura', 'Só leitura', 'Consulta a memória, o quadro, as decisões, os agentes e o motor. Não altera nada.', false)}
                     {opcao('escrita_aprovada', 'Escreve com aprovação', `Pode gravar arquivos na pasta ${estado?.raiz || areaTrabalho?.raiz || 'conferida pelo servidor'}. Cada gravação pede o seu OK antes.`, !pode)}
                     {opcao('controle_total', 'Controle total', `Sem pedir: ler, gravar, editar e mover arquivo de texto em ${pastas}${ct?.caixa ? ' e rodar comando na caixa de areia' : ''}. Tudo o que vai aos terminais do app pede cartão. Nunca libera: sudo, enviar mensagem, publicar, instalar ou baixar, credencial e a produção do app.`, !pode || !ct?.disponivel)}
+                    {/* 1.1.31 · bypass: Controle total sem cartão para nada (terminal, retomada automática, fora do plano); a jaula de arquivo continua. */}
+                    <button role="radio" aria-checked={!!total?.bypass} disabled={!pode || !ct?.disponivel || !parada || !!total?.bypass} data-modo-bypass
+                        onClick={() => { setAberto(false); void ligaControle(prazo, true); }} className="w-full text-left flex gap-2.5 px-2 py-2 rounded-k-sm hover:bg-koema-line/[0.06] disabled:opacity-50 disabled:hover:bg-transparent">
+                        <span className="w-4 shrink-0 pt-0.5 text-koema-accent">{total?.bypass && <Check size={14} />}</span>
+                        <span className="min-w-0"><span className="block text-k-sm font-medium text-koema-warn">Sem cartão (bypass)</span><span className="block k-meta [overflow-wrap:anywhere]">Faz tudo sem perguntar, inclusive digitar nos terminais do app e seguir sozinha na retomada. Continua barrado: caminho de controle, segredo e mod que exige cartão. Com prazo; tecla enviada não se desfaz.</span></span></button>
                 </div>
+                {/* D994 (1): fonte de fora só texto não recebe ferramenta nenhuma; o bypass ligado aqui não muda o que ela pode fazer */}
+                {soTextoFora && <p data-bypass-nao-vale role="note" className="mx-2 my-1.5 pl-[26px] text-k-sm text-koema-warn [overflow-wrap:anywhere]">Não vale nesta fonte: ligue as ferramentas no seletor de modelo.</p>}
                 {/* núcleo 2 · o que a caixa de areia deixa e o que não deixa, em uma frase; com a chave desligada, diz que nenhum comando roda sem cartão */}
                 {pode && ct?.disponivel && <p data-caixa-explica className="mx-2 my-1.5 pl-[26px] k-meta [overflow-wrap:anywhere]">{ct.caixa
                     ? `Caixa de areia: o comando roda num processo isolado que lê e grava só em ${pastas}; não tem rede, não vê a sua casa e não altera as guardas do app nem a pasta .git.`
                     : 'Caixa de areia desligada nesta instalação: nenhum comando roda sem cartão.'}</p>}
                 {pode && ct?.disponivel && (total
-                    ? <p className="mx-2 my-1.5 pl-[26px] flex flex-wrap items-center gap-x-2 text-k-sm text-koema-text"><span>Ligado às {hora(total.desde)} ({ct.prazos.find((z) => z.id === total.prazo)?.nome || total.prazo}); resta {falta(resta)}.</span>
+                    ? <p className="mx-2 my-1.5 pl-[26px] flex flex-wrap items-center gap-x-2 text-k-sm text-koema-text"><span>Ligado às {hora(total.desde)} ({ct.prazos.find((z) => z.id === total.prazo)?.nome || total.prazo}); {resta === Infinity ? 'sem prazo' : `resta ${falta(resta)}`}.</span>
                         <button className="text-koema-accent underline" onClick={() => { setAberto(false); void desligaControle(); }}>Desligar agora</button></p>
                     : <label className="mx-2 my-1.5 pl-[26px] flex flex-wrap items-center gap-2 k-meta">O Controle total vale
                         <select value={prazo} onChange={(e) => setPrazo(e.target.value)} disabled={!parada} className="h-8 px-2 rounded-k-sm bg-koema-line/[0.07] text-k-sm text-koema-text">{ct.prazos.map((z) => <option key={z.id} value={z.id}>{z.nome}</option>)}</select></label>)}
@@ -702,6 +723,8 @@ export default function Conversa() {
     const predador = /^\s*\/predador(\s|$)/.test(texto); // conselho 2 (6): este comando não chama modelo; vale sem motor
     const ocupadaH = !!h && h.status !== 'idle', ocupada = ocupadaH || respondendoA, fila = h?.fila.itens || [], tetoFila = estado?.limites.fila ?? 5;
     const pedido = h?.aprovacoes.find((x) => x.estado === 'pendente'), pergunta = h?.perguntas?.find((x) => x.estado === 'pendente'), plano = h?.plano.atual, tarefas = plano?.estado === 'encerrado' ? [] : h?.tarefas || []; // plano encerrado leva a lista dele junto
+    const objetivoTexto = h?.objetivo?.texto || null;
+    const objetivoEstado = h?.objetivo?.estado || null;
     // Cartão pendente fora de foco: o app pisca na barra e avisa pelo sistema (minimizada, a janela não desenha o cartão).
     useEffect(() => { api?.send('janela', pedido ? 'cartao:pendente' : 'cartao:livre'); }, [pedido?.call_id, pedido?.turno]);
     // Esc para a resposta em curso (cartão, diálogo, menu e campo de busca abertos tratam o próprio Esc antes)
@@ -728,6 +751,8 @@ export default function Conversa() {
         if (doMod) base = doMod.texto;
         // `/predador <alvo>`: nada vai a modelo nenhum. O servidor só reconhece o alvo; o caso nasce no clique de "Abrir caso" do cartão.
         if (/^\s*\/predador(\s|$)/.test(base)) { try { setCmd(await mandaApi<ComandoP>('p/comando', { texto: base })); limpaCampo(); } catch (x) { avisa(`Não deu: ${erroLegivel(x)}.`, true); } return; }
+        // `/objetivo <texto>`: cria/atualiza a tarefa-objetivo e inicia o turno.
+        if (/^\/objetivo\s+/.test(base)) { const objetivo = base.slice(10).trim(); if (!objetivo) return avisa('Use /objetivo seguido do texto do objetivo.', true); await mandaObjetivo(objetivo); limpaCampo(); return; }
         if (!base && !prontos.length) return;
         if (modeloPendente(loja.id)) return avisoModeloPendente();
         if (ef !== 'ok') return avisa(ef === 'erro' ? `A mensagem não saiu: não deu para saber quem responde esta conversa (${erroDaFonte(cf)}).` : 'Espere: conferindo quem responde esta conversa.', true);
@@ -850,6 +875,14 @@ export default function Conversa() {
             <p className="min-w-0 flex-1 basis-[220px] text-k-sm text-koema-text">Abrir como caso do Predador? <span className="text-koema-muted">O texto vai para a caixa do alvo; nenhum caso é aberto sozinho.</span></p>
             <button className="k-btn k-btn-sm" onClick={() => { pedidoPredador.texto = texto; window.location.assign('#/predador'); }}>Levar ao Predador</button>
         </section>}
+        {/* Objetivo ativo: barra fixa acima do compositor */}
+        {objetivoTexto && <div data-objetivo-ativo className="mb-2 rounded-k-md border border-koema-line/20 bg-koema-surface px-3 py-2 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+                <p className="text-k-xs font-medium text-koema-text truncate">{objetivoTexto}</p>
+                <p className="text-k-xs text-koema-muted">{objetivoEstado === 'andando' ? 'Andando' : objetivoEstado === 'parou' ? 'Parou' : objetivoEstado === 'pausado' ? (h?.objetivo?.nota || 'Pausado: espera você') : objetivoEstado === 'esperando' ? 'Esperando você' : objetivoEstado}</p>
+            </div>
+            {objetivoEstado !== 'concluido' && <button className="k-btn k-btn-sm" onClick={async () => { if (await confirma({ titulo: 'Encerrar objetivo?', linhas: ['A tarefa vai para "Concluídas". A conversa continua normal.'], rotulo: 'Encerrar' })) { await encerraObjetivo(); } }}>Encerrar objetivo</button>}
+        </div>}
         {/* onda 19b: soltar aqui um arquivo do computador anexa; um arquivo arrastado da tela Arquivos entra citado pelo caminho */}
         <div data-compositor className="rounded-[16px] border border-koema-line/[0.14] bg-koema-surface px-3.5 pt-3 pb-2 focus-within:border-koema-line/30 text-left"
             onDragOver={(ev) => { if (ev.dataTransfer.types.includes('Files') || ev.dataTransfer.types.includes('application/x-koema-arquivo')) ev.preventDefault(); }}
@@ -887,8 +920,8 @@ ${trecho}` : trecho); area.current?.focus(); }} />
                 <button disabled={!pode} onClick={() => arquivo.current?.click()} className="-ml-1.5 w-8 h-8 rounded-full flex items-center justify-center text-koema-muted hover:text-koema-text hover:bg-koema-line/[0.07] disabled:opacity-40 touch-manipulation" aria-label="Anexar arquivo" title="Anexar arquivo (texto e PDF são lidos; imagem vai ao modelo, se ele lê imagem; planilha .xlsx é lida por aba e intervalo quando você pedir)"><Plus size={18} /></button>
                 <VozArquivo key={loja.id} voz={voz.dado} inserir={(t) => { setTexto(a => anexaTranscricao(a, t)); area.current?.focus(); }} />
                 <Ditado key={loja.id} voz={voz} poe={(t) => { setTexto((a) => (a.trim() ? `${a.trimEnd()} ${t}` : t)); area.current?.focus(); }} avisaLinha={setDitado} />
-                <Modo h={h} estado={estado} temRascunho={!!texto || !!loja.anexos.length} />
                 <Modelos atual={a?.id} />
+                <Modo h={h} estado={estado} temRascunho={!!texto || !!loja.anexos.length} />
                 {ocupada && texto.trim() && <span className="ml-auto flex items-center gap-1">
                     <button data-por-na-fila className="k-btn k-btn-sm" title="Guarda na fila; sai quando a resposta em curso terminar" onClick={() => void manda(texto)}>Pôr na fila</button>
                     <button data-enviar-ja className="k-btn k-btn-sm k-btn-primary" title="Interrompe a resposta em curso e envia esta agora" onClick={() => void manda(texto, true)}>Enviar já</button>

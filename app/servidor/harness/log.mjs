@@ -290,7 +290,7 @@ export function acrescentaAgendaExistente(arquivo, { sessao, payload, agora }) {
 // o texto do modelo nunca altera esse campo.
 export function projetar(eventos) {
   const p = { ultimo_seq: eventos.length, status: 'idle', modo: 'leitura', contaminada: false, fontes_externas: [], concessoes: [], concessoes_desde: {},
-    mensagens: [], chamadas: [], aprovacoes: [], perguntas: [], turnos: [], arquivos_alterados: [], tokens: 0, custo: null, controle: null, controle_fim: null };
+    mensagens: [], chamadas: [], aprovacoes: [], perguntas: [], turnos: [], arquivos_alterados: [], tokens: 0, custo: null, controle: null, controle_fim: null, objetivo: null };
   let temCusto = false;
   const chamada = new Map(), aprov = new Map(), turno = new Map();
   const sessao = eventos[0]?.session_id;
@@ -309,8 +309,13 @@ export function projetar(eventos) {
     const d = e.payload || {}, t = turno.get(e.turn);
     if (e.type.startsWith('tool.') && (t?.fim != null || e.origin !== 'servidor' || typeof d.call_id !== 'string')) continue;
     switch (e.type) {
+      case 'task.marked': if (e.origin === 'tela' && d.objetivo === true && typeof d.proximo === 'string') p.objetivo = { texto: d.proximo, estado: 'andando' }; break;
+      case 'objetivo.juiz': if (p.objetivo && d.cumprido === true && e.origin === 'servidor') p.objetivo.estado = 'concluido'; break;
+      case 'task.closed': if (p.objetivo && (e.origin === 'tela' || (e.origin === 'servidor' && d.objetivo === true))) p.objetivo.estado = 'concluido'; break;
+      case 'task.updated': if (p.objetivo && e.origin === 'servidor' && d.estado === 'parou') p.objetivo.estado = 'parou'; break;
+      case 'objetivo.pausado': if (p.objetivo && e.origin === 'servidor' && p.objetivo.estado === 'andando') p.objetivo = { ...p.objetivo, estado: 'pausado', nota: d.nota }; break;
       // Rodada 10C (D512): `controle` só existe enquanto o modo registrado é Controle total; se o prazo já venceu, quem grava a volta é o harness (`vigente`).
-      case 'session.meta': if (d.mode) { p.modo = d.mode; p.controle = d.mode === 'controle_total' ? { prazo: d.prazo, ate: d.ate, desde: e.ts, anterior: d.anterior, boot: d.boot, pastas: d.pastas || [], origem: d.origem ?? null } : null;
+      case 'session.meta': if (d.mode) { p.modo = d.mode; p.controle = d.mode === 'controle_total' ? { prazo: d.prazo, ate: d.ate, desde: e.ts, anterior: d.anterior, boot: d.boot, pastas: d.pastas || [], origem: d.origem ?? null, ...(d.bypass === true ? { bypass: true } : {}), ...(d.padrao === true ? { padrao: true } : {}) } : null;
         if (d.controle_fim) p.controle_fim = { motivo: d.controle_fim, em: e.ts, modo: d.mode }; } break;
       case 'session.tainted': p.contaminada = true; if (!p.fontes_externas.includes(d.fonte)) p.fontes_externas.push(d.fonte); p.concessoes = []; p.concessoes_desde = {}; break;
       // rodada 8: "Nesta sessão" cancelada pela tela. Só tira permissão: a próxima escrita volta a pedir o cartão.
@@ -320,15 +325,20 @@ export function projetar(eventos) {
       case 'model.private_route': if(t) t.rotaPrivada = {motivo:d.motivo,modelo:d.modelo}; break;
       case 'model.carga': if (t) t.carga = d; break;
       case 'step.empty': if (t) t.vazio = { tentativa: d.tentativa, tokens: d.tokens ?? null, fim: d.fim ?? null, raciocinio: d.raciocinio ?? 0, causa: d.causa }; break;
-      case 'turn.end': if (t) { t.estado = d.reason; if (d.recibo_local) t.recibo_local = d.recibo_local; t.erro = d.erro || null; if (d.falha) t.falha = d.falha; t.fim = e.ts; } p.status = 'idle'; break;
+      case 'turn.end': if (t) { t.estado = d.reason; if (d.recibo_local) t.recibo_local = d.recibo_local; t.erro = d.erro || null; if (d.falha) t.falha = d.falha; t.fim = e.ts; } p.status = d.reason === 'waiting_approval' ? 'waiting_approval' : 'idle'; break;
       case 'model.context_retained': if (t) t.leiturasRetidas = (t.leiturasRetidas || 0) + (d.retidos?.length || 0); break;
       case 'model.context_prepared': if (t) t.contextoPreventivo = { antesBytes: d.antesBytes, depoisBytes: d.depoisBytes, maxBytes: d.maxBytes }; break;
       case 'model.context_recovery': if (t) t.recuperacoesContexto = (t.recuperacoesContexto || 0) + 1; break;
       case 'model.retry': if (t) t.tentativasModelo = d.tentativa; break;
-      case 'message.user': p.mensagens.push({ seq: e.seq, turno: e.turn, papel: 'user', texto: d.text }); break;
+      case 'message.user': p.mensagens.push({ seq: e.seq, turno: e.turn, papel: 'user', texto: d.text }); if (p.objetivo?.estado === 'pausado' && e.origin === 'tela' && !d.origem) p.objetivo = { texto: p.objetivo.texto, estado: 'andando' }; break;
       case 'message.end': p.mensagens.push({ seq: e.seq, turno: e.turn, papel: 'assistant', texto: d.text, chamadas: (d.tool_calls || []).map((c) => c.id) }); break;
       case 'step.end':
         if (t && d.esforco) t.esforco = d.esforco;
+        if (t && !d.vazio && Number(d.ms) > 0) { // D1034: tempo do turno por fonte (local e assinatura): 1ª resposta, tokens e duração de geração
+          const m = (t.tempo ||= { passos: 0, primeira_ms: null, tokens: 0, gera_ms: 0, ms: 0, fonte: null });
+          m.passos++; m.primeira_ms ??= Number(d.primeira_ms) >= 0 ? Number(d.primeira_ms) : null; m.tokens += Number(d.tokens) || 0;
+          m.gera_ms += Math.max(0, Number(d.ms) - (Number(d.primeira_ms) || 0)); m.ms += Number(d.ms); if (d.assinatura) m.fonte = d.assinatura;
+        }
         p.tokens += Number(d.tokens) || 0;
         p.medidas = { passos: (p.medidas?.passos || 0) + 1, tps: d.tps ?? null, cache: d.cache ?? null, contexto: d.contexto ?? null, janela: d.janela ?? null };
         if (!d.vazio && custoInformado(d.custo)) temCusto = true;
@@ -408,7 +418,9 @@ export function projetar(eventos) {
     if (grupos.length === 1) p.custo = grupos[0].custo;
   }
   p.arquivos_alterados = p.turnos.at(-1)?.arquivos || [];
-  return Object.assign(p, projetarOnda3(eventos)); // onda 3: planejar, plano, tarefas, fila
+  Object.assign(p, projetarOnda3(eventos));
+  if (p.objetivo?.estado === 'andando' && (p.plano.atual?.estado === 'proposto' || p.aprovacoes.some(a => a.estado === 'pendente') || p.perguntas.some(q => q.estado === 'pendente'))) p.objetivo.estado = 'esperando';
+  return p; // onda 3: planejar, plano, tarefas, fila
 }
 
 export const custoInformado = valor => Number.isFinite(valor) && valor >= 0;
@@ -430,7 +442,11 @@ export function usoPorFonte(eventos) {
   for (const e of eventos) {
     if (e.type === 'ui.assinatura') {
       const l = linha({ tipo: 'assinatura', nome: String(e.payload?.nome || 'assinatura'), modelo: null, local: e.payload?.nuvem !== true });
-      l.respostas++; l.sem_tokens++; l.sem_custo++;
+      l.respostas++;
+      const u = e.payload?.uso, tk = Number(u?.saida ?? u?.tokens); // D1028: o que a assinatura informou
+      if (tk > 0) l.tokens = (l.tokens ?? 0) + tk; else l.sem_tokens++;
+      if (Number(u?.entrada) > 0) l.entrada = (l.entrada ?? 0) + Number(u.entrada);
+      if (custoInformado(u?.custo_usd)) l.custo = (l.custo ?? 0) + u.custo_usd; else l.sem_custo++;
       continue;
     }
     if (e.type === 'ui.fonte' && e.payload?.nome) { fonteDaChamada.set(e.turn, e.payload); continue; }
@@ -438,7 +454,7 @@ export function usoPorFonte(eventos) {
     const f = fonteDaChamada.get(e.turn), m = modeloDoPasso.get(e.seq) ?? modeloDoTurno.get(e.turn) ?? null, d = e.payload;
     fonteDaChamada.delete(e.turn); // vale para UMA chamada
     if (d?.vazio) continue;
-    const l = f
+    const l = d?.assinatura && !f ? linha({ tipo: 'assinatura', nome: String(d.assinatura), modelo: null, local: false }) : f
       ? linha({ tipo: 'fonte', fonte: f.fonte ?? null, nome: String(f.nome), modelo: f.modelo ?? null, local: f.local === true })
       : linha({ tipo: 'local', nome: 'Este computador', modelo: m, local: true });
     l.respostas++;
@@ -457,4 +473,27 @@ export function usoGeral(harness) {
     for (const c of ['tokens', 'entrada', 'custo']) if (l[c] != null) a[c] = (a[c] ?? 0) + l[c];
   }
   return { conversas: sessoes.length, fontes: [...por.values()] };
+}
+
+// D1028 · Motor › Consumo: quanto se gastou HOJE e NO MÊS (hora local), por fonte, e a última cota que cada assinatura informou.
+// Soma só o que a fonte informou; `sem_custo`/`sem_tokens` dizem quantas respostas ficaram de fora da soma.
+export function usoPeriodo(harness, agora = new Date()) {
+  const dia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime(), mes = new Date(agora.getFullYear(), agora.getMonth(), 1).getTime();
+  const soma = (linhas) => linhas.reduce((a, l) => ({ respostas: a.respostas + l.respostas, tokens: l.tokens == null ? a.tokens : (a.tokens ?? 0) + l.tokens, entrada: l.entrada == null ? a.entrada : (a.entrada ?? 0) + l.entrada,
+    custo_usd: l.custo == null || l.tipo === 'local' ? a.custo_usd : (a.custo_usd ?? 0) + l.custo, sem_tokens: a.sem_tokens + l.sem_tokens, sem_custo: a.sem_custo + (l.tipo === 'local' ? 0 : l.sem_custo) }),
+    { respostas: 0, tokens: null, entrada: null, custo_usd: null, sem_tokens: 0, sem_custo: 0 });
+  const doMes = [], doDia = [], cotas = new Map();
+  for (const s of harness.sessoes()) {
+    const ev = harness.logDe(s.sessao).eventos().filter((e) => e.ts >= mes);
+    if (!ev.length) continue;
+    doMes.push(...usoPorFonte(ev)); doDia.push(...usoPorFonte(ev.filter((e) => e.ts >= dia)));
+    for (const e of ev) if ((e.type === 'ui.assinatura' || (e.type === 'step.end' && e.payload?.assinatura)) && Array.isArray(e.payload?.cota) && e.payload.cota.length) {
+      const nome = String(e.payload.nome || e.payload.assinatura || 'assinatura'), c = cotas.get(nome);
+      if (!c || c.em < e.ts) cotas.set(nome, { nome, em: e.ts, janelas: e.payload.cota });
+    }
+  }
+  const grupos = Map.groupBy(doMes, (l) => (l.tipo === 'local' ? 'Este computador' : l.nome));
+  return { hoje: soma(doDia), mes: soma(doMes), dia_inicio: new Date(dia).toISOString(), mes_inicio: new Date(mes).toISOString(),
+    fontes_mes: [...grupos.entries()].map(([nome, ls]) => ({ nome, tipo: ls[0].tipo, ...soma(ls) })),
+    cotas: [...cotas.values()].sort((a, b) => b.em - a.em).map((c) => ({ ...c, em: new Date(c.em).toISOString() })) };
 }

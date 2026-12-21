@@ -1,5 +1,6 @@
 // CAL2 · reserva local de um tipo de evento: UID persistente, sem dupla confirmação, cancelar pelo código.
 // Espec: evidencias/retomada-maquina-a/cal2-reserva/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

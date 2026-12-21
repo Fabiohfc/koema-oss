@@ -76,19 +76,21 @@ export function analisarPlugin(arqs, hash) {
   return { procedencia, itens, decisoes, ignorados, verificacao };
 }
 
-export function criarConteudos({ habilidades, pacotes, mods, soLeitura = false, legadas = () => [] }) {
-  const arquivo = path.join(habilidades, 'oficina.json'), q = criarQuarentenaPacotes(pacotes);
+export function criarConteudos({ habilidades, oficina = habilidades, pacotes, mods, soLeitura = false, legadas = () => [] }) {
+  // D1019: o catálogo (escrita) mora em `oficina`, pasta do app; `habilidades` só é lida (pode ser link do dono para o arsenal).
+  const arquivo = path.join(oficina, 'oficina.json'), antigo = path.join(habilidades, 'oficina.json'), q = criarQuarentenaPacotes(pacotes);
   const propostas = new Map(), uploads = new Map();
   const exige = () => { if (soLeitura) recusa(403, 'Esta instância só permite leitura.'); if (!mods.ligada) recusa(403, 'Habilite os mods para alterar seus conteúdos.'); };
   const le = () => {
     exigeArvoreSemLinks(arquivo);
-    if (!fs.existsSync(arquivo)) return { itens: {}, grupos: {} };
-    if (fs.statSync(arquivo).size > 8 * 1024 * 1024) recusa(422, 'O catálogo excedeu o limite.');
-    return json(fs.readFileSync(arquivo, 'utf8'));
+    const f = fs.existsSync(arquivo) ? arquivo : antigo !== arquivo && fs.existsSync(antigo) ? (exigeArvoreSemLinks(antigo), antigo) : null; // catálogo de antes do D1019: lido até a primeira gravação
+    if (!f) return { itens: {}, grupos: {} };
+    if (fs.statSync(f).size > 8 * 1024 * 1024) recusa(422, 'O catálogo excedeu o limite.');
+    return json(fs.readFileSync(f, 'utf8'));
   };
   const grava = (d) => {
     const b = JSON.stringify(d); if (Buffer.byteLength(b) > 8 * 1024 * 1024) recusa(413, 'O catálogo excedeu o limite. Exporte e remova itens antigos.');
-    exigeArvoreSemLinks(`${arquivo}.tmp`); fs.mkdirSync(habilidades, { recursive: true, mode: 0o700 });
+    exigeArvoreSemLinks(`${arquivo}.tmp`); fs.mkdirSync(oficina, { recursive: true, mode: 0o700 });
     fs.writeFileSync(`${arquivo}.tmp`, b, { mode: 0o600 }); fs.renameSync(`${arquivo}.tmp`, arquivo);
   };
   const guarda = (d, i) => {
@@ -96,11 +98,12 @@ export function criarConteudos({ habilidades, pacotes, mods, soLeitura = false, 
     if (antes?.versoes?.length >= 60) recusa(409, 'Limite de 60 versões atingido; nenhuma versão foi descartada.');
     d.itens[k] = { ...i, sha: sha(i.exato), versoes: [...(antes?.versoes ?? []), ...(antes ? [{ exato: antes.exato, descricao: antes.descricao, sha: antes.sha, em: Date.now() }] : [])] };
   };
+  const raizLegadas = () => (fs.existsSync(habilidades) ? fs.realpathSync(habilidades) : habilidades);
   const catalogo = () => {
     const d = le();
     for (const reg of legadas()) {
       if (!ID.test(reg.nome ?? '') || d.itens[`skill:${reg.nome}`]) continue;
-      const p = path.join(habilidades, reg.nome, 'SKILL.md'); exigeArvoreSemLinks(p);
+      const p = path.join(raizLegadas(), reg.nome, 'SKILL.md'); exigeArvoreSemLinks(p); // link só na raiz (escolha do dono); abaixo dela segue recusado
       if (!fs.existsSync(p) || !fs.statSync(p).isFile() || fs.statSync(p).size > 64000) continue;
       const exato = fs.readFileSync(p, 'utf8'); if (!texto(exato)) continue;
       d.itens[`skill:${reg.nome}`] = { tipo: 'skill', nome: reg.nome, descricao: metadado(exato, 'description', reg.nome), exato, sha: sha(exato), versoes: [], legada: true, ligada: reg.ligada === true, procedencia: { plugin: 'carga anterior do app', versao: 'não informada', hash: reg.sha256 ?? sha(exato), licenca: null } };

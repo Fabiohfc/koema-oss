@@ -3,6 +3,7 @@
 // guarda, a ferramenta "peça e eu crio" com cartão, o grafo das automações e o registro de auto-melhoria.
 // Tudo SIMULADO: nenhum modelo, nenhum navegador, nenhuma placa de vídeo; a casa do processo é uma pasta vazia e tem de terminar vazia.
 // Rodar: node --test teste/ponte_onda2_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { clicaHttp } from './_confirmacao.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';

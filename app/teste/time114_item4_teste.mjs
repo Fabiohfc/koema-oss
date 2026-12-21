@@ -1,6 +1,7 @@
 // TIME-PORTATIL 1.1.4 · item 4: no primeiro uso portátil, descobrir memórias e agentes já existentes na máquina (Claude Code,
 // Codex), mostrar, importar com consentimento para a memória e os colegas do app. Tudo local; credencial nunca é copiada.
 // Ponte real (servidor/koema-ui.mjs) em processo filho, HOME sintético, motor falso local. Nenhum dado real.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

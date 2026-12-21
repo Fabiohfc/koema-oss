@@ -252,6 +252,7 @@ export default function Personalizar() {
     };
 
     const termo = semAcento(busca.trim());
+    const acha = (t: string) => !termo || semAcento(t).includes(termo); // D1032: a busca também vale na aba Seus
     const filtra = <T extends { nome?: string; name?: string; descricao?: string; autor?: string; tags?: string[]; categoria?: string }>(lista: T[]) => {
         let r = lista;
         if (termo && aba !== 'habilidades') r = r.filter((x) => semAcento(`${x.nome || x.name || ''} ${x.descricao || ''} ${x.autor || ''} ${(x.tags || []).join(' ')} ${x.categoria || ''}`).includes(termo));
@@ -305,15 +306,15 @@ export default function Personalizar() {
         {sub === 'seus' && <div className="space-y-4">
             {aba !== 'plugins' && <PainelCarga especie={aba === 'habilidades' ? 'habilidades' : 'mcp'} aberto={cargaAberta === (aba === 'habilidades' ? 'habilidades' : 'mcp')} onToggle={() => setCargaAberta(cargaAberta ? null : (aba === 'habilidades' ? 'habilidades' : 'mcp'))} feito={tudo} prefil={aba === 'conexoes' ? trazerPrefil : null} />}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {aba === 'habilidades' && (hab.dado?.habilidades ?? []).map((h) => {
+                {aba === 'habilidades' && (hab.dado?.habilidades ?? []).filter((h) => acha(h.nome)).map((h) => {
                     const c = cargaPorNome(h.nome, 'habilidade');
                     return <CardInstalado key={h.nome} tipo="habilidade" nome={h.nome} ligada={h.ligada} onChanged={tudo} onDesfazerCarga={c ? () => void desfaz(c) : undefined} />;
                 })}
-                {aba === 'conexoes' && conexoes.map((n) => {
+                {aba === 'conexoes' && conexoes.filter((n) => acha(n)).map((n) => {
                     const c = cargaPorNome(n, 'mcp');
                     return <CardInstalado key={n} tipo="mcp" nome={n} ligada={desligadas.has(n) ? false : null} onChanged={tudo} onDesfazerCarga={c ? () => void desfaz(c) : undefined} />;
                 })}
-                {aba === 'plugins' && (plugins.dado?.plugins ?? []).map((p) => <CardInstalado key={p.name} tipo="plugin" nome={p.name} ligada={p.up} onChanged={tudo} />)}
+                {aba === 'plugins' && (plugins.dado?.plugins ?? []).filter((p) => acha(p.name)).map((p) => <CardInstalado key={p.name} tipo="plugin" nome={p.name} ligada={p.up} onChanged={tudo} />)}
                 {aba === 'plugins' && (catalogoPlugins.dado?.itens ?? []).filter((p) => p.ligado).map((p) => {
                     const c = vivas.find((x) => x.tipo === 'plugin' && x.nomes.includes(p.id));
                     return <CardInstalado key={p.id} tipo="plugin" nome={p.id} ligada={true} onChanged={tudo} onDesfazerCarga={c ? () => void desfaz(c) : undefined} />;

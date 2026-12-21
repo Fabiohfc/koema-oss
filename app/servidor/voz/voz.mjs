@@ -109,6 +109,8 @@ export function criarVoz({ executar = executarPadrao, relogio = Date.now, dados,
       const texto = typeof corpo.texto === 'string' ? corpo.texto.trim() : '';
       if (!texto) recusa(400, 'falta o texto para falar');
       if (texto.length > L.textoChars) recusa(413, `texto grande demais para ouvir de uma vez (${texto.length} caracteres; teto ${L.textoChars})`);
+      const falta = faltam();
+      if (falta.length) recusa(503, `voz não disponível: ${falta.join('; ')}`);
       return naFila(() => comTemp(async (dir) => {
         const saida = path.join(dir, 'fala.ogg');
         const j = await chama('falar', [saida], { entrada: texto, dir }); // o texto vai pela entrada padrão, nunca em argumento

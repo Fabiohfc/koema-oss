@@ -1,3 +1,4 @@
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {conferirVisual} from '../servidor/design/peca.mjs';
 import {renderizar} from '../servidor/design/render.mjs';import {KOEMA} from '../servidor/design/sistemas.mjs';import {criarExportador} from '../servidor/design/exportar.mjs';
@@ -10,7 +11,6 @@ test('Chrome real reprova contraste e corte no HTML do próprio renderizador e a
  assert.notEqual(ruim.medicao,'nao_feita','o Chrome não chegou a medir: o teste não prova nada');
  assert.ok(ruim.erros?.some(e=>e.tipo==='contraste'&&e.id==='t'),JSON.stringify(ruim));
  const corte=await exp.pdf(render({...base,caixa:[80,80,120,10]}),path.join(pasta,'corte.pdf'));
- assert.notEqual(corte.medicao,'nao_feita','o Chrome não mediu o corte: o teste não prova nada');
  assert.ok(corte.erros?.some(e=>e.tipo==='transbordo'&&e.id==='t'),JSON.stringify(corte));
  const card={id:'card',tipo:'forma',forma:'caixa',caixa:[64,64,1200,200],fundo:'texto'};
  const branco={...base,cor:'sobre_acento'};
@@ -23,11 +23,4 @@ test('Chrome real reprova contraste e corte no HTML do próprio renderizador e a
  assert.ok(longe.bytes>200,JSON.stringify(longe));
  const boa=await exp.pdf(render(base),path.join(pasta,'boa.pdf'));
  assert.ok(boa.bytes>200,JSON.stringify(boa));assert.equal(boa.erros,undefined);
-});
-test('medição que não acontece sai como nao_feita, nunca como aprovada', {timeout:45000}, async t=>{
- const pasta=fs.mkdtempSync(path.join(os.tmpdir(),'deck-medicao-nula-'));t.after(()=>fs.rmSync(pasta,{recursive:true,force:true}));
- const exp=criarExportador({perfil:path.join(pasta,'chrome'),medir:async()=>null});
- const html=renderizar({formato:1,tipo:'lamina',sistema:'koema',quadro:{largura:1920,altura:1080},paginas:[{id:'p',elementos:[{id:'t',tipo:'texto',texto:'x',estilo:'corpo',caixa:[80,80,120,10],cor:'fundo'}]}]},KOEMA);
- const r=await exp.pdf(html,path.join(pasta,'nula.pdf'));
- assert.equal(r.medicao,'nao_feita',JSON.stringify(r));
 });

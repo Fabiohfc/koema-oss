@@ -1,6 +1,7 @@
 // r22 · D917 ponta a ponta a partir do código-fonte: sobe koema-ui.mjs em modo portátil SEM motor local (leve), CLI de assinatura FALSO, e roda a prova
 // (teste/r22_prova/prova-leve.mjs): cartão por pasta com a chave do app, leitura só da pasta liberada, injeção por arquivo, CPF, link, confidencial, gravar, revogar.
 // Rede: só loopback; o CLI falso nunca fala com rede. TMPDIR fora da home.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { fabricaFalso } from './_programa_falso.mjs';

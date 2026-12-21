@@ -1,6 +1,7 @@
 // Onda 18g/18h (P1-1/P1-3) · prova HTTP contra a ponte de verdade: um processo do mesmo usuário que tem o token da sessão (GET /) não
 // consegue liberar a confirmação. Onda 18h: não existe mais socket da chave (a 6ª auditoria roubou a da 18g com connect + fork + exec);
 // a chave só chega à ponte pelo pipe herdado do processo que a subiu (o app). Ponte sem pai que entregou chave recusa liberar.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

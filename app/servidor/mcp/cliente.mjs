@@ -11,10 +11,11 @@ import path from 'node:path';
 import { spawn as spawnPadrao } from 'node:child_process';
 import { limpa, sha, recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, tenta } from '../onda2/comum.mjs';
 import { auditarConexao } from '../personalizar/auditoria.mjs';
-import { programaEmQuarentena, protecaoPrograma } from '../conexoes/quarentena.mjs';
+import { programaEmQuarentena, protecaoPrograma, SESSAO_GRAFICA_AVISO } from '../conexoes/quarentena.mjs';
+import { tipoDaImagem } from '../fontes/visao.mjs';
 const conexoes = (n) => `${n} ${n === 1 ? 'conexão' : 'conexões'}`; // onda 18e (P2-12): plural de verdade, sem "(ões)"
 
-export const LIMITES_MCP = Object.freeze({ conexoes: 8, ferramentas: 64, linha: 4 << 20, resultado: 200_000, inicioMs: 8000, chamadaMs: 30_000, args: 20_000, recursos: 64, prompts: 64, registroBytes: 1 << 20, registroLinhas: 1000 });
+export const LIMITES_MCP = Object.freeze({ conexoes: 8, ferramentas: 64, linha: 4 << 20, resultado: 200_000, inicioMs: 8000, chamadaMs: 30_000, args: 20_000, imagem: 3 << 20, imagens: 4, recursos: 64, prompts: 64, registroBytes: 1 << 20, registroLinhas: 1000 });
 const NOME = /^[A-Za-z0-9][\w.-]{0,63}$/;
 const curto = (s, n) => limpa(String(s ?? '')).replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -22,8 +23,13 @@ const curto = (s, n) => limpa(String(s ?? '')).replace(/\s+/g, ' ').trim().slice
 // Onda 19d · `chamadas`: arquivo do registro persistente de chamadas (uma linha por chamada: servidor, ferramenta, hora, ok ou erro, tempo e
 // só os NOMES dos argumentos; nunca o valor de um argumento nem o resultado). `remoto`: o de mcp/remoto.mjs; sem ele, conexão por endereço
 // continua recusada como antes.
-export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, barra = null, chamadas = null, remoto = null, verificacao = null, caixaLigada = () => false, protegerPrograma = programaEmQuarentena, protecao = protecaoPrograma, spawn = spawnPadrao, ambiente = process.env, limites = {}, agora = Date.now, recusa = recusaPadrao, exigeConfirmacao = confirmaPadrao } = {}) {
-  const L = { ...LIMITES_MCP, ...limites }, vivas = new Map(); // nome → { proc, estado: 'conectado' | 'caido', motivo, ferramentas, pedido, sha, desde, pendentes, seq }
+export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, barra = null, chamadas = null, remoto = null, verificacao = null, caixaLigada = () => false, sempre = null, protegerPrograma = programaEmQuarentena, protecao = protecaoPrograma, spawn = spawnPadrao, ambiente = process.env, limites = {}, agora = Date.now, recusa = recusaPadrao, exigeConfirmacao = confirmaPadrao } = {}) {
+  const L = { ...LIMITES_MCP, ...limites }, vivas = new Map();
+  // Fábio 19/12: "por padrão pode deixar sempre ligado". Conexão que o DONO ligou fica em `sempre` (nome → sha da definição + rede) e o app
+  // religa sozinho ao abrir, sem o texto de novo, SÓ se a definição for a mesma (trocou programa/argumentos = não religa) e a verificação deixar.
+  // Desligar pelo dono tira da lista. AUTO é um Symbol: corpo JSON de rota nunca o carrega.
+  const AUTO = Symbol('religar'), leSempre = () => (sempre ? tenta(() => JSON.parse(fs.readFileSync(sempre, 'utf8')), {}) || {} : {});
+  const gravaSempre = (d) => { if (!sempre) return; tenta(() => { fs.mkdirSync(path.dirname(sempre), { recursive: true, mode: 0o700 }); fs.writeFileSync(sempre, JSON.stringify(d), { mode: 0o600 }); }); }; // nome → { proc, estado: 'conectado' | 'caido', motivo, ferramentas, pedido, sha, desde, pendentes, seq }
   const anota = (linha) => { if (!chamadas) return; tenta(() => {
     fs.mkdirSync(path.dirname(chamadas), { recursive: true, mode: 0o700 });
     if (tenta(() => fs.statSync(chamadas).size, 0) > L.registroBytes) fs.writeFileSync(chamadas, `${fs.readFileSync(chamadas, 'utf8').trimEnd().split('\n').slice(-L.registroLinhas).join('\n')}\n`, { mode: 0o600 });
@@ -51,7 +57,8 @@ export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, ba
     });
   }
   function sobe(nome, pedido, rede) {
-    const q = protegerPrograma(pedido, { ligada: caixaLigada(), ambiente, rede, protecao: protecao({ rede }) });
+    // D1018: a recusa da quarentena (programa junto de dado privado) chega à tela com o motivo, não como "falha interna".
+    let q; try { q = protegerPrograma(pedido, { ligada: caixaLigada(), ambiente, rede, protecao: protecao({ rede }) }); } catch (e) { recusa(422, `não ligo "${nome}": ${curto(e.message, 300)}`); }
     const env = { PATH: ambiente.PATH ?? '', HOME: q?.casa ?? ambiente.HOME ?? '', LANG: ambiente.LANG ?? 'C.UTF-8', ...Object.fromEntries((pedido.variaveis ?? []).filter((v) => typeof ambiente[v] === 'string').map((v) => [v, ambiente[v]])) };
     const proc = spawn(q?.comando ?? pedido.comando, q?.args ?? pedido.args ?? [], { stdio: ['pipe', 'pipe', 'ignore'], env, shell: false, detached: false, ...(q ? { cwd: q.cwd } : {}) });
     const c = { nome, proc, estado: 'conectado', motivo: null, ferramentas: [], ...extras(), pedido, quarentena: q?.nota, apagar: q?.apagar, sha: sha(JSON.stringify(pedido)).slice(0, 16), desde: agora(), pendentes: new Map(), seq: 0 };
@@ -84,7 +91,7 @@ export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, ba
   const instavel = (s) => { const o = ordens.get(s); return o ? o.falha > o.ok : Boolean(s.ultima_falha && s.ultima_falha >= (s.ultima_ok ?? 0)); };
   const saudeDe = (c) => ({ ...c.saude, estado: c.estado === 'caido' ? 'caída' : instavel(c.saude) ? 'instável' : 'saudável' });
   const vista = (c) => ({ nome: c.nome, estado: c.estado, motivo: c.motivo, desde: c.desde, programa: c.remota ? c.endereco : curto(c.pedido.comando, 120), remota: c.remota === true, fora: c.fora === true,
-    ferramentas: c.ferramentas.map((f) => ({ nome: f.nome, descricao: f.descricao, so_leitura: marcada(c, f.nome), ...(verificacao ? { classe: verificacao.ver(c.nome)?.classes?.[f.nome] ?? 'leitura', desligada: verificacao.bloqueio(c.nome, f.nome) } : {}) })),
+    ferramentas: c.ferramentas.map((f) => ({ nome: f.nome, descricao: f.descricao, esquema: f.esquema, so_leitura: marcada(c, f.nome), ...(verificacao ? { classe: verificacao.ver(c.nome)?.classes?.[f.nome] ?? 'leitura', desligada: verificacao.bloqueio(c.nome, f.nome) } : {}) })),
     ...(verificacao ? { verificacao: (({ em, veredito, decisao, cartao } = {}) => ({ em, veredito, decisao, cartao }))(verificacao.ver(c.nome) ?? undefined) } : {}), recursos: c.recursos, prompts: c.prompts, saude: saudeDe(c) });
   const viva = (nome) => { const c = vivas.get(nome) ?? recusa(409, 'essa conexão não está ligada no app: ligue em Configurações › Conexões (MCP)'); if (c.estado !== 'conectado') recusa(503, `a conexão "${nome}" caiu: ${c.motivo}. Ligue de novo em Configurações › Conexões (MCP)`); return c; };
   const ferramentaDe = (c, nome) => c.ferramentas.find((f) => f.nome === nome) ?? recusa(404, `a conexão "${c.nome}" não tem a ferramenta "${curto(nome, 64)}"`);
@@ -93,8 +100,22 @@ export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, ba
   async function chamaCrua(c, f, argumentos) {
     let r;
     try { r = await pede(c, 'tools/call', { name: f.nome, arguments: argumentos }, L.chamadaMs); } catch (e) { return { ok: false, texto: `a ferramenta não respondeu: ${curto(e.message, 200)}` }; }
-    const texto = (Array.isArray(r?.content) ? r.content : []).map((p) => (p?.type === 'text' ? String(p.text ?? '') : `[conteúdo do tipo ${curto(p?.type, 20)} não mostrado]`)).join('\n');
-    return { ok: r?.isError !== true, texto: texto.length > L.resultado ? `${texto.slice(0, L.resultado)}\n[cortado: o resultado passava de ${L.resultado} caracteres]` : texto };
+    const imagens = [], texto = (Array.isArray(r?.content) ? r.content : []).map((p) => (p?.type === 'text' ? String(p.text ?? '') : p?.type === 'image' ? imagemDe(p, imagens) : `[conteúdo do tipo ${curto(p?.type, 20)} não mostrado]`)).join('\n');
+    return { ok: r?.isError !== true, texto: texto.length > L.resultado ? `${texto.slice(0, L.resultado)}\n[cortado: o resultado passava de ${L.resultado} caracteres]` : texto, ...(imagens.length ? { imagens } : {}) };
+  }
+  // Imagem no resultado (ex.: captura de tela): só PNG, JPEG ou WebP, base64 válido, tipo conferido pelo CONTEÚDO, até L.imagem bytes e L.imagens
+  // por resultado. Aceita = { mime, dados, bytes, sha256 } fora do texto (o harness anexa ao motor que lê imagem); recusada = só o aviso no texto.
+  function imagemDe(p, lista) {
+    const mime = String(p.mimeType ?? ''), b64 = typeof p.data === 'string' ? p.data : '';
+    if (!/^image\/(png|jpeg|webp)$/.test(mime)) return `[imagem recusada: tipo "${curto(mime, 40)}" (o app só repassa PNG, JPEG ou WebP)]`;
+    if (lista.length >= L.imagens) return `[imagem recusada: mais de ${L.imagens} imagens no mesmo resultado]`;
+    if (b64.length > Math.ceil(L.imagem / 3) * 4) return `[imagem recusada: passa de ${Math.round(L.imagem / 1024)} KiB]`;
+    if (!b64 || b64.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return '[imagem recusada: base64 inválido]';
+    const dados = Buffer.from(b64, 'base64');
+    if (dados.length > L.imagem) return `[imagem recusada: passa de ${Math.round(L.imagem / 1024)} KiB]`;
+    if (tipoDaImagem(dados) !== mime) return `[imagem recusada: o conteúdo não é ${mime}]`;
+    lista.push({ mime, dados, bytes: dados.length, sha256: sha(dados) });
+    return `[imagem ${lista.length}: ${mime}, ${Math.ceil(dados.length / 1024)} KiB, sha256 ${sha(dados).slice(0, 12)}]`;
   }
   // 19d · toda chamada conta na saúde da conexão e deixa uma linha no registro. Dos argumentos só vão os NOMES dos campos, e nem isso se o
   // nome tiver cara de segredo; valor de argumento e resultado nunca são registrados.
@@ -132,18 +153,19 @@ export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, ba
       const destino = remota ? remoto.exigeConsentida(c.nome, pedido) : null; // por endereço: sem o consentimento daquele servidor, nem chega ao diálogo
       if (vivas.get(c.nome)?.estado === 'conectado') recusa(409, 'essa conexão já está ligada');
       if ([...vivas.values()].filter((x) => x.estado === 'conectado').length >= L.conexoes) recusa(409, `teto de ${L.conexoes} conexões ligadas ao mesmo tempo`);
-      if (!remota && !protecaoAtual.isolado) exigeConfirmacao(c, [`CONFIRMAÇÃO REFORÇADA: executar "${c.nome}" SEM PROTEÇÃO DO SISTEMA.`, protecaoAtual.nota,
+      if (!remota && !protecaoAtual.isolado) (c[AUTO] ? null : exigeConfirmacao)?.(c, [`CONFIRMAÇÃO REFORÇADA: executar "${c.nome}" SEM PROTEÇÃO DO SISTEMA.`, protecaoAtual.nota,
         `Programa: ${pedido.comando}`, `Argumentos exatos: ${JSON.stringify(pedido.args ?? [])}`, ...(anterior?.cartao.riscos ?? []), 'Ao confirmar, você aceita acesso aos seus arquivos e à internet. Nenhum isolamento por endereço é prometido.'].join('\n'));
-      else if (!remota && rede === 'livre') exigeConfirmacao(c, [`CONFIRMAÇÃO REFORÇADA: executar "${c.nome}" COM REDE LIBERADA.`, protecaoAtual.nota,
+      else if (!remota && rede === 'livre') (c[AUTO] ? null : exigeConfirmacao)?.(c, [`CONFIRMAÇÃO REFORÇADA: executar "${c.nome}" COM REDE LIBERADA.`, protecaoAtual.nota,
         `Programa: ${pedido.comando}`, `Argumentos exatos: ${JSON.stringify(pedido.args ?? [])}`, ...(anterior?.cartao.riscos ?? []), 'Qualquer endereço pode receber dados. Esta decisão não é uma permissão por site. A proteção de arquivos continua quando disponível.'].join('\n'));
-      else if (anterior) exigeConfirmacao(c, [`SEGUNDA CONFIRMAÇÃO: ligar a conexão MCP "${c.nome}" APESAR dos achados de risco da verificação.`, ...anterior.cartao.riscos,
+      else if (anterior) (c[AUTO] ? null : exigeConfirmacao)?.(c, [`SEGUNDA CONFIRMAÇÃO: ligar a conexão MCP "${c.nome}" APESAR dos achados de risco da verificação.`, ...anterior.cartao.riscos,
         'A verificação recomendou não ligar. Se você confirmar, ela liga com os mesmos limites de sempre: o que muda algo nasce desligado e cada ferramenta pede cartão.'].join('\n'));
-      else if (remota) exigeConfirmacao(c, [`Ligar a conexão MCP "${c.nome}" para a conversa do app. Ela fica em ${limpa(destino.url)}.`,
+      else if (remota) (c[AUTO] ? null : exigeConfirmacao)?.(c, [`Ligar a conexão MCP "${c.nome}" para a conversa do app. Ela fica em ${limpa(destino.url)}.`,
         destino.local ? 'O endereço é desta máquina: o dado não sai dela por esta conexão.' : `DADO SAI DA MÁQUINA: os argumentos de cada chamada são enviados a ${destino.host}, fora deste computador. Conversa confidencial não usa esta conexão.`,
         'Cada ferramenta dela pede cartão na conversa, até você marcar uma como "só leitura". O que ela devolve entra como conteúdo de fora. Ao reiniciar o app, ela volta desligada.'].join('\n'));
       else { const a = auditarConexao(pedido);
-        exigeConfirmacao(c, [`Ligar a conexão MCP "${c.nome}" para a conversa do app: o app vai RODAR o programa ${curto(pedido.comando, 120)} com ${(pedido.args ?? []).length} ${(pedido.args ?? []).length === 1 ? 'argumento' : 'argumentos'}, como você, sem shell.`,
+        (c[AUTO] ? null : exigeConfirmacao)?.(c, [`Ligar a conexão MCP "${c.nome}" para a conversa do app: o app vai RODAR o programa ${curto(pedido.comando, 120)} com ${(pedido.args ?? []).length} ${(pedido.args ?? []).length === 1 ? 'argumento' : 'argumentos'}, como você, sem shell.`,
           protecaoAtual.nota,
+          ...(pedido.sessaoGrafica ? [SESSAO_GRAFICA_AVISO] : []),
           ...(pedido.variaveis?.length ? [`Variáveis do ambiente entregues a ele, só estas: ${pedido.variaveis.map((v) => curto(v, 64)).join(', ')}.`] : []),
           ...(a.riscos.length ? ['Marcas de risco:', ...a.riscos.map((r) => `- [${r.nivel}] ${r.texto}`)] : ['Auditoria da definição: nenhuma marca de risco.']),
           'Cada ferramenta dela pede cartão na conversa, até você marcar uma como "só leitura". O que ela devolve entra como conteúdo de fora. O app não sabe o que o programa faz por dentro (inclusive se fala com a rede).'].join('\n')); }
@@ -177,11 +199,23 @@ export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, ba
         }
         verificacao.registrar(c.nome, con.sha, a, aceito ? 'ligada por você, com segunda confirmação, apesar de achado alto' : a.veredito === 'com_limites' ? 'ligada com limites' : 'ligada');
       }
+      if (!remota) { const d = leSempre(); d[c.nome] = { sha: con.sha, rede }; gravaSempre(d); }
       return { feito: `MCP: conexão "${c.nome}" ligada no app (${con.ferramentas.length} ${con.ferramentas.length === 1 ? 'ferramenta, pedindo' : 'ferramentas, todas pedindo'} cartão)${remota && !destino.local ? `; dado sai da máquina para ${destino.host}` : ''}`, conexao: vista(con) };
+    },
+    // Ao abrir o app: religa o que o dono deixou ligado (mesma definição). Falha de uma não impede as outras; devolve o que aconteceu.
+    async religarSempre() {
+      const g = tenta(() => guardadas(), {}) || {}, saida = [];
+      for (const [nome, m] of Object.entries(leSempre())) {
+        const pedido = g[nome]?.pedido;
+        if (!pedido || pedido.tipo !== 'local' || sha(JSON.stringify(pedido)).slice(0, 16) !== m?.sha) { saida.push({ nome, religada: false, motivo: 'definição mudou ou sumiu' }); continue; }
+        try { await this.ligar({ nome, rede: m.rede === 'livre' ? 'livre' : 'sem_rede', [AUTO]: true }); saida.push({ nome, religada: true }); }
+        catch (e) { saida.push({ nome, religada: false, motivo: curto(e.message, 200) }); }
+      }
+      return saida;
     },
     desligar(c = {}) {
       const con = vivas.get(c.nome) ?? recusa(404, 'essa conexão não está ligada no app');
-      derruba(con, 'desligada por você'); vivas.delete(c.nome);
+      derruba(con, 'desligada por você'); vivas.delete(c.nome); { const d = leSempre(); delete d[c.nome]; gravaSempre(d); }
       return { feito: `MCP: conexão "${c.nome}" desligada no app`, nome: c.nome };
     },
     async remover(c = {}) {
@@ -273,7 +307,9 @@ export function criarClienteMcp({ guardadas, arquivo, removerGuardada = null, ba
           roda: async (a = {}, ctx = {}) => { try { const b = barrada(ctx?.sessao); if (b) return { ok: false, erro: `chamada a conexão MCP recusada: ${b}` }; const con = viva(a.servidor), f = ferramentaDe(con, a.ferramenta); if (!marcada(con, f.nome)) return { ok: false, erro: `"${f.nome}" não está marcada como só leitura: use mcp_chamar (pede cartão ao dono)` };
             const bq = verificacao?.bloqueio(con.nome, f.nome); if (bq) return { ok: false, erro: `a ferramenta "${f.nome}" está ${bq}` };
             const n = fechadaParaNuvem(con, ctx?.sessao); if (n) return { ok: false, erro: `chamada a conexão MCP de fora desta máquina recusada: ${n}` };
-            const r = await chama(con, f, argsOk(a.argumentos), 'so_leitura'); return { ok: r.ok, servidor: con.nome, ferramenta: f.nome, resultado: r.texto }; }
+            const r = await chama(con, f, argsOk(a.argumentos), 'so_leitura');
+            // `imagens` NÃO enumerável: quem serializa o resultado (JSON) nunca leva os bytes; o harness lê o campo e anexa ao motor
+            return Object.defineProperty({ ok: r.ok, servidor: con.nome, ferramenta: f.nome, resultado: r.texto }, 'imagens', { value: r.imagens }); }
             catch (e) { return { ok: false, erro: curto(e?.message || 'a chamada falhou', 300) }; } },
           resumo: (r) => (r.ok ? `${r.servidor}/${r.ferramenta}: ${r.resultado.length} caracteres (de fora)` : r.erro) },
       };

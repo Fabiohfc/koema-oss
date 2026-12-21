@@ -1,5 +1,6 @@
 // Teste da integração git segura (Onda 18): cria repo temporário, faz commit, consulta status/diff/log/branches,
 // testa ações com confirmação (commit/push/open) e path traversal. Rodar: node --test teste/git_integracao_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

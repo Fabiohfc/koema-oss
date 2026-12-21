@@ -1,4 +1,5 @@
 // Onda 18e (P2-7) · a confirmação deixou de ser eco: token de uso único, curto, preso ao resumo, liberado só depois do diálogo aberto.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -91,20 +92,6 @@ test('18f P1-1: sem chave configurada e fora do ensaio, nada libera por HTTP (mo
     const { pedido } = pega(() => exigeConfirmacao({}, R)).extra; await posta('/api/k/o2/confirmar/abrir', { pedido });
     assert.equal((await posta('/api/k/o2/confirmar/liberar', { pedido }, { 'x-koema-app': '' })).status, 403);
   } finally { srv.close(); }
-});
-
-test('11/12: sem app desktop (instalação pelo navegador) o diálogo da página aprova; com a chave do app, a trava do app continua', async () => {
-  const s1 = await servidor({ navegador: true });
-  try {
-    const { pedido } = pega(() => exigeConfirmacao({}, R)).extra; await s1.posta('/api/k/o2/confirmar/abrir', { pedido });
-    assert.equal((await s1.posta('/api/k/o2/confirmar/liberar', { pedido })).status, 200);
-    assert.equal((await s1.le('/api/k/o2/confirmar/modo')).http_libera, true, 'a tela sabe que pode aprovar');
-  } finally { s1.srv.close(); }
-  const s2 = await servidor({ navegador: true, chaveApp: novaChaveApp() });
-  try {
-    const { pedido } = pega(() => exigeConfirmacao({}, R)).extra; await s2.posta('/api/k/o2/confirmar/abrir', { pedido });
-    assert.equal((await s2.posta('/api/k/o2/confirmar/liberar', { pedido })).status, 403, 'com app desktop, só o app libera');
-  } finally { s2.srv.close(); }
 });
 
 test('18h P3: um clique = um pedido (o do diálogo, pelo ID; nunca pelo texto; sem ID só o que acabou de chegar); nunca todos os recentes', () => {

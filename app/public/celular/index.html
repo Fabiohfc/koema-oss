@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101319">
+<title>Koema</title>
+<link rel="manifest" href="/celular/manifest.webmanifest">
+<link rel="icon" href="/icone-192.png">
+<link rel="stylesheet" href="/celular/estilo.css">
+</head>
+<body>
+<header>
+  <h1>Koema</h1>
+  <span id="estado" role="status" aria-live="polite">abrindo…</span>
+</header>
+<nav aria-label="Seções">
+  <button data-aba="conversas" aria-current="page">Conversas</button>
+  <button data-aba="memorias">Memórias</button>
+  <button data-aba="sincronizar">Sincronizar</button>
+</nav>
+<main>
+  <section id="conversas">
+    <ul id="lista-conversas" class="lista"></ul>
+    <div id="conversa" hidden>
+      <button id="voltar" class="ghost">‹ Conversas</button>
+      <ol id="mensagens"></ol>
+    </div>
+    <form id="escrever" class="compositor">
+      <textarea id="texto" rows="2" placeholder="Fale com a Koema" required maxlength="16000"></textarea>
+      <button>Enviar</button>
+    </form>
+  </section>
+  <section id="memorias" hidden>
+    <form id="nova-memoria" class="compositor">
+      <textarea id="memoria-texto" rows="2" placeholder="Algo para a Koema lembrar" required maxlength="4000"></textarea>
+      <button>Guardar</button>
+    </form>
+    <ul id="lista-memorias" class="lista"></ul>
+  </section>
+  <section id="sincronizar" hidden>
+    <p class="nota">As memórias e conversas moram neste celular. Cada destino abaixo recebe só o que estiver marcado.</p>
+    <ul id="lista-destinos" class="lista"></ul>
+    <details>
+      <summary>Adicionar um servidor próprio</summary>
+      <form id="novo-destino">
+        <label>Endereço (HTTPS) <input id="destino-url" type="url" required placeholder="https://meu-servidor/hub/sync"></label>
+        <label>Chave do servidor <input id="destino-chave" type="password" autocomplete="off" required minlength="16"></label>
+        <button>Adicionar</button>
+      </form>
+    </details>
+    <p class="nota" id="sobre"></p>
+  </section>
+</main>
+<script type="module" src="/celular/app.js"></script>
+</body>
+</html>

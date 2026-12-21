@@ -1,5 +1,6 @@
 // Onda modelos e entradas (item 1) · pergunta estruturada do agente à pessoa. Motor simulado (roteiro), casa de mentira em pasta temporária.
 // Rodar: node --test teste/perguntar_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

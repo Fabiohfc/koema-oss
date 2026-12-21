@@ -1,4 +1,5 @@
 // N9 · comentários persistentes na linha de uma tabela de Documentos. Espec: evidencias/retomada-maquina-a/n9-comentarios/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

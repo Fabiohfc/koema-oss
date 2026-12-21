@@ -2,7 +2,7 @@
 // Direção: ateliê nativo, conversa curta + canvas. Variação 2 / movimento 3 / densidade 5.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import CapturaMonitor from './CapturaMonitor';
-import { ArrowUp, ArrowLeft, Code, Copy, FileText, ImageIcon, Plus, RefreshCw, Sparkles, Layers, Palette, LayoutDashboard, Film, Search } from 'lucide-react';
+import { ArrowUp, ArrowLeft, Code, Copy, FileText, ImageIcon, Plus, RefreshCw, Sparkles, Layers, Palette, LayoutDashboard, Film, Search, SwatchBook } from 'lucide-react';
 import { comToken, naUrl, saida, useRota } from '../api';
 import { ModeloCriar } from './ModeloCriar';
 import type { Destino } from './ModeloCriar';
@@ -12,6 +12,7 @@ import CanvasLamina from './CanvasLamina';
 const GuiaCriar = lazy(() => import('./GuiaCriar')), Deck = lazy(() => import('./Deck')), SistemaDesign = lazy(() => import('./SistemaDesign'));
 const Quadro = lazy(() => import('./Quadro')), Animacao = lazy(() => import('./Animacao')), Artefato = lazy(() => import('./Artefato'));
 const ProjetoCriacao = lazy(() => import('./ProjetoCriacao'));
+const Estudio = lazy(() => import('./Estudio')); // onda 1b: tela do runtime nativo do Estúdio (servidor/estudio/estudio.mjs)
 const Documentos = lazy(() => import('./Documentos'));
 const RoteiroImagem = lazy(() => import('./RoteiroImagem'));
 import { arquivoImagem, editar, endereco, lerEndereco, mensagemErro, NOME_TIPO, ocupado, pegarPreenchimento, limparPreenchimento, progresso, recentes, filtrarProjetos } from './modelo';
@@ -20,9 +21,9 @@ import './criar.css';
 
 const api = cliente(comToken);
 type Fala = { papel: 'voce' | 'koema'; texto: string };
-// onda 19a: os 4 módulos novos têm tela própria; Lâmina e Imagem seguem no ateliê de conversa + canvas
-const MODULOS = new Set<Tipo>(['deck', 'sistema', 'quadro', 'animacao', 'artefato', 'roteiro']);
-const ICONE: Record<Tipo, typeof FileText> = { lamina: FileText, deck: Layers, imagem: ImageIcon, sistema: Palette, quadro: LayoutDashboard, animacao: Film, artefato: Code, roteiro: Layers };
+// onda 19a: os 4 módulos novos têm tela própria; Lâmina e Imagem seguem no ateliê de conversa + canvas. Onda 1b: Estúdio também tem tela própria.
+const MODULOS = new Set<Tipo>(['deck', 'sistema', 'quadro', 'animacao', 'artefato', 'roteiro', 'estudio']);
+const ICONE: Record<Tipo, typeof FileText> = { lamina: FileText, deck: Layers, imagem: ImageIcon, sistema: Palette, quadro: LayoutDashboard, animacao: Film, artefato: Code, roteiro: Layers, estudio: SwatchBook };
 const rotuloRecente = (item: Recente) => `${NOME_TIPO[item.tipo]}${(item.tipo === 'lamina' || item.tipo === 'deck') && item.versoes != null ? ` · v${item.versoes}` : ''}`;
 
 function Miniatura({ item }: { item: ReturnType<typeof recentes>[number] }) {
@@ -254,10 +255,10 @@ function CriarLegado({ rota }: { rota: string }) {
   const idProjeto = rota.split('/')[3] || null;
   return <Suspense fallback={<p role="status">Abrindo o projeto de criação…</p>}><ProjetoCriacao key={idProjeto || 'novo'} id={idProjeto} /></Suspense>;
  }
- if (!inicio && MODULOS.has(modulo.tipo)) {
-  const k = `${modulo.tipo}/${modulo.id || 'novo'}`;
-  return <Suspense fallback={<div className="criar-espera" role="status">Abrindo {NOME_TIPO[modulo.tipo]}…</div>}>{modulo.tipo === 'roteiro' ? <RoteiroImagem key={k} id={modulo.id} /> : modulo.tipo === 'deck' ? <Deck key={k} id={modulo.id} /> : modulo.tipo === 'sistema' ? <SistemaDesign key={k} id={modulo.id} /> : modulo.tipo === 'quadro' ? <Quadro key={k} id={modulo.id} /> : modulo.tipo === 'artefato' ? <Artefato key={k} id={modulo.id} /> : <Animacao key={k} id={modulo.id} />}</Suspense>;
- }
+  if (!inicio && MODULOS.has(modulo.tipo)) {
+   const k = `${modulo.tipo}/${modulo.id || 'novo'}`;
+   return <Suspense fallback={<div className="criar-espera" role="status">Abrindo {NOME_TIPO[modulo.tipo]}…</div>}>{modulo.tipo === 'roteiro' ? <RoteiroImagem key={k} id={modulo.id} /> : modulo.tipo === 'deck' ? <Deck key={k} id={modulo.id} /> : modulo.tipo === 'sistema' ? <SistemaDesign key={k} id={modulo.id} /> : modulo.tipo === 'quadro' ? <Quadro key={k} id={modulo.id} /> : modulo.tipo === 'artefato' ? <Artefato key={k} id={modulo.id} /> : modulo.tipo === 'estudio' ? <Estudio key={k} id={modulo.id} /> : <Animacao key={k} id={modulo.id} />}</Suspense>;
+  }
  if (inicio) return <section className="criar criar-inicio" aria-label="Criar">
   {/* onda 19a: o personagem Criar no topo conversa (o quê, para quem, formato) e abre o módulo preenchido; chips abrem direto. */}
   <header className="criar-inicio-titulo"><span className="criar-sobretitulo">Seu espaço de criação</span><h2>O que vamos criar hoje?</h2></header>

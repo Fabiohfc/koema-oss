@@ -1,4 +1,5 @@
 // node --test teste/sala_teste.mjs    Fontes simuladas (com o formato das reais), relógio na mão, pasta temporária. Nada é executado.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

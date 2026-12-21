@@ -3,6 +3,7 @@ import { criarRuntimePrivado } from './plataforma/runtime_privado.mjs';
 import { pedePedidoPrivado as pedeArea, NEGATIVA_AREA, NEGATIVA_AREA_SEM_MOTOR, NEGATIVA_CONFIDENCIAL_SEM_MOTOR } from './harness/area.mjs';
 import { criarAreaAssinatura } from './plataforma/area_assinatura.mjs'; // D917 (r22): pasta pela assinatura, só na variante leve
 import { criarRecallNativo, registrarRecallNativo, politicaRecallNativo } from './harness/contexto/recall_nativo.mjs';
+import { authorizationTokenOk, exigirTokenHost, flagVerdadeira, peerLoopback } from './seguranca/host_auth.mjs';
 // Koema · ponte da interface. Servidor sem dependências, preso em 127.0.0.1.
 // 1) serve o build do Canvas (dist-web); 2) responde /api/k/* lendo as fontes reais (decisões, quadro, tmux, llama-swap,
 // eventos, hub); 3) repassa o resto de /api/* e o WebSocket /canvas ao gateway :3000, que NÃO é alterado nem reiniciado.
@@ -24,8 +25,21 @@ import { criarRoteador, registrar, padroes as padroesOnda1 } from './onda1/rotas
 import { ferramentaPlanilha } from './onda1/planilha.mjs';
 import { criarClienteMcp, registrarClienteMcp, registrarClienteMcp19d } from './mcp/cliente.mjs';
 import { criarAgenteOpenDesign, registrarAgenteOpenDesign } from './criar/agente_opendesign.mjs';
+import { criarEstudio, registrarEstudio, criarRotaArquivo } from './estudio/estudio.mjs';
+import { encaminharEnvioEstudio } from './estudio/encaminhar-envio.mjs';
+import { criarArmazenamentoPrevia, politicaPrevia } from './estudio/preview-doc.mjs';
+import { criarEstudioOnda3, registrarEstudioOnda3, resolverRaizesImportacao } from './estudio/artefatos/rotas.mjs'; // OD080–OD136: módulos nativos locais do Estúdio
+// OD155 · porta de apps/daemon/src/server.ts:3244 — reap de agentes órfãos no boot.
+import { reapLeftoverAgentProcesses } from './estudio/runtimes/index.mjs';
+import { criarLlmDeChat } from './estudio/od/memoria-llm.mjs';
+import { KOEMA } from './design/sistemas.mjs';
+import { criarSistemasEstudioOD, criarServicoDesignSystems, registrarSistemasDesign } from './estudio/sistemas-od.mjs';
+import { criarMcpEstudio, iniciarServidorMcpEstudio } from './estudio/mcp/index.mjs';
+import { registrarRotasAutomacoes } from './estudio/automation-routes.mjs';
+import { registrarRotasAutomacaoDados } from './estudio/automation-data-routes.mjs';
+import { criarSistemas } from './design/sistemas.mjs';
 import { ligarAgenteOpenBot, PORTA_AGENTE_OPENBOT } from './criar/agente_openbot.mjs';
-import { criarMemoriaOrigem, registrarMemoriaOrigem } from './memoria_origem.mjs';
+import { criarMemoriaOrigem, registrarMemoriaOrigem, propostasNaBusca } from './memoria_origem.mjs';
 import { criarMemoriaProveniencia, registrarMemoriaProveniencia } from './memoria_proveniencia.mjs';
 import { criarEntrega, registrarEntrega } from './entrega.mjs';
 import { Recusa } from './onda1/comum.mjs';
@@ -33,7 +47,10 @@ import { salvar as salvarSessao } from './onda1/sessoes.mjs';
 import { criarInbox, clienteDaemon, numeroProprio, lerPolitica, salvarPolitica, listarAcessos, pedirAcesso, decidirAcesso, definirNivel, definirCanal, POLITICA_PADRAO } from './inbox.mjs';
 import { criarFilaCanal } from './fila_canal.mjs';
 import { criarEfeitoNavegador, fechar as fecharNavegador } from './navegador/ferramentas_navegador.mjs';
-import { criarCanalTelegram } from './canais/telegram.mjs';
+import { criarCanalTelegram, enviarTelegramServico, leitorTelegram } from './canais/telegram.mjs';
+import { criarAutoTelegram } from './canais/telegram_auto.mjs';
+import { criarHub, configurarRede, PORTA_ENTRADA } from './hub/hub_servidor.mjs';
+import { criarEntrada, criarEstado as criarEstadoCelular } from './hub/entrada.mjs';
 import { slack, discord, listarTodos, criarPrefCanais } from './canais/conectores.mjs';
 import { criarArquivoQuadro } from './hoje/arquivo_quadro.mjs';
 import { kernelQuadro } from './onda2/quadro.mjs';
@@ -41,7 +58,7 @@ import { criarRoteador as criarRoteadorEscrita, criarRegistro, recusa as recusaE
 import { criarServicoMemoria } from './memoria_servico.mjs';
 import * as modeloO2 from './onda2/modelo.mjs';
 import * as whatsappO2 from './onda2/whatsapp.mjs';
-import { criarArquivos } from './onda2/arquivos.mjs';
+import { criarArquivos, raizesDe } from './onda2/arquivos.mjs';
 import { criarMcp } from './onda2/mcp.mjs';
 import { lerConfigKoema } from './mcp/config_koema.mjs'; // D887-1: configuração de MCP da Koema (cliente próprio)
 import { criarSentidos, SENTIDOS as DEF_SENTIDOS } from './onda3/sentidos.mjs';
@@ -56,7 +73,9 @@ import { modeloInelegivel, turnoFixado } from './modelos/espera.mjs';
 import { motorLlama, contratoEsforco } from './harness/motor.mjs';
 import { registrar as registrarHarness } from './harness/rotas.mjs';
 import { abrirLog, ID_SESSAO } from './harness/log.mjs';
+import { criarPonteObjetivo } from './objetivos/duravel.mjs';
 import { pastasSincronizadas, kernelMcp, realAteOndeExiste, proibido, nomeProibido } from './harness/ferramentas.mjs';
+import { pastaDasCopias } from './harness/worktree.mjs';
 import { motivoDeEscrita } from './melhorias/protegidos.mjs';
 import { conferirCaixa, rodarNaCaixa } from './areia/areia.mjs'; // onda núcleo 2 (item 1)
 import { registrarTarefas } from './tarefas/tarefa.mjs'; // onda núcleo 2 (item 3)
@@ -85,6 +104,8 @@ import { copiaPorCleanroom } from './predador/entrega.mjs';
 import { criarFerramentas as criarFerramentasPredador, registrar as registrarFerramentasPredador, paraHarness as predadorNoHarness, SERVIDOR_HARNESS as SERVIDOR_PREDADOR } from './predador/ferramentas.mjs';
 import { criarModelos } from './modelos/loja.mjs';
 import { registrar as registrarModelos } from './modelos/rotas.mjs';
+import { criarSessaoRemota, registrar as registrarRemoto } from './remoto/sessao.mjs';
+import { criarBakeoffAuto } from './modelos/bakeoff_auto.mjs';
 import { falaDoUsuario, detectar } from './modelos/escolher.mjs';
 import { decidirAutomatico } from './modelos/automatico.mjs'; // onda 29c (defeito 2): regra única de quem responde sem modelo local
 import { criarMotor as criarMotorFluxos } from './fluxos/motor.mjs';
@@ -92,7 +113,7 @@ import { catalogoPadrao } from './fluxos/catalogo.mjs';
 import { pedirPeloHarness, prontoPeloLlama } from './fluxos/harness_passo.mjs';
 import { registrar as registrarFluxos } from './fluxos/rotas.mjs';
 import { criarDesenho as criarDesenhoFluxos, registrar as registrarGrafoFluxos } from './fluxos/grafo.mjs';
-import { criarAssinaturas, gravadorLogin } from './assinaturas/assinaturas.mjs';
+import { criarAssinaturas, gravadorLogin, cotaAppServer } from './assinaturas/assinaturas.mjs';
 import { criarEnxame, registrarEnxame } from './assinaturas/enxame.mjs';
 import { criarSessoesSupervisionadas, executorSupervisionado } from './assinaturas/sessoes_supervisionadas.mjs';
 import { lancadoresDoEnxame } from './assinaturas/enxame_lancadores.mjs';
@@ -162,7 +183,7 @@ import { consumoLocal } from './onda1/motor.mjs';
 import { criarPropostas, registrarPropostas } from './melhorias/propostas.mjs';
 import { criarBots, registrarBots } from './sala/bots.mjs';
 import { criarPareamento } from './pareamento.mjs';
-import { criarVisao, registrarVisao, comImagens, lerImagem } from './fontes/visao.mjs';
+import { criarVisao, registrarVisao, comImagens, lerImagem, imagensDeFerramenta } from './fontes/visao.mjs';
 import { registrarGit } from './git/git.mjs'; // Onda 18: integração git segura (consulta + ações sob cartão)
 import { criarRevisorDiff, registrarRevisaoDiff } from './git/revisao_diff.mjs';
 import { criarGrafoCodigo, registrarGrafoCodigo } from './git/grafo_codigo.mjs';
@@ -188,7 +209,8 @@ import { criarMemoriaLocal, buscarNotasLocais, extrairTrecho } from './identidad
 import { buscarEntregas, observarInstalados } from './memoria/entregas.mjs';
 import { termosDaBuscaMemoria } from './memoria/termos.mjs';
 
-const HOST = '127.0.0.1';
+// porta de apps/daemon/src/daemon-startup.ts:137
+const HOST = process.env.KOEMA_UI_HOST || '127.0.0.1';
 const PORT = Number(process.env.KOEMA_UI_PORT || 3030);
 // Instância de ensaio (KOEMA_UI_DADOS) sem gateway declarado: porta 9 (ninguém escuta), nunca o gateway de verdade (rodada 10: a tela de um
 // ensaio pedia /api/status e abria o WebSocket na 3000 pela ponte de teste).
@@ -236,9 +258,10 @@ const LLM = process.env.KOEMA_LLM_URL || 'http://127.0.0.1:8091'; // troca só p
 const KERNEL = PARTIDA.kernel; // onda 19e: null no modo portátil (computador sem o kernel)
 const TMUX = programa('tmux'), TEM_TMUX = Boolean(acharPrograma('tmux', { casa: HOME }).caminho);
 // Token por inicialização: só a página servida por este processo o recebe (no HTML, nunca em URL); todo POST exige.
-export const TOKEN = crypto.randomBytes(32).toString('hex');
+export const TOKEN = String(process.env.KOEMA_UI_TOKEN || '').trim() || crypto.randomBytes(32).toString('hex');
+const TOKEN_BYTES = Buffer.from(TOKEN);
 const PUBLIC = process.env.KOEMA_UI_DIST || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist-web');
-const MIME = { '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.woff': 'font/woff', '.map': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.woff': 'font/woff', '.map': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' };
 
 // Lista fechada de estáticos: o que não está aqui não é servido (sem path traversal).
@@ -503,6 +526,7 @@ function notas() {
   notasCache = { em: Date.now(), notas: lista };
   return lista;
 }
+let MEM_ORIGEM = null, MEM_PROV = null; // D1026: atribuídos lá embaixo, onde as rotas da memória nascem
 const PARADAS = new Set('a o e de da do das dos em no na nos nas um uma para por com que se ao aos os as the of and to in'.split(' '));
 export function buscar(q, limite = 12) {
   if (PARTIDA.portatil) return buscarNotasLocais(HUB, q, limite);
@@ -517,11 +541,15 @@ export function buscar(q, limite = 12) {
   }).filter(Boolean) : [];
   const vistos = new Set(porPalavra.map((x) => x.n.id));
   const porData = intervalo ? notas().filter((n) => !vistos.has(n.id) && n.data && (() => { const ts = Date.parse(`${n.data}T12:00:00`); return Number.isFinite(ts) && ts >= intervalo.de && ts < intervalo.ate; })()).map((n) => ({ n, pontos: 1e6 })) : [];
-  return [...porData, ...porPalavra].sort((a, b) => b.pontos - a.pontos || a.n.id.localeCompare(b.n.id)).slice(0, limite).map(({ n, pontos }) => {
+  // D1026: nota esquecida (tombstone da Memória) some da busca; proposta que a conversa mandou à quarentena aparece até ser esquecida.
+  const lapides = new Set(tenta(() => MEM_PROV.listaTombstones().map((t) => t.nota), []));
+  const propostas = propostasNaBusca(tenta(() => MEM_ORIGEM.lista().notas, []), termos);
+  const doHub = [...porData, ...porPalavra].filter((x) => !lapides.has(x.n.id)).sort((a, b) => b.pontos - a.pontos || a.n.id.localeCompare(b.n.id)).slice(0, limite).map(({ n, pontos }) => {
     const corpo = n.texto.replace(/^---\n[\s\S]*?\n---\n*/, '').replace(/\\n/g, ' ');
     // onda 32m (item 2): começo + trecho que casa com a pergunta — CORPO da nota, não só o título/descrição
     return { id: n.id, pontos, tag: n.tag, data: n.data, desc: limpa(n.desc), trecho: limpa(extrairTrecho(corpo, termos)) };
   });
+  return [...propostas, ...doHub].sort((a, b) => b.pontos - a.pontos).slice(0, limite);
 }
 function nota(id) {
   const n = /^[\w.\- ]{1,200}$/.test(id) ? notas().find((x) => x.id === id) : null; // só nota que existe na raiz do hub
@@ -711,11 +739,16 @@ const NO_AR = Date.now();
 const INSTANCIA = ehInstancia(process.env.KOEMA_UI_INSTANCIA) ? process.env.KOEMA_UI_INSTANCIA : crypto.randomBytes(16).toString('hex');
 const IDENTIDADE = identidadeDoServidor({ versao: process.env.KOEMA_APP_VERSAO, instancia: INSTANCIA });
 const ROTAS = { '/api/k/versao': versao, '/api/k/hoje': hoje, '/api/k/agentes': agentes, '/api/k/motor': motor, '/api/k/atividade': atividade, '/api/k/grafo': grafo };
-const HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+const HOSTS = new Set([`${HOST}:${PORT}`, `127.0.0.1:${PORT}`, `localhost:${PORT}`,
+  ...Object.values(os.networkInterfaces()).flatMap((lista) => (lista || []).map((iface) => `${iface.address}:${PORT}`))]);
 
 // ── Rodada 5: onda 1 (leitura de sistema, arquivos, sessões, memória) e inbox do WhatsApp (D485, D486) ──────────────
 // Dados próprios da ponte (sessões e anexos). KOEMA_UI_DADOS só existe para o ensaio gravar numa pasta temporária.
 const DADOS = process.env.KOEMA_UI_DADOS || PARTIDA.dados; // onda 19e: com casa da Koema, ~/.koema/canvas-v2 como antes; sem ela, a pasta de dados do app
+const ARQ_TOKEN_ESTUDIO = path.join(DADOS, 'estudio-session-token');
+const URL_ESTUDIO = `http://${HOST}:${PORT}`;
+process.env.KOEMA_ESTUDIO_SESSION_FILE = ARQ_TOKEN_ESTUDIO;
+process.env.KOEMA_ESTUDIO_URL = URL_ESTUDIO;
 // D683 · preferência "canal ligado" (Slack/Discord), pela tela, sem variável de ambiente nem reinício. Ver topo de canais/conectores.mjs.
 const PREF_CANAIS = criarPrefCanais({ arquivo: path.join(DADOS, 'canais_prefs.json') });
 const PASTA_SESSOES = path.join(DADOS, 'sessoes');
@@ -742,11 +775,17 @@ const REPOS_PADRAO = () => padroesOnda1(HOME).repos;
 // liam sempre o hub errado; a busca (`buscar()`, linha ~396 acima) já usava HUB certo, por isso só a lista de recentes ficava vazia.
 const ONDA1 = registrar(criarRoteador(), { listaRepos: (p) => REPOS_LISTA.lista(p), limpa, llm: LLM, soLeitura: SO_LEITURA, raizes: RAIZES, anexos: path.join(DADOS, 'anexos'), hub: HUB, mcp: { ...(process.env.KOEMA_UI_DADOS ? { claudeJson: ARQ_MCP_CLAUDE } : padroesOnda1(HOME).mcp), koemaJson: ARQ_MCP_KOEMA }, // D887-7: Koema primeiro; no ensaio só ela e o Claude fictício
   sessoes: { pasta: PASTA_SESSOES, legado: path.join(HOME, 'koema/data/api_sessions.json') } });
-const tokenOk = (req) => { const tk = Buffer.from(String(req.headers['x-koema-token'] || '')); return tk.length === TOKEN.length && crypto.timingSafeEqual(tk, Buffer.from(TOKEN)); };
+const tokenOk = (req) => {
+  const tk = Buffer.from(String(req.headers['x-koema-token'] || ''));
+  return tk.length === TOKEN_BYTES.length && crypto.timingSafeEqual(tk, TOKEN_BYTES);
+};
 // Onda 18h (P0-1) · TODA rota /api/k/*, leitura também, exige o token da sessão e recusa Origin/site estrangeiro. O token vem no cabeçalho
 // ou, para quem não manda cabeçalho (EventSource, <img>, <audio>), em `kt` na URL. Exceção única: /api/k/webhook (segredo próprio, chamado
 // de fora do app). Não há rota de saúde pública: quem checa a ponte (systemd, testes) usa GET / (o HTML), que não é API.
-const tokenNaUrl = (url) => { const tk = Buffer.from(url.searchParams.get('kt') || ''); return tk.length === TOKEN.length && crypto.timingSafeEqual(tk, Buffer.from(TOKEN)); };
+const tokenNaUrl = (url) => {
+  const tk = Buffer.from(url.searchParams.get('kt') || '');
+  return tk.length === TOKEN_BYTES.length && crypto.timingSafeEqual(tk, TOKEN_BYTES);
+};
 export function portaoDaApi(req, url) {
   if (!url.pathname.startsWith('/api/k/') || url.pathname === '/api/k/webhook') return null;
   const o = req.headers.origin, site = req.headers['sec-fetch-site'];
@@ -782,7 +821,8 @@ const filaCanalRota = (fn) => async (_q, r, c) => { const res = fn(c); json(r, r
 const POLITICA_ARQ = process.env.KOEMA_INBOX_DIR ? path.join(process.env.KOEMA_INBOX_DIR, 'politica.json') : POLITICA_PADRAO;
 const politicaRota = (fn, grava = (r) => r.ok) => inboxRota((c) => { const p = lerPolitica(POLITICA_ARQ); const r = fn(p, c); if (grava(r)) salvarPolitica(POLITICA_ARQ, p); return r; });
 // ── Onda 18: canais Telegram, Slack e Discord na mesma caixa de entrada ────────────────────────────────────
-const CANAL_TG = criarCanalTelegram({ ...(process.env.KOEMA_INBOX_DIR ? { dir: path.join(process.env.KOEMA_INBOX_DIR, 'canais/telegram') } : {}) });
+const DIR_TG = process.env.KOEMA_INBOX_DIR ? path.join(process.env.KOEMA_INBOX_DIR, 'canais/telegram') : path.join(os.homedir(), '.local/share/koema-inbox/canais/telegram');
+const CANAL_TG = criarCanalTelegram({ dir: DIR_TG, enviarServico: enviarTelegramServico() });
 const canalRota = (canal, fn) => async (_q, r, c) => { const { status, ...d } = await fn(c); json(r, status, d); };
 const CANAIS_ROUTES = {
   '/api/k/inbox/canais/telegram': async (q, r) => { const { status, ...d } = await CANAL_TG.listar(q?.fresca === '1'); json(r, status, { ...d, envio: !SO_LEITURA }); },
@@ -832,8 +872,8 @@ registrarCorpusTxt(ONDA2, criarCorpusTxt({ cofre: COFRE_DOCUMENTOS, somenteLeitu
 // ponte como filha, por pipe herdado (KOEMA_UI_CHAVE_FD). Sem socket. Ponte subida pelo systemd ou no terminal: sem chave, liberar recusado.
 const CHAVE_APP = SO_LEITURA ? null : (await chaveDoPai(process.env.KOEMA_UI_CHAVE_FD)) || chaveDoApp(); // onda 19e: ponte subida pelo app como processo utilitário recebe a chave pelo canal privado do pai (plataforma/do_app.mjs)
 delete process.env.KOEMA_UI_CHAVE_FD; // os filhos desta ponte não herdam o aviso (o fd já foi fechado)
-console.log(`confirmação forte: ${CHAVE_APP ? 'chave recebida do app (ponte filha)' : SO_LEITURA ? 'só leitura: nada se libera' : 'sem app desktop: o diálogo do navegador aprova (a pessoa decide)'}`);
-registrarConfirmacao(ONDA2, undefined, { chaveApp: CHAVE_APP, ensaio: Boolean(process.env.KOEMA_UI_DADOS), navegador: !SO_LEITURA, estadoCelular: path.join(HOME, '.koema/celular/estado.json'), agendaCiclo: veioDoApp() ? cicloAgendaDoApp : null });
+console.log(`confirmação forte: ${CHAVE_APP ? 'chave recebida do app (ponte filha)' : 'sem chave do app; liberar só no ensaio'}`);
+registrarConfirmacao(ONDA2, undefined, { chaveApp: CHAVE_APP, ensaio: Boolean(process.env.KOEMA_UI_DADOS), estadoCelular: path.join(HOME, '.koema/celular/estado.json'), agendaCiclo: veioDoApp() ? cicloAgendaDoApp : null });
 ONDA2.escrita('/api/k/o2/modelo/carregar', (c) => modeloO2.carregar(c, MODELO_SIM));
 ONDA2.escrita('/api/k/o2/modelo/descarregar', (c) => modeloO2.descarregar(c, MODELO_SIM));
 // a tela pergunta antes se a troca está travada, para dizer o motivo em vez de oferecer um botão que falha
@@ -876,20 +916,28 @@ const LEITURA_H = Object.fromEntries(Object.entries(FERRAMENTAS).map(([nome, f])
 const DIR_H = process.env.KOEMA_HARNESS_DIR || (process.env.KOEMA_UI_DADOS ? path.join(process.env.KOEMA_UI_DADOS, 'harness') : SO_LEITURA ? path.join(os.tmpdir(), `koema_harness_leitura_${PORT}`) : path.join(HOME, '.koema/harness'));
 // Rodada 7: o modelo que o motor DEVOLVEU e o raciocínio de cada resposta voltam a ficar guardados. O harness não registra nenhum dos
 // dois; a ponte espia o fluxo do motor (um turno por vez) e acrescenta um evento `ui.resposta` ao registro logo depois de cada `message.end`.
-const visto = { modelo: null, pensou: '' };
+// Paralelo (07/12): um `visto` por conversa (conversas na nuvem rodam juntas); o motor local segue um por vez, então `vistoLocal` aponta o do turno dele.
+const vistos = new Map(), vistoDe = (id) => { let v = vistos.get(id); if (!v) vistos.set(id, v = { modelo: null, pensou: '' }); return v; };
+let vistoLocal = { modelo: null, pensou: '' };
 const espia = async (u, o) => {
   const r = await fetch(u, o);
   if (!String(u).endsWith('/v1/chat/completions') || !r.ok || !r.body) return r;
+  const visto = vistoLocal;
   visto.modelo = tenta(() => JSON.parse(o.body).model, null); // o pedido; trocado pelo devolvido assim que o fluxo disser
   const [a, b] = r.body.tee();
   (async () => { let t = ''; for await (const parte of b.pipeThrough(new TextDecoderStream())) { t += parte; const m = /"model"\s*:\s*"([^"]{1,120})"/.exec(t); if (m) { visto.modelo = m[1]; break; } if (t.length > 4000) break; } })().catch(() => {});
   return { ok: true, status: r.status, body: a };
 };
-const motorBase = motorLlama({ url: LLM, comJanela: true, buscar: espia }); // comJanela: o medidor usa o tamanho de janela que o motor informa
+const limiteTokensMotor = Number(process.env.KOEMA_HARNESS_MAX_TOKENS);
+const maxTokensMotor = Number.isSafeInteger(limiteTokensMotor)
+  ? Math.max(900, Math.min(8192, limiteTokensMotor)) : 900;
+// comJanela: o medidor usa o tamanho de janela que o motor informa.
+const motorBase = motorLlama({ url: LLM, maxTokens: maxTokensMotor, comJanela: true, buscar: espia });
 // Rodada 7 · Automático (D494): antes do primeiro pedido de cada turno a ponte pergunta a `servidor/modelos` qual modelo responde e por quê
 // (`iniciarTurno`), e fecha com o nome que o motor devolveu (`fecharTurno`, no ouvinte abaixo). O servidor não carrega modelo: quem responde
 // é sempre o carregado; a decisão vira a linha sob a resposta e, se for o caso, a sugestão de troca. Recusa explicada não chega ao motor.
-let emCurso = null; // { id, turno }: a sessão do turno que está no motor (um por vez), dita pelo registro (turn.start, approval.reply)
+let emCurso = null; // { id, turno }: o turno que entrou por último (recall "conversa ativa"), dito pelo registro (turn.start, approval.reply)
+const emCursoDe = new Map(); // sessão → turno em curso dela (várias conversas ao mesmo tempo)
 const escolhas = new Map(); // "sessão:turno" → decisão de modelo do turno
 const turnosLocais = new Map(); // fotografia do modo na entrada, liberada no terminal
 const fontesDosTurnos = new Map(); // escolha confirmada na entrada, sem redirigir um turno já iniciado
@@ -981,8 +1029,9 @@ function guardaRetomada(t, privado = false) {
   if (!r?.transporte || transporteRetomada(t.id, r.turno_origem) !== r.transporte) throw new Error('retomada cancelada: o motor desta conversa mudou desde a conferência; nada foi enviado');
 }
 async function* motorVisto(a) {
-  visto.modelo = null; visto.pensou = '';
   const t = a.turnoAtivo ?? emCurso, chave = t && `${t.id}:${t.turno}`;
+  const visto = t ? vistoDe(t.id) : { modelo: null, pensou: '' };
+  visto.modelo = null; visto.pensou = '';
   guardaRetomada(t);
   const entrada = a.turnoAtivo && turnosLocais.get(chave);
   // Onda servidor 2: conversa que escolheu uma fonte (por chave ou servidor local extra) responde por ela; a decisão do Automático não se aplica.
@@ -998,18 +1047,23 @@ async function* motorVisto(a) {
       throw modeloInelegivel('O turno fixado perdeu a autorização para o motor local. Confira a fonte da conversa.');
   };
   if (entrada?.modo && entrada.modo !== 'auto') conferirFonte();
+  const imagemDeFerramenta = a.mensagens.some((m) => m.role === 'tool' && Array.isArray(m.content)); // resultado MCP com imagem neste turno (harness)
   if (agente) {
     visto.modelo = agente.nome;
     const imagens = (agente.imagens || []).map(id => lerImagem(id, { anexos: path.join(DADOS, 'anexos') }));
-    yield* motorAssinatura({ assinaturas: ASSINATURAS_BASE, assinatura: agente.id, sessao: t.id, identidade: identidadeAtual(), imagens, foraDaMaquina: agente.nuvem === true })(a);
+    yield* motorAssinatura({ assinaturas: ASSINATURAS_BASE, assinatura: agente.id, sessao: t.id, identidade: identidadeAtual(), imagens, foraDaMaquina: agente.nuvem === true, esforco: MODELOS?.preferenciaEsforco(t.id) ?? null, leImagem: imagemDeFerramenta && ['claude', 'codex'].includes(LANCADOR[agente.id]?.familia) })(a); // D1027
     return;
   }
-  const imgs = t ? VISAO.doTurno(t.id, t.turno) : null, comImg = imgs ? { ...a, mensagens: comImagens(a.mensagens, imgs) } : a;
+  const imgs = t ? VISAO.doTurno(t.id, t.turno) : null;
+  let comImg = imgs ? { ...a, mensagens: comImagens(a.mensagens, imgs) } : a;
   if (imgs && porFonte && !VISAO.declarado(porFonte.fonte, porFonte.modelo)) throw new Error('o modelo desta conversa não está declarado como modelo que lê imagem: a imagem não foi enviada');
-  if (porFonte) { visto.modelo = porFonte.modelo; for await (const p of CONVERSA_FONTE.motor({ ...comImg, sessao: t.id, escolhaConfirmada: porFonte })) { if (p.tipo === 'raciocinio') visto.pensou += p.delta; yield p; } return; }
+  if (porFonte) { visto.modelo = porFonte.modelo; for await (const p of CONVERSA_FONTE.motor({ ...comImg, sessao: t.id, escolhaConfirmada: porFonte, leImagem: imagemDeFerramenta && VISAO.declarado(porFonte.fonte, porFonte.modelo) })) { if (p.tipo === 'raciocinio') visto.pensou += p.delta; yield p; } return; }
   // Onda 19e: o motor escolhido na primeira conversa é uma CONTA (Claude Code, Codex, Gemini): a conversa responde por ela, só texto.
   const daConta = t && PRIMEIRA.motorDaConta(t.id);
   if (daConta) { visto.modelo = PRIMEIRA.motor().nome; yield* daConta(comImg); return; }
+  // Motor local: imagem devolvida por ferramenta MCP vai como mensagem de imagem só se o modelo carregado lê imagem (o que o servidor de modelos informa).
+  // shortcut: confere o modelo carregado AGORA; se o Automático trocar de modelo neste passo, vale a leitura de antes; conferir após a escolha se isso pesar.
+  if (imagemDeFerramenta) comImg = { ...comImg, mensagens: imagensDeFerramenta(comImg.mensagens, (await VISAO.estado()).local?.visao === true ? 'mensagem' : null).mensagens };
   if (entrada?.modo && entrada.modo !== 'auto' && !entrada.fixado) {
     const log = HARNESS0.logDe(t.id);
     entrada.fixado = turnoFixado({ modelo: entrada.modo, inicio: entrada.inicio,
@@ -1049,6 +1103,7 @@ async function* motorVisto(a) {
     const pedidoLocal = motorEmLoopback && a.turnoAtivo
       ? pedidoTerminalLocal(args, { local: true, eventos: tenta(() => HARNESS0.logDe(a.turnoAtivo.id).eventos(), null) })
       : args;
+    vistoLocal = visto;
     for await (const p of motorBase(pedidoLocal)) { if (p.tipo === 'raciocinio') visto.pensou += p.delta; yield p; }
   } finally {
     despacho?.fechar();
@@ -1064,7 +1119,7 @@ function fechaDecisao(t, modeloDevolvido, terminal = null) {
   const f = MODELOS.fecharTurno(resultado, { modeloDevolvido });
   HARNESS0.logDe(t.id).acrescenta('ui.modelo', { ok: resultado.ok, linha: f.linha, regra: resultado.regra, modo: resultado.modo, selo: resultado.selo ?? null, divergente: f.evento.divergente, sugestao: f.sugestao ?? null }, { turno: t.turno });
 }
-const TERMINAIS_APP = SO_LEITURA ? null : criarTerminaisDoApp({ tmux: tmuxDoTerminal(SESSAO_REAL.tmux), ...(process.env.KOEMA_UI_TERMINAL_PREFIXO ? { prefixo: process.env.KOEMA_UI_TERMINAL_PREFIXO } : {}), prepararAbrir: (c) => TERMINAL.prepararAbrir(c) });
+const TERMINAIS_APP = SO_LEITURA ? null : criarTerminaisDoApp({ tmux: tmuxDoTerminal(SESSAO_REAL.tmux), ...(process.env.KOEMA_UI_TERMINAL_PREFIXO ? { prefixo: process.env.KOEMA_UI_TERMINAL_PREFIXO } : {}), prepararAbrir: (c) => TERMINAL.prepararAbrir(c), raizes: () => TERMINAL.catalogo().raizes });
 // Onda servidor 3 · a conversa enxerga as habilidades que o dono LIGOU em Personalizar. São leitura EXTERNA para o harness: o que volta
 // entra no contexto dentro do envelope de conteúdo de fora e marca a conversa (depois disso, sem "Nesta sessão" nem "Sempre").
 const LEITURAS_HABILIDADE = {
@@ -1106,11 +1161,19 @@ const CLIENTE_MCP = SO_LEITURA ? null : criarClienteMcp({ guardadas: () => ({ ..
   removerGuardada: (nome) => MCP_O2.remover({ nome }),
   chamadas: path.join(DADOS, 'mcp_chamadas.jsonl'), remoto: REMOTO_MCP, // 19d: registro persistente de chamadas e conexões por endereço
   verificacao: VERIFICACAO, // 19d: o portão (inspecionar, analisar, ligar com limites, vigiar)
+  sempre: path.join(DADOS, 'mcp_sempre_ligadas.json'), // Fábio 19/12: o que o dono ligou religa ao abrir (mesma definição)
   caixaLigada: () => CAIXA.ligada,
   // Onda núcleo 2 (item 4) · aperto: sessão aberta por automação ou por bot da Sala não chama conexão MCP (nem a marcada "só leitura"), e
   // conversa com marca de confidencial recusa qualquer chamada a servidor MCP. Quem sabe das duas coisas é a ponte.
   barra: (id) => (sessoesDeFluxoMem.has(id) || deFluxo().has(id) ? 'sessão de automação ou de bot da Sala não usa conexão MCP' : marcaDaConversa(id).length ? 'conversa confidencial não chama servidor MCP' : null) });
+// porta de apps/daemon/src/server.ts:18147-18170 — consulta o grant interno da sessão, sem credencial externa.
+if (CLIENTE_MCP) {
+  CLIENTE_MCP.autonomo = (args, contexto) => ESTUDIO.mcpAutonomo(
+    contexto?.sessao, args?.servidor, args?.ferramenta,
+  );
+}
 process.on('exit', () => CLIENTE_MCP?.encerrar());
+if (CLIENTE_MCP) setTimeout(() => CLIENTE_MCP.religarSempre().then((r) => r.length && console.log('[mcp] religar ao abrir:', JSON.stringify(r))).catch(() => {}), 1500).unref?.();
 // Onda núcleo 2 (item 1) · caixa de areia para o comando livre. Chave de servidor <dados>/caixa_de_areia.json = { "ligada": true } (mudar é por
 // arquivo, nunca pela tela nem pelo modelo; ausente ou torto = DESLIGADA, que é o valor de fábrica). Só liga se o `bwrap` desta máquina rodar
 // sem privilégio. Desligada: a ferramenta `rodar_comando` não existe e NENHUM comando roda sem cartão (o terminal do dono pede cartão sempre).
@@ -1136,7 +1199,7 @@ process.on('exit', fecharNavegador); // também fecha uma sessão aberta pelo pa
 registrarMods(ONDA2, MODS); // estado e ativos (leitura); instalar, ligar, desligar, remover e desfazer (escrita, em dois tempos, com o texto exato)
 const PACOTES_MODS = criarPacotesMods({ dir: path.join(DADOS, 'mods', 'pacotes'), mods: MODS });
 registrarPacotesMods(ONDA2, PACOTES_MODS);
-const CONTEUDOS = criarConteudos({ habilidades: path.join(DADOS, 'habilidades'), pacotes: path.join(DADOS, 'mods', 'pacotes'), mods: MODS, soLeitura: SO_LEITURA, legadas: () => HABILIDADES_PZ.carregadas() });
+const CONTEUDOS = criarConteudos({ habilidades: path.join(DADOS, 'habilidades'), oficina: path.join(DADOS, 'oficina'), pacotes: path.join(DADOS, 'mods', 'pacotes'), mods: MODS, soLeitura: SO_LEITURA, legadas: () => HABILIDADES_PZ.carregadas() });
 CONTEUDOS.previaMod = (c) => PACOTES_MODS.previa(c);
 registrarConteudos(ONDA2, CONTEUDOS);
 ONDA2.leitura('/api/k/mods/ativos', () => { const r = MODS.ativos(); return { ...r, comandos: [...r.comandos, ...CONTEUDOS.comandos()] }; });
@@ -1156,13 +1219,15 @@ const LEITURAS_CAPACIDADES = CAP_OK || CAP_INDISPONIVEL ? Object.fromEntries(Obj
 }).map(([n, f]) => [n, CAP_OK ? f : { ...f, oculta: true }])) : {};
 const AREA_INICIAL = PARTIDA.portatil ? areaNaAbertura(OPC_AREA) : null;
 const RAIZ_DA_KOEMA = AREA_INICIAL?.raiz || process.env.KOEMA_HARNESS_RAIZ || (process.env.KOEMA_UI_DADOS ? path.join(DADOS, 'Koema-area') : path.join(HOME, 'Koema-area'));
+// D1013: sem raizes.json próprio, a área de trabalho da Koema também é navegável na tela Arquivos (o padrão era só ~/work).
+if (Object.keys(RAIZES).join() === 'work' && !RAIZES.koema) RAIZES.koema = RAIZ_DA_KOEMA;
 // Rodada 10C (D512) · Controle total. Pastas permitidas: <dados>/controle_total.json = { "pastas": ["~/Koema-area", "~/work"] } (mudar é por
 // arquivo, nunca pela tela; arquivo ausente ou torto = o padrão, relativo à casa de quem roda). Instância de ensaio: as duas ficam DENTRO da
 // pasta do ensaio. Os terminais do app chegam ao harness prontos (listar, ler, enviar, abrir), só os de prefixo reservado; não existe em só leitura.
 const PASTAS_CONTROLE = (() => { const p = tenta(() => lerJson(path.join(DADOS, 'controle_total.json')).pastas, null);
   return Array.isArray(p) && p.every((x) => typeof x === 'string') ? p : process.env.KOEMA_UI_DADOS ? [path.join(DADOS, 'Koema-area'), path.join(DADOS, 'work')] : AREA_INICIAL?.pronta && !process.env.KOEMA_HARNESS_RAIZ ? [AREA_INICIAL.raiz, '~/work'] : PASTAS_PADRAO; })();
 const ESTADO_DO_APP_NA_AREA = ['ela', 'predador', 'design', 'mods-propostos'].map((n) => path.join(RAIZ_DA_KOEMA, n));
-const falaComFora = (id) => { const agente = assinaturaDoTurno(id, emCurso?.id === id ? emCurso.turno : null); if (agente) return agente.nuvem;
+const falaComFora = (id) => { const agente = assinaturaDoTurno(id, emCursoDe.get(id) ?? null); if (agente) return agente.nuvem;
   const e = CONVERSA_FONTE.escolha(id); return conversaFalaComFora(e ? FONTES.paraUso({ fonte: e.fonte, conversa: id }) : null, PRIMEIRA.motor()); }; // erro = o harness trata como "fala com fora"
 // Onda 19e · computador sem o kernel da Koema: a identidade é a do pacote inicial (servidor/identidade/pacote), o catálogo de habilidades
 // nasce do índice do pacote e a memória é a local (notas nos dados do app, busca BM25). Com kernel, nada disto vale.
@@ -1223,8 +1288,88 @@ const AGENTE_OPENDESIGN = criarAgenteOpenDesign({
   ...MODELOS_DO_HARNESS,
 });
 registrarAgenteOpenDesign(ONDA2, AGENTE_OPENDESIGN);
+// ENSAIO é declarado mais abaixo; aqui só o mesmo sinal (KOEMA_UI_DADOS), para não cair em TDZ ao subir a ponte.
+const RAIZ_DESIGN_ESTUDIO = process.env.KOEMA_DESIGN_RAIZ || path.join(process.env.KOEMA_UI_DADOS ? DADOS : HOME, 'Koema-area', 'design');
+const SISTEMAS_LEGADOS_ESTUDIO = criarSistemas({ pastas: [path.join(RAIZ_DESIGN_ESTUDIO, '_sistemas')] });
+const SISTEMAS_OD_ESTUDIO = criarSistemasEstudioOD({ raiz: path.join(DADOS, 'estudio'), koema: { ...KOEMA, disponivel: true } });
+const SISTEMAS_ESTUDIO = { listar: () => { const od = SISTEMAS_OD_ESTUDIO.listar(); const ids = new Set(od.map(s => s.id)); return [...od, ...SISTEMAS_LEGADOS_ESTUDIO.listar().filter(s => !ids.has(s.id))]; }, pegar: id => SISTEMAS_OD_ESTUDIO.pegar(id) || SISTEMAS_LEGADOS_ESTUDIO.pegar(id) };
+const SERVICO_SISTEMAS_ESTUDIO = criarServicoDesignSystems({ raiz: path.join(DADOS, 'estudio'), koema: { ...KOEMA, disponivel: true } });
+const ESTUDIO = criarEstudio({
+  raiz: path.join(DADOS, 'estudio'), harness: () => HARNESS, sistemas: SISTEMAS_ESTUDIO,
+  artefatosVivos: () => ESTUDIO_ONDA3,
+  memoria: async ({ sessao, texto }) => HARNESS.memoriaPara({ sessao, texto, destino: 'local' }),
+  // OD028: a ponte só passa o catálogo; estudio.mjs escolhe pelo tipo do projeto e pelo pedido (resolverSkill).
+  skills: () => CONTEUDOS.skills(),
+  enviar: (sessao, pedido, origem, options) => encaminharEnvioEstudio(
+    HARNESS, sessao, pedido, origem, options,
+  ),
+  // OD server.ts:15140 "Same as chat": o motor local OpenAI-compatível do harness (KOEMA_LLM_URL), com o modelo que o
+  // motorLlama usa no Automático (/running pronto). HTTP direto: nada entra na sessão de chat do usuário.
+  // Koema diverge do OD de propósito: env vazio corta o fallback para chaves ANTHROPIC/OPENAI do ambiente —
+  // texto de turno (pode ser dado corporativo) só vai ao motor local ou ao provedor escolhido na config do projeto.
+  llmMemoria: criarLlmDeChat({ env: {}, chatProvider: async () => {
+    if (process.env.KOEMA_UI_SEM_GPU === '1') return null;
+    const model = (await busca(`${LLM}/running`))?.running?.find((r) => r.state === 'ready')?.model;
+    return model ? { provider: 'openai', baseUrl: LLM, model, requiresApiKey: false } : null;
+  } }),
+});
+registrarEstudio(ONDA2, ESTUDIO);
+// porta de apps/daemon/src/import-export-routes.ts:113; fornece o escopo para rejeitar importação da raiz de dados.
+const ESTUDIO_ONDA3 = criarEstudioOnda3({
+  raizProjetos: path.join(DADOS, 'estudio', 'projetos'),
+  raizDados: path.join(DADOS, 'estudio'),
+  raizDadosRuntime: DADOS,
+  listarProjetos: () => ESTUDIO.listarProjetos(),
+  importRoots: resolverRaizesImportacao(process.env.KOEMA_ESTUDIO_IMPORT_ROOTS_JSON),
+  estudio: ESTUDIO,
+});
+registrarEstudioOnda3(ONDA2, ESTUDIO_ONDA3, { token: TOKEN, arquivoSessao: ARQ_TOKEN_ESTUDIO, url: URL_ESTUDIO });
+const ESTUDIO_PREVIEW_DOCS = criarArmazenamentoPrevia();
+ONDA2.escrita('/api/k/estudio/preview-doc', (c) => ({
+  url: ESTUDIO_PREVIEW_DOCS.guardar(c?.conteudo),
+}));
+// O MCP nativo acompanha a ponte só no ensaio; a porta fica em loopback e deriva da porta isolada do harness.
+let MCP_ESTUDIO = null;
+let SERVIDOR_MCP_ESTUDIO = null;
+if (process.env.KOEMA_UI_AMBIENTE === 'ensaio' && process.env.KOEMA_UI_MCP_ENSAIO !== '0') {
+  MCP_ESTUDIO = criarMcpEstudio({
+    estudio: ESTUDIO,
+    raizProjetos: id => path.join(DADOS, 'estudio', 'projetos', id),
+    obterContextoAtivoAtual: async () => ESTUDIO.contextoAtivo(),
+  });
+  const portaMcp = Number(process.env.KOEMA_UI_MCP_PORT) || PORT + 2;
+  SERVIDOR_MCP_ESTUDIO = await iniciarServidorMcpEstudio({ mcp: MCP_ESTUDIO, port: portaMcp });
+}
+// OD155 · porta de apps/daemon/src/server.ts:3244 — reap de agentes órfãos no boot (fire-and-forget).
+void reapLeftoverAgentProcesses({ runsLogDir: path.join(DADOS, 'estudio', 'runs') })
+  .then((result) => {
+    const unverified = result.skipped.filter((entry) => entry.verdict === 'unverifiable');
+    if (result.reaped.length > 0 || unverified.length > 0 || result.stagedPromptsRemoved > 0) {
+      console.warn('[runs] leftover agent processes from a previous daemon', {
+        reaped: result.reaped, unverified, stagedPromptsRemoved: result.stagedPromptsRemoved,
+      });
+    }
+  })
+  .catch((error) => { console.warn('[runs] leftover agent process reap failed', error); });
+const ROTAS_MARCA_ESTUDIO = registrarSistemasDesign(ONDA2, SERVICO_SISTEMAS_ESTUDIO); // OD067: rotas de marca
+const ROTAS_AUTOMACOES_ESTUDIO = registrarRotasAutomacoes({
+  arquivo: path.join(DADOS, 'automation-routines.json'), estudio: ESTUDIO,
+  aguardarTurno: async (sessao, turno) => {
+    await HARNESS.espera(sessao);
+    const atual = HARNESS.desde(sessao).projecoes.turnos.find(item => item.turno === turno);
+    return { reason: atual?.estado || 'unknown' };
+  },
+  hosts: ONDA2.hosts, token: ONDA2.token, soLeitura: SO_LEITURA,
+});
+const ROTAS_AUTOMACAO_DADOS_ESTUDIO = registrarRotasAutomacaoDados({
+  dados: DADOS, hosts: ONDA2.hosts, token: ONDA2.token, soLeitura: SO_LEITURA,
+});
+// Onda 1b: os bytes do arquivo do projeto (prévia em iframe) saem por rota crua; o roteador só devolve JSON.
+const ESTUDIO_ARQUIVO = criarRotaArquivo(ESTUDIO, { hosts: ONDA2.hosts, token: ONDA2.token });
 // OpenBot: a Koema vira coworker AG-UI só depois que o dono liga a integração na aba OpenBot (cria ~/.koema/openbot); antes, nenhuma porta.
-const PASTA_OPENBOT = path.join(HOME, '.koema', 'openbot-nl'); // mesma pasta que electron/openbot-runtime.ts lê o token (teste em electron/openbot.test.ts)
+const PASTA_OPENBOT = process.env.KOEMA_UI_DADOS
+  ? path.join(DADOS, 'koema_home', 'openbot-nl')
+  : path.join(HOME, '.koema', 'openbot-nl'); // mesma pasta que electron/openbot-runtime.ts lê o token (teste em electron/openbot.test.ts)
 let AGENTE_OPENBOT = null;
 const ligarOpenBot = () => (AGENTE_OPENBOT ??= ligarAgenteOpenBot({ pasta: PASTA_OPENBOT, dados: DADOS, harness: () => HARNESS, ...MODELOS_DO_HARNESS, log: (texto) => console.error(texto) }));
 if (fs.existsSync(path.join(PASTA_OPENBOT, 'agente.token'))) tenta(ligarOpenBot);
@@ -1232,11 +1377,12 @@ ONDA2.escrita('/api/k/d/openbot/agente/ligar', () => ({ ligado: true, porta: lig
 // Predador · REA, Craft e CLI-Anything também na conversa: leitura por fora sem cartão; o que roda código do alvo por mcp_chamar "predador:<ferramenta>" (cartão)
 const FERRAMENTAS_PREDADOR = criarFerramentasPredador(), PREDADOR_H = predadorNoHarness(FERRAMENTAS_PREDADOR);
 const LEITURAS_MCP_H = CLIENTE_MCP ? CLIENTE_MCP.leituras() : {};
-if (LEITURAS_MCP_H.mcp_ferramentas) {
-  const catalogoOriginal = LEITURAS_MCP_H.mcp_ferramentas.roda;
-  LEITURAS_MCP_H.mcp_ferramentas = { ...LEITURAS_MCP_H.mcp_ferramentas, roda: async (args, contexto) => {
-    const resultado = await catalogoOriginal(args, contexto), integrado = AGENTE_OPENDESIGN.catalogoMcp(contexto?.sessao);
-    return integrado ? { ...resultado, conexoes: [integrado, ...(resultado.conexoes || [])] } : resultado;
+if (!SO_LEITURA) {
+  const leituraMcpOriginal = LEITURAS_MCP_H.mcp_ferramentas || { descricao: 'Lista servidores e ferramentas MCP locais disponíveis.', parametros: {}, resumo: r => `${r.conexoes?.length || 0} conexões MCP`, roda: () => ({ conexoes: [] }) };
+  const catalogoOriginal = leituraMcpOriginal.roda;
+  LEITURAS_MCP_H.mcp_ferramentas = { ...leituraMcpOriginal, roda: async (args, contexto) => {
+    const resultado = await catalogoOriginal(args, contexto), integrados = [AGENTE_OPENDESIGN.catalogoMcp(contexto?.sessao), ESTUDIO.catalogoMcp(contexto?.sessao)].filter(Boolean);
+    return integrados.length ? { ...resultado, conexoes: [...integrados, ...(resultado.conexoes || [])] } : resultado;
   } };
 }
 const casaDoInventario = PARTIDA.modo === 'ensaio' ? DADOS : HOME;
@@ -1262,12 +1408,21 @@ const MOTOR_INCLUIDO = SHA_RUNTIME_PORTATIL !== null; // variante leve = false
 // D917 (r22): cartão por pasta para ler/gravar a pasta de trabalho pela assinatura; só existe na leve (com motor no pacote fica inativo).
 const AREA_ASSIN = PARTIDA.portatil ? criarAreaAssinatura({ raiz: () => { const a = areaPortatil(OPC_AREA); return a.pronta ? fs.realpathSync(a.raiz) : null; },
   arquivo: path.join(DADOS, 'area-assinatura.json'), home: HOME, incluido: () => MOTOR_INCLUIDO, exigeConfirmacao, recusa: recusaEscrita, trava: (x) => ASSINATURAS_BASE.trava(x) }) : null;
+// O planejador só chama mcp_chamar se souber que a conexão existe: a cada passo, os NOMES das conexões ligadas e das ferramentas habilitadas
+// (sem descrição: descrição vem de fora). Ex.: com o koema-tela ligado, "abra o menu do editor" vira mcp_chamar em vez de "não tenho como ver a tela".
+// só os nomes dos parâmetros (obrigatório com *), sem texto de fora: a listagem completa de mcp_ferramentas pode vir cortada
+const assinaturaMcp = (e) => Object.keys(e?.properties ?? {}).filter((k) => /^[\w-]{1,40}$/.test(k)).slice(0, 12).map((k) => (e.required?.includes(k) ? `${k}*` : k)).join(', ');
+const conexoesLigadasNoSistema = () => { const vivas = tenta(() => CLIENTE_MCP?.estado().conexoes, []) || [];
+  const linhas = vivas.filter((c) => c.estado === 'conectado').map((c) => { const fs_ = c.ferramentas.filter((f) => !f.desligada).map((f) => `${f.nome}(${assinaturaMcp(f.esquema)})${f.so_leitura ? ' [só leitura: mcp_ler, sem cartão]' : ''}`); return fs_.length ? `- ${c.nome}: ${fs_.join(', ')}` : null; }).filter(Boolean);
+  return linhas.length ? `Conexões MCP ligadas pelo dono (use mcp_chamar com servidor e ferramenta, que pede cartão; as marcadas só leitura vão por mcp_ler; os parâmetros vêm em mcp_ferramentas):\n${linhas.join('\n')}` : ''; };
 const HARNESS0 = criarHarnessContinuo({
   recallCombinado: RECALL_NATIVO.contrato,
+  // Paralelo (07/12): só o turno que cai no motor local pega a trava; assinatura, conta e fonte de fora rodam junto com outras conversas.
+  exclusivo: (id) => !(assinaturaDoTurno(id, emCursoDe.get(id) ?? null) || PRIMEIRA.motorDaConta(id) || (CONVERSA_FONTE.escolha(id) && falaComFora(id))),
   dir: DIR_H,
   reciboLocal: (id, turno, reason) => turnosLocais.get(`${id}:${turno}`)?.fixado?.recibo(reason),
   limiteMensagemPorSessao: id => AGENTE_OPENDESIGN.daSessao(id) ? 128000 : null,
-  limitePedidoPorSessao: id => AGENTE_OPENDESIGN.daSessao(id) ? 320000 : null,
+  limitePedidoPorSessao: id => AGENTE_OPENDESIGN.daSessao(id) || ESTUDIO.catalogoMcp(id) ? 512000 : null, // Estúdio: prompt OD Next + schemas MCP entram juntos no orçamento
   // instância de ensaio sem raiz declarada: a raiz fica na pasta do ensaio (rodada 10: ~/Koema-area passou a existir e um ensaio escreveria nela)
   raiz: RAIZ_DA_KOEMA, portatil: PARTIDA.portatil, prepararRaiz: AREA_INICIAL?.preparar ? () => prepararArea(OPC_AREA) : null, // TIME-PORTATIL 1.1.4
   // P0b / privacidade 08:55: loopback e chave local não atestam não encaminhamento.
@@ -1277,9 +1432,14 @@ const HARNESS0 = criarHarnessContinuo({
   ...(AREA_INICIAL && !AREA_INICIAL.pronta && !AREA_INICIAL.preparar ? { sincronizadas: { pastas: [], falhas: AREA_INICIAL.motivos.length ? AREA_INICIAL.motivos : ['Prepare a pasta de trabalho e reabra o app.'] } } : {}),
   motor: process.env.KOEMA_UI_SEM_GPU === '1' ? semGpu : comIdentidade(PARTIDA.portatil ? semRecusaPorCapacidade(motorVisto) : motorVisto, { identidade: identidadeLocal, dono: NOME_NO_SISTEMA, pessoa: () => PRIMEIRA.nome() }), // onda 34m: identidade sempre, dono ou time; onda 29b: `pessoa` é função porque PRIMEIRA ainda não existe aqui (resolvida só a cada turno)
   // `planilha_ler` (onda modelos, item 8): leitura de planilha ANEXADA por aba e intervalo; só dentro da pasta de anexos; conteúdo de fora (envelope)
-  leitura: { ...LEITURA_H, ...LEITURAS_HABILIDADE, ...LEITURAS_CAPACIDADES, ...AGENTE_OPENDESIGN.leituras(), ...(IDENTIDADE_INICIAL ? Object.fromEntries(Object.entries(leiturasDoPacote(undefined, SKILLS_DA_MAQUINA)).map(([n, f]) => [n, { ...f, resumo: (r) => [f.resumo(r), ...f.linhas(r)].join('\n') }])) : {}), ...ferramentaPlanilha(path.join(DADOS, 'anexos')), ...LEITURAS_MCP_H, ...PREDADOR_H.leituras(), ...(GENERICO ? { ...GENERICO.leituras(), ...CONECTAR.leituras() } : {}), ...(TERMINAIS_APP ? leiturasDeTerminal(TERMINAIS_APP) : {}) }, soLeitura: SO_LEITURA, sempre: true, tarefas: true,
+  leitura: { ...LEITURA_H, ...LEITURAS_HABILIDADE, ...LEITURAS_CAPACIDADES, ...AGENTE_OPENDESIGN.leituras(), ...ESTUDIO.tools, ...(IDENTIDADE_INICIAL ? Object.fromEntries(Object.entries(leiturasDoPacote(undefined, SKILLS_DA_MAQUINA)).map(([n, f]) => [n, { ...f, resumo: (r) => [f.resumo(r), ...f.linhas(r)].join('\n') }])) : {}), ...ferramentaPlanilha(path.join(DADOS, 'anexos')), ...LEITURAS_MCP_H, ...PREDADOR_H.leituras(), ...(GENERICO ? { ...GENERICO.leituras(), ...CONECTAR.leituras() } : {}), ...(TERMINAIS_APP ? leiturasDeTerminal(TERMINAIS_APP) : {}) }, soLeitura: SO_LEITURA, sempre: true, tarefas: true,
   limites: { planoEscritas: 3, guardaIdioma: process.env.KOEMA_GUARDA_IDIOMA === '1' /* 18/11: desligada por padrão */, ...(ENSAIO_H?.prazoAprovacaoMs ? { prazoAprovacaoMs: ENSAIO_H.prazoAprovacaoMs } : {}) },
-  efeitos: { ...(PARTIDA.portatil ? { acoesCapacidade: (sessao, tipo, e) => acoesDoAviso(sessao, tipo, e) } : {}), ...(CAP_OK ? { capacidades: CAPACIDADES } : CAP_INDISPONIVEL ? { capacidades: CAP_INDISPONIVEL } : {}), ...(PARTIDA.portatil ? { rotinaLocal: { preparar: id => FLUXOS.prepararLocal(id), rodar: (id, local) => FLUXOS.rodarAgora(id, { local }) } } : {}), ...(MEMORIA_LOCAL ? MEMORIA_LOCAL.efeitos : {}), ...(ENSAIO_H ? { lerQuadro: () => structuredClone(quadroDeMentira), kernel: async (nome, a) => { if (nome === 'koema_quadro') quadroDeMentira.pendencias.push({ texto: a.texto, em: Date.now() }); return { ok: true, dado: {} }; } } : {}),
+  efeitos: { sistemaDaSessao: (id) => [ESTUDIO.sistemaDaSessao(id), conexoesLigadasNoSistema()].filter(Boolean).join('\n\n'),
+    catalogoMcp: (id) => ESTUDIO.catalogoMcp(id),
+    // porta de apps/daemon/src/mcp.ts:611 — gravação do projeto passa pelo writer próprio da sessão OD.
+    ferramentaOculta: (nome, id) => Boolean(ESTUDIO.catalogoMcp(id))
+      && ['gravar_arquivo', 'editar_arquivo', 'mover_arquivo'].includes(nome),
+    ...(PARTIDA.portatil ? { acoesCapacidade: (sessao, tipo, e) => acoesDoAviso(sessao, tipo, e) } : {}), ...(CAP_OK ? { capacidades: CAPACIDADES } : CAP_INDISPONIVEL ? { capacidades: CAP_INDISPONIVEL } : {}), ...(PARTIDA.portatil ? { rotinaLocal: { preparar: id => FLUXOS.prepararLocal(id), rodar: (id, local) => FLUXOS.rodarAgora(id, { local }) } } : {}), ...(MEMORIA_LOCAL ? MEMORIA_LOCAL.efeitos : {}), ...(ENSAIO_H ? { lerQuadro: () => structuredClone(quadroDeMentira), kernel: async (nome, a) => { if (nome === 'koema_quadro') quadroDeMentira.pendencias.push({ texto: a.texto, em: Date.now() }); return { ok: true, dado: {} }; } } : {}),
     ...(TERMINAIS_APP ? { terminais: TERMINAIS_APP } : {}),
     // núcleo 2 (item 1): `rodar_comando` só existe com a chave ligada. Processo filho desta ponte, dentro do invólucro; uma linha por comando no registro.
     ...(CAIXA.ligada ? { caixa: { rodar: (texto, o) => rodarNaCaixa(texto, { ...o, home: HOME, segredo: nomeProibido, somenteLeitura: ESTADO_DO_APP_NA_AREA,
@@ -1287,15 +1447,16 @@ const HARNESS0 = criarHarnessContinuo({
     mods: MODS, // consulta a chave ao vivo; desligada = nenhum efeito
     ...(NAVEGADOR ? { navegador: NAVEGADOR } : {}), // onda 18 (C1): navegador_* só existem com a chave ligada; sempre com cartão
     // 19d: servidor "api:<conector>" desvia para o conector genérico de API (mesmo cartão, mesma regra de nunca "Sempre")
-    ...(CLIENTE_MCP ? { mcp: { ...CLIENTE_MCP, confere: (a = {}, ctx) => (a.servidor === 'opendesign' ? AGENTE_OPENDESIGN.confere(a, ctx) : SERVIDOR_PREDADOR.test(String(a.servidor)) ? PREDADOR_H.confere(a, ctx) : String(a.servidor).startsWith('api:') ? { ...GENERICO.confere({ conector: String(a.servidor).slice(4), operacao: a.ferramenta, argumentos: a.argumentos }, ctx), servidor: a.servidor, ferramenta: a.ferramenta } : CLIENTE_MCP.confere(a, ctx)),
-      chamar: (p) => (p.servidor === 'opendesign' ? AGENTE_OPENDESIGN.chamar(p) : SERVIDOR_PREDADOR.test(String(p.servidor)) ? PREDADOR_H.chamar(p) : String(p.servidor).startsWith('api:') ? GENERICO.chamar({ conector: String(p.servidor).slice(4), operacao: p.ferramenta, argumentos: p.argumentos }) : CLIENTE_MCP.chamar(p)) } } : {}), // item 7: `mcp_chamar` (sempre com cartão) só existe porque a instância entrega o cliente
+    ...(!SO_LEITURA ? { mcp: { ...(CLIENTE_MCP || {}), confere: (a = {}, ctx) => (a.servidor === 'opendesign' ? AGENTE_OPENDESIGN.confere(a, ctx) : a.servidor === 'estudio' ? ESTUDIO.confere(a, ctx) : SERVIDOR_PREDADOR.test(String(a.servidor)) ? PREDADOR_H.confere(a, ctx) : String(a.servidor).startsWith('api:') ? { ...GENERICO.confere({ conector: String(a.servidor).slice(4), operacao: a.ferramenta, argumentos: a.argumentos }, ctx), servidor: a.servidor, ferramenta: a.ferramenta } : CLIENTE_MCP ? CLIENTE_MCP.confere(a, ctx) : recusaEscrita(404, 'Servidor MCP não disponível.')),
+      chamar: (p) => (p.servidor === 'opendesign' ? AGENTE_OPENDESIGN.chamar(p) : p.servidor === 'estudio' ? ESTUDIO.chamar(p) : SERVIDOR_PREDADOR.test(String(p.servidor)) ? PREDADOR_H.chamar(p) : String(p.servidor).startsWith('api:') ? GENERICO.chamar({ conector: String(p.servidor).slice(4), operacao: p.ferramenta, argumentos: p.argumentos }) : CLIENTE_MCP ? CLIENTE_MCP.chamar(p) : recusaEscrita(404, 'Servidor MCP não disponível.')) } } : {}), // item 7: `mcp_chamar` (sempre com cartão) só existe porque a instância entrega o cliente
     // onda servidor 2: "peça e eu crio" (ferramenta `pedir_modulo`, sempre com cartão). A Forja nasce mais abaixo; aqui só o caminho até ela.
     ...(SO_LEITURA ? {} : { forja: { confere: (p) => FORJA_CONVERSA.confere(p), criar: (p) => FORJA_CONVERSA.criar(p) } }),
     skills: CONTEUDOS }, // D716 · catálogo de skills para a ferramenta instalar_skill; Boolean(ef.skills) libera o registro
   ...(ENSAIO_H ? { ...(ENSAIO_H.arrependimentoMs ? { limitesRegra: { arrependimentoMs: ENSAIO_H.arrependimentoMs } } : {}), ...(ENSAIO_H.contexto ? { contexto: ENSAIO_H.contexto } : {}) } : {}),
-  controle: { pastas: PASTAS_CONTROLE },
+  controle: { pastas: PASTAS_CONTROLE, bypassPadrao: process.env.KOEMA_UI_BYPASS_PADRAO !== '0' && !process.env.KOEMA_UI_DADOS && !PARTIDA.portatil }, // pacote do time (portátil) segue pedindo cartão
+  subagente: true, // D1038: delegar_tarefa (subagente de leitura, até 2 níveis, nós na árvore)
   // Onda 18f (C6): isolamento por tarefa (cópia da pasta de trabalho por conversa); a tela cria, lista e descarta, sempre com confirmação
-  worktree: { pasta: path.join(DADOS, 'worktrees') }, // leitura só confere isolamento existente; escrita continua condicionada no harness
+  worktree: { pasta: pastaDasCopias(DADOS, HOME) }, // leitura só confere isolamento existente; escrita continua condicionada no harness
   // Onda núcleo 1 · memória contínua. Chaves de servidor em <dados>/memoria_continua.json = { "entregaAtiva", "livro", "entreConversas", "lembrarDoHub" }
   // (mudar é por arquivo, nunca pela tela nem pelo modelo; ausente ou torto = o padrão de fábrica, decidido pela prova de memória). As marcas de
   // sigilo vêm daqui: confidencial (a marca durável da conversa), com quem ela fala (fonte escolhida que não é local = fora; erro = fora),
@@ -1316,12 +1477,16 @@ const HARNESS0 = criarHarnessContinuo({
 // Toda chamada ao harness passa por aqui: sessão apagada de verdade deixa de responder (o harness guarda o registro aberto em memória),
 // e toda sessão tocada ganha o ouvinte que grava `ui.resposta`.
 const apagadas = new Set(), vigiadas = new Set();
+// /objetivo do app também no registro durável comum (koema-objetivo). Ensaio grava em DADOS/objetivos, nunca no store real.
+const PONTE_OBJETIVO = SO_LEITURA ? null : criarPonteObjetivo({ cli: process.env.KOEMA_OBJETIVO_CLI || path.join(HOME, '.local/bin/koema-objetivo'), dono: `app:${INSTANCIA}`,
+  env: { ...process.env, ...(process.env.KOEMA_UI_DADOS && !process.env.KOEMA_OBJETIVOS ? { KOEMA_OBJETIVOS: path.join(DADOS, 'objetivos') } : {}) }, eventos: (id) => HARNESS0.logDe(id).eventos() });
 const vigia = (id) => {
   if (vigiadas.has(id) || !ID_SESSAO.test(String(id))) return;
   vigiadas.add(id);
   HARNESS0.assinar(id, (m) => {
-    const e = m.evento;
-    if (e?.type === 'turn.start' || e?.type === 'approval.reply' || e?.type === 'question.reply') emCurso = { id, turno: e.turn }; // `question.reply` (onda modelos, item 1) também retoma o turno: sem isto o motor usaria a fonte da conversa do turno anterior
+    const e = m.evento, visto = vistoDe(id);
+    PONTE_OBJETIVO?.ouvir(id, e);
+    if (e?.type === 'turn.start' || e?.type === 'approval.reply' || e?.type === 'question.reply') { emCurso = { id, turno: e.turn }; emCursoDe.set(id, e.turn); } // `question.reply` (onda modelos, item 1) também retoma o turno: sem isto o motor usaria a fonte da conversa do turno anterior
     const chave = e && `${id}:${e.turn}`;
     if (e?.type === 'turn.start') {
       try { fontesDosTurnos.set(chave, { escolha: CONVERSA_FONTE.escolha(id) }); }
@@ -1428,6 +1593,7 @@ if (PARTIDA.portatil && !SO_LEITURA) setTimeout(() => {
     return b ? fetch(`${String(b).replace(/\/$/, '')}/models`, { redirect: 'manual', signal: AbortSignal.timeout(3000) }).then((r) => r.status === 200, () => false) : Promise.resolve(false); };
   retomarNaPartida({ harness: HARNESS, motorResponde, transporte, ignorar: foraDasTarefas }).then((rs) => rs.forEach(({ sessao, turno }) => RETOMADAS.set(sessao, turno)), (e) => console.error('retomada:', e.message));
 }, 300);
+if (!SO_LEITURA) setTimeout(() => { try { for (const { sessao } of HARNESS0.sessoes()) tenta(() => vigia(sessao)); HARNESS0.retomarObjetivos(foraDasTarefas); } catch (e) { console.error('retomada do objetivo:', e.message); } }, 1500); // depois da retomada do portátil (300 ms): motor ocupado, pula
 // "Tirar da lista": a ponte guarda os ids escondidos e a lista de sessões sai sem eles (o log fica em disco). Apagar de verdade é outra rota.
 const ARQ_OCULTAS = path.join(DADOS, 'harness_ocultas.json');
 const ocultas = () => new Set(tenta(() => lerJson(ARQ_OCULTAS), []));
@@ -1493,13 +1659,26 @@ function rotasRodada7(rot) {
 rotasRodada7(ONDA2);
 // M4 (rodada 10): a tela entrega cada troca com assinatura já fechada e a ponte a guarda no registro da própria conversa (em disco, na pasta
 // de dados). Só campos conhecidos, com teto de tamanho; o registro mascara segredo como em qualquer outro evento.
+// D1027: o esforço que a tela devolve (lido da rota de saída) só entra com níveis e valores conhecidos.
+const esforcoDaTela = (e) => {
+  const nv = (x) => x && typeof x === 'object' && ['baixo', 'medio', 'alto'].includes(x.nivel) && ['low', 'medium', 'high'].includes(x.valor) ? { nivel: x.nivel, valor: x.valor } : null;
+  return e && typeof e === 'object' && ['baixo', 'medio', 'alto'].includes(e.preferencia) ? { preferencia: e.preferencia, solicitado: nv(e.solicitado), observado: nv(e.observado) } : null;
+};
+// D1028 · uso e cota vindos de a/saida: só números finitos >= 0, cota com no máximo 4 janelas. Nada é inventado aqui.
+const numDaTela = (v, teto) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= teto ? v : null);
+const usoDaTela = (u) => {
+  if (!u || typeof u !== 'object') return null;
+  const r = { entrada: numDaTela(u.entrada, 1e9), saida: numDaTela(u.saida, 1e9), tokens: numDaTela(u.tokens, 1e9), custo_usd: numDaTela(u.custo_usd, 1e4) };
+  return Object.values(r).some((v) => v != null) ? r : null;
+};
+const cotaDaTela = (l) => (Array.isArray(l) ? l.slice(0, 4).map((x) => (x && typeof x.janela === 'string' && numDaTela(x.usado_pct, 1000) != null ? { janela: x.janela.slice(0, 40), usado_pct: x.usado_pct, renova_em: typeof x.renova_em === 'string' && !Number.isNaN(Date.parse(x.renova_em)) ? x.renova_em : null } : null)).filter(Boolean) : []);
 ONDA2.escrita('/api/k/h/assinatura/turno', (c) => {
   const id = ID_SESSAO.test(c.sessao || '') ? c.sessao : recusaEscrita(400, 'sessão inválida'), t = c.turno && typeof c.turno === 'object' ? c.turno : recusaEscrita(400, 'falta o turno');
   const txt = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null);
   if (!fs.existsSync(arquivoSessao(id))) recusaEscrita(404, 'conversa não encontrada: nada é guardado fora de uma conversa que existe');
   if (!txt(t.pergunta, 1) || !['fim', 'erro', 'cancelada', 'tempo', 'cortada', 'recusada'].includes(t.estado)) recusaEscrita(400, 'turno inválido: falta a pergunta ou o desfecho');
   HARNESS.logDe(id).acrescenta('ui.assinatura', { id: txt(t.id, 40), nome: txt(t.nome, 80), nuvem: t.nuvem === true, apos: Number.isInteger(t.apos) && t.apos >= 0 ? t.apos : 0, pergunta: txt(t.pergunta, 8000), texto: txt(t.texto, 20000) || '',
-    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true }, { origem: 'tela' });
+    estado: t.estado, aviso: txt(t.aviso, 400), erro: txt(t.erro, 400), confidencial: t.confidencial === true, ...(esforcoDaTela(t.esforco) ? { esforco: esforcoDaTela(t.esforco) } : {}), ...(/^[\w.:/-]{1,80}$/.test(t.modelo ?? '') ? { modelo: t.modelo } : {}), ...(usoDaTela(t.uso) ? { uso: usoDaTela(t.uso) } : {}), ...(cotaDaTela(t.cota).length ? { cota: cotaDaTela(t.cota) } : {}) }, { origem: 'tela' });
   return { feito: 'conversa: troca com assinatura guardada no registro da conversa', sessao: id };
 });
 // Apagar de verdade, em dois tempos: sem `confirmacao` volta 428 com a lista do que some e do que NÃO some; com o mesmo texto, apaga.
@@ -1650,7 +1829,13 @@ for (const rot of [ONDA2, H_LEITURA].filter(Boolean)) {
 // Instância de ensaio (KOEMA_UI_DADOS) sem pasta própria declarada: modelos e fluxos ficam DENTRO da pasta do ensaio, como o harness (rodada 8:
 // um ensaio antigo, sem as variáveis novas, criou ~/.koema/modelos e ~/.koema/fluxos de verdade).
 const MODELOS_LOJA = criarModelos({ llm: LLM, ...(process.env.KOEMA_UI_DADOS && !process.env.KOEMA_MODELOS_DIR ? { dir: path.join(DADOS, 'modelos') } : {}), ...(process.env.KOEMA_MODELOS_SEMENTE ? { semente: process.env.KOEMA_MODELOS_SEMENTE } : {}), ...(MODELO_SIM ? { filas: () => MODELO_SIM.filas() } : {} /* rodada 10: a fila de ensaio (filas_ensaio.json) vale também para o catálogo */) });
-registrarModelos(ONDA2, MODELOS_LOJA);
+// D1034: bake-off automático. Ocioso = nenhum turno de modelo nos últimos 30 min e motor sem pedido em curso.
+const BAKEOFF_AUTO = criarBakeoffAuto({ loja: MODELOS_LOJA, llm: LLM, arquivo: path.join(process.env.KOEMA_UI_DADOS ? path.join(DADOS, 'modelos') : path.join(os.homedir(), '.koema/modelos'), 'bakeoff_auto.json'),
+  log: (l) => console.log(`[koema] ${l}`),
+  ocioso: async () => { const e = MODELOS_LOJA.historico({ n: 1 }).eventos[0]; return (!e || Date.now() - Date.parse(e.em) > 30 * 60e3) && !(await MODELOS_LOJA.vivo()).ocupado; } });
+registrarModelos(ONDA2, MODELOS_LOJA, BAKEOFF_AUTO);
+registrarRemoto(ONDA2, criarSessaoRemota({ historico: path.join(DADOS, 'remoto.jsonl'), ...(process.env.KOEMA_UI_DADOS ? { sshConfig: path.join(DADOS, 'ssh_config_ensaio') } : {}) })); // D1037: sessão remota pela Tailscale (ensaio nunca lê o ssh config de verdade)
+if (!SO_LEITURA && !process.env.KOEMA_SEM_BAKEOFF_AUTO) BAKEOFF_AUTO.iniciar();
 const MODELOS = SO_LEITURA ? null : MODELOS_LOJA;
 // ── Rodada 10 · Assinaturas (D503): conversa com o programa da assinatura (Claude Code, Codex, Gemini) pelas rotas /api/k/a, no mesmo roteador.
 // O registro é o da onda 2 (em ensaio, dentro da pasta do ensaio); a pasta de trabalho fica fora da home ($XDG_RUNTIME_DIR). Nada em ~/.koema.
@@ -1684,6 +1869,7 @@ const ASSINATURAS_BASE = comEsquecidas(criarAssinaturas({ // 19d: conta "descone
   marcaDe: marcaDaConversa,
   ...(process.env.KOEMA_ASSINATURAS_BASE ? { base: process.env.KOEMA_ASSINATURAS_BASE } : {}),
   lancadores: LANCADORES_CONTA, lancadoresEnxame: lancadoresDoEnxame({ home: HOME, binFalso: BIN_FALSO }),
+  lerCota: BIN_FALSO ? null : cotaAppServer, // D1028: instância de teste (programa falso) não consulta cota
 }), { arquivo: path.join(DADOS, 'contas_esquecidas.json') });
 const ESCOLHA_ASSINATURA = criarEscolhaAssinatura({ logDe: id => HARNESS.logDe(id), catalogo: c => ASSINATURAS_BASE.catalogo(c) });
 const ASSINATURAS = { ...ASSINATURAS_BASE,
@@ -1691,6 +1877,8 @@ const ASSINATURAS = { ...ASSINATURAS_BASE,
   escolher: (c, x) => ESCOLHA_ASSINATURA.definir(c, x?.origem),
   // Antes de conversar: o que a trava achou fica gravado para a conversa. Se a gravação falhar, nada segue (a trava não pode valer só neste turno).
   conversar: async (corpo = {}, opc) => {
+    // D1027: o esforço escolhido para a conversa vale também no caminho direto da tela (o Codex responde por aqui, sem o harness)
+    if (corpo?.esforco == null && typeof corpo?.conversa === 'string') { const e = MODELOS?.preferenciaEsforco(corpo.conversa); if (e) corpo = { ...corpo, esforco: e }; }
     // A assinatura de texto também contorna motorVisto: recusar antes de anexos/recall/envio.
     let areaPedida = null; // D917: com motor local no pacote a recusa é imediata (r21); na leve a decisão vem DEPOIS de gravar a marca de confidencial (abaixo)
     if (PARTIDA.portatil) {
@@ -1851,14 +2039,16 @@ registrarGrafoFluxos(ONDA2, FLUXOS, criarDesenhoFluxos({ dir: DIR_FLUXOS, acervo
 // WhatsApp: o estado sai de <dados>/whatsapp_daemon.log e do daemon de mentira (KOEMA_INBOX_PORTA); sem ela, reconectar recusa. A instância
 // de ensaio nunca chama o systemd.
 const ENSAIO = Boolean(process.env.KOEMA_UI_DADOS);
-const ARQ_O2 = criarArquivos();
+// D1013: sem KOEMA_UI_RAIZES_ESCRITA, a tela Arquivos escreve só na área da Koema (antes recusava tudo; o app desktop nunca define a variável).
+const ARQ_O2 = criarArquivos({ raizes: raizesDe(process.env.KOEMA_UI_RAIZES_ESCRITA || RAIZ_DA_KOEMA) });
 for (const acao of ['editar', 'criar', 'mover', 'lixeira', 'restaurar']) ONDA2.escrita(`/api/k/o2/arquivo/${acao}`, async (c) => ARQ_O2[acao](c));
 ONDA2.leitura('/api/k/o2/arquivo/raizes', () => ({ raizes: ARQ_O2.raizes, escrita: !SO_LEITURA }));
 const notaEnsaio = (arq, o) => { fs.mkdirSync(DADOS, { recursive: true }); fs.appendFileSync(path.join(DADOS, arq), (typeof o === 'string' ? `${new Date().toISOString()} ${o}` : JSON.stringify({ em: new Date().toISOString(), ...o })) + '\n', { mode: 0o600 }); return true; };
 const SENTIDOS = criarSentidos(ENSAIO ? {
   observar: Object.fromEntries(Object.keys(DEF_SENTIDOS).map((id) => [id, () => tenta(() => lerJson(path.join(DADOS, 'sentidos_observado.json'))[id], null) ?? { em_uso: false, por: [], fonte: 'ensaio: nada é observado na máquina' }])),
   efeitos: { ligar: async (u) => notaEnsaio('sentidos_ensaio.jsonl', { ligar: u }), desligar: async (u) => notaEnsaio('sentidos_ensaio.jsonl', { desligar: u }) },
-} : {});
+} : { arquivo: path.join(DADOS, 'sentidos_ligados.json') }); // Fábio 19/12: o que ele ligou volta ligado ao abrir
+if (!ENSAIO) SENTIDOS.religar().catch(() => {});
 ONDA2.leitura('/api/k/o3/sentidos', async () => {
   const e = await SENTIDOS.estado();
   for (const [id, s] of Object.entries(e.sentidos)) s.efeito = DEF_SENTIDOS[id].efeito; // o que ligar faz, na frase do módulo
@@ -2118,6 +2308,41 @@ const responderColega = SO_LEITURA ? null : async ({ colega, texto }) => {
 const BOTS = SO_LEITURA ? null : criarBots({ dir: path.join(DADOS, 'sala'), colegas: COLEGAS, avisos: () => FLUXOS.avisos({ limite: 100 }), responder: responderColega,
   falar: async ({ pedido }) => { const f = filasDaPlaca(); return f.length ? { adiar: `há teste de modelos em fila (${f.join(', ')}): a fala usaria a placa de vídeo no meio da medição` } : falaLocal ? falaLocal({ pedido }) : { adiar: 'conversa desligada nesta instância (placa reservada)' }; } });
 if (BOTS) registrarBots(ONDA2, BOTS);
+// D1042 · Telegram com resposta automática (nasce desligado; ligar/desligar pelo cartão). Mesmo roteamento do colega da Sala:
+// modelo local pronto pelo harness em só leitura; sem local, a assinatura conectada (decidirAutomatico).
+const AUTO_TG = SO_LEITURA ? null : criarAutoTelegram({ arquivo: path.join(DIR_TG, 'auto.json'), leitor: leitorTelegram(), enviar: enviarTelegramServico(), exigeConfirmacao,
+  responder: ({ texto }) => responderColega({ colega: { nome: 'Koema', papel: 'você é a Koema conversando com o dono pelo Telegram (ele está no celular): responda direto, curto, em português, sem markdown pesado', origem: 'subagente', motor: 'koema' }, texto }),
+  log: (linha) => { try { fs.mkdirSync(DIR_TG, { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(DIR_TG, 'envios.jsonl'), `${JSON.stringify(linha)}\n`, { mode: 0o600 }); } catch { /* registro não derruba a resposta */ } } });
+// D1043 · hub do celular: este computador é DESTINO (o celular guarda memórias e conversas). Tudo sobe sozinho, sem pergunta:
+// réplica em ~/.koema/hub, entrada do celular em 127.0.0.1:3040 e, se houver Tailscale com login, o serve aponta para ela e o dono entra
+// pelo próprio login. Conversa que chega de qualquer aparelho é respondida aqui (mesmo roteamento do colega da Sala), com o histórico.
+const HISTORICO_HUB = (h) => ['Conversa do dono com a Koema no app do celular (as mensagens podem ter sido escritas no celular ou no computador).',
+  ...h.slice(0, -1).map((m) => `${m.papel === 'user' ? 'Dono' : 'Koema'}: ${m.texto}`), `Responda à última mensagem do dono:\n${h.at(-1).texto}`].join('\n\n');
+const PASTA_HUB_CEL = ENSAIO ? path.join(process.env.KOEMA_UI_DADOS, 'hub') : PARTIDA.portatil ? path.join(PARTIDA.dados, 'hub') : path.join(HOME, '.koema/hub'); // portátil: nada em ~/.koema
+const HUB_CEL = SO_LEITURA ? null : criarHub({ arquivo: path.join(PASTA_HUB_CEL, 'registros.jsonl'),
+  responder: ({ historico }) => responderColega({ colega: { nome: 'Koema', papel: 'você é a Koema conversando com o dono no app do celular: responda direto, em português', origem: 'subagente', motor: 'koema' }, texto: HISTORICO_HUB(historico) }) });
+let REDE_HUB = { rede: false, motivo: veioDoApp() ? 'ainda configurando' : 'só o app instalado abre o caminho do celular' };
+// porta 3040 e Tailscale só no app de verdade (lançado pelo Electron); teste e cópia de trabalho não mexem na rede (KOEMA_HUB_ENTRADA=1 força)
+if (HUB_CEL && (veioDoApp() ? process.env.KOEMA_HUB_ENTRADA !== '0' : process.env.KOEMA_HUB_ENTRADA === '1')) {
+  configurarRede().then(async (r) => {
+    REDE_HUB = r;
+    const origem = r.rede ? r.origem : `http://127.0.0.1:${PORTA_ENTRADA}`;
+    const entradaHub = criarEntrada({ origem, estado: criarEstadoCelular(PARTIDA.portatil ? path.join(PARTIDA.dados, 'celular/estado.json') : path.join(HOME, '.koema/celular/estado.json')), dono: () => REDE_HUB.dono || null, hub: HUB_CEL, upstream: `http://127.0.0.1:${PORT}` });
+    entradaHub.on('error', (e) => { REDE_HUB = { ...REDE_HUB, entrada: false, motivo: e.code === 'EADDRINUSE' ? `a porta ${PORTA_ENTRADA} já está em uso por outro programa` : String(e.message) }; });
+    entradaHub.listen(PORTA_ENTRADA, '127.0.0.1', () => { REDE_HUB = { ...REDE_HUB, entrada: true }; });
+  }, (e) => { REDE_HUB = { rede: false, motivo: String(e?.message || e) }; });
+}
+if (HUB_CEL) {
+  ONDA2.leitura('/api/k/hub/estado', () => ({ ...HUB_CEL.sobre(), rede: { rede: REDE_HUB.rede, origem: REDE_HUB.origem || null, serve: REDE_HUB.serve || null, entrada: REDE_HUB.entrada === true, motivo: REDE_HUB.motivo || null }, conversas: HUB_CEL.conversas(), memorias: HUB_CEL.memorias().slice(0, 50) }));
+  ONDA2.leitura('/api/k/hub/conversa', (q) => ({ mensagens: HUB_CEL.mensagens(String(q?.get?.('id') ?? q?.id ?? '')) }));
+  ONDA2.escrita('/api/k/hub/escrever', (c) => HUB_CEL.escrever(c?.conversa || null, c?.texto));
+}
+if (AUTO_TG) {
+  setInterval(() => { AUTO_TG.tique().catch(() => {}); }, 4000).unref();
+  ONDA2.leitura('/api/k/conectores/telegram-auto', () => AUTO_TG.estado());
+  ONDA2.escrita('/api/k/conectores/telegram-auto/ligar', (c) => AUTO_TG.ligar(c));
+  ONDA2.escrita('/api/k/conectores/telegram-auto/desligar', (c) => AUTO_TG.desligar(c));
+}
 if (BOTS && TERMINAL) ONDA2.escrita('/api/k/sala/falar-terminais', falarTerminais({ terminal: TERMINAL, bots: BOTS })); // D773: "Enviar a todos" também nos terminais do koema-aba
 // ── Onda servidor · item D: Fontes de modelo (por chave de API, por servidor local em outro endereço, por conta) e o catálogo agrupado.
 // As chaves ficam cifradas pelo safeStorage; fontes.json nunca as contém. As contas não são lidas em instância só leitura.
@@ -2167,7 +2392,7 @@ const marcarConversa = (id, tipos) => { const m = marcasAssin(), tinha = Object.
   tenta(() => HARNESS0.logDe(id).acrescenta('ui.marca', { tipos: tipos.filter((x) => !tinha.includes(x)), origem: 'mensagem' }, { origem: 'servidor' })); };
 const CONVERSA_FONTE_BASE = criarConversaPorFonte({ fontes: FONTES, cofre: COFRE_FONTES, arquivo: path.join(DADOS, 'fontes_conversa.json'), detectar, marcar: marcarConversa,
   // TIME-PORTATIL 1.1.4 (F4 r6): identidade NÃO secreta da base usada no turno (hash do endereço), para a retomada exigir a mesma base.
-  registra: (id, dado) => HARNESS0.logDe(id).acrescenta('ui.fonte', { ...dado, base_id: baseId(dado?.fonte) }, { turno: emCurso?.turno, origem: 'servidor' }),
+  registra: (id, dado) => HARNESS0.logDe(id).acrescenta('ui.fonte', { ...dado, base_id: baseId(dado?.fonte) }, { turno: emCursoDe.get(id) ?? emCurso?.turno, origem: 'servidor' }),
   eventos: (id) => HARNESS0.logDe(id).eventos() }); // conselho 3 (5): o corte do histórico externo lê o registro da conversa
 // ── Onda 19e · primeira conversa (o app sem configuração pede UM motor e se configura), Saúde e procura de atualização. O motor escolhido
 // é uma fonte ou uma conta dos cadastros de sempre; `comPadrao` só faz a conversa sem motor escolhido usar esse. Sem `primeira.json`
@@ -2221,7 +2446,7 @@ const ARQ_MCP_DESLIGADAS = path.join(DADOS, 'mcp_desligadas.json'); // o mesmo a
 const PROCEDENCIA = criarProcedencia({ arquivo: path.join(DADOS, 'procedencia.json') });
 const CARGA_MCP = criarCargaMcp({ deQuem: 'da Koema', arquivo: ARQ_MCP_KOEMA, // D887-7: "já está ligada" olha a configuração da Koema (não a do Claude Code)
    desligadas: ARQ_MCP_DESLIGADAS, cargas: path.join(DADOS, 'cargas'), procedencia: PROCEDENCIA });
-const HABILIDADES_PZ = criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA,
+const HABILIDADES_PZ = criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), propria: path.join(DADOS, 'habilidades_app'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA,
   conhecidas: (nome) => linhasDoIndice(INDICE_PZ)?.find((r) => r.tipo === 'skill' && r.nome === nome)?.caminho ?? null });
 // Conexões para a listagem: das ligadas (configuração do Claude Code) sai SÓ o nome; das desligadas, a linha do app com os valores de parâmetro mascarados.
 const conexoesPz = () => { const desl = tenta(() => lerJson(ARQ_MCP_DESLIGADAS), {});
@@ -2234,13 +2459,13 @@ registrarPersonalizar(ONDA2, { personalizar: PERSONALIZAR, cargaMcp: CARGA_MCP, 
 const CATALOGO_PZ = criarCatalogo({ personalizar: PERSONALIZAR, linhas: () => linhasDoIndice(INDICE_PZ), dados: DADOS, claudeDir: process.env.KOEMA_CLAUDE_DIR || path.join(HOME, '.claude'),
   pluginsDir: process.env.KOEMA_PLUGINS_DIR || (ENSAIO ? path.join(DADOS, 'plugins') : path.join(HOME, '.koema', 'plugins')), // D904: catálogo próprio; ~/.claude só leitura opcional
   registro: process.env.KOEMA_MCP_REGISTRO || REGISTRO_MCP, rede: !ENSAIO || Boolean(process.env.KOEMA_MCP_REGISTRO),
-  habilidades: criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA, exigeConfirmacao: confirmaComAnexo() }),
+  habilidades: criarCargaHabilidades({ pasta: path.join(DADOS, 'habilidades'), propria: path.join(DADOS, 'habilidades_app'), estado: path.join(DADOS, 'habilidades.json'), cargas: path.join(DADOS, 'cargas'), pedidos: path.join(DADOS, 'pedidos_decisao.jsonl'), procedencia: PROCEDENCIA, exigeConfirmacao: confirmaComAnexo() }),
   cargaMcp: criarCargaMcp({ deQuem: 'da Koema', arquivo: ARQ_MCP_KOEMA, desligadas: ARQ_MCP_DESLIGADAS, cargas: path.join(DADOS, 'cargas'), procedencia: PROCEDENCIA, exigeConfirmacao: confirmaComAnexo() }) });
 registrarCatalogo(ONDA2, CATALOGO_PZ);
 // item 6: de onde veio cada proposta de memória (leitura do registro das conversas) e a lixeira DO APP para "esquecer" (nada do hub é tocado)
-registrarMemoriaOrigem(ONDA2, criarMemoriaOrigem({ harness: HARNESS0, dir: path.join(DADOS, 'memoria_esquecida') }));
+MEM_ORIGEM = registrarMemoriaOrigem(ONDA2, criarMemoriaOrigem({ harness: HARNESS0, dir: path.join(DADOS, 'memoria_esquecida') }));
 // Onda 18 C10: proveniência (frontmatter + git log), tombstone reversível e correção via quarentena para TODA nota do hub
-registrarMemoriaProveniencia(ONDA2, criarMemoriaProveniencia({ hub: HUB, dir: path.join(DADOS, 'memoria_proveniencia') }));
+MEM_PROV = registrarMemoriaProveniencia(ONDA2, criarMemoriaProveniencia({ hub: HUB, dir: path.join(DADOS, 'memoria_proveniencia') }));
 registrarEntrega(ONDA2, criarEntrega({ harness: HARNESS0 })); // item 8: painel de entrega (leitura do registro da própria sessão; comentário ancorado é escrita da tela)
 if (CLIENTE_MCP) registrarClienteMcp19d(ONDA2, registrarClienteMcp(ONDA2, CLIENTE_MCP)); // item 7: estado (leitura); ligar, desligar e "só leitura" (escrita com o texto exato); 19d: saúde, registro de chamadas e conexões por endereço
 // ── Onda servidor 2 · Módulos (D490) e Forja ("peça e eu crio") ligados na ponte ─────────────────────────────────────────────────────
@@ -2401,13 +2626,32 @@ const FORJA_CONVERSA = {
   confere: (p) => (typeof p === 'string' && p.trim().length >= 10 && p.length <= 2000 && !/[\u0000-\u0008\u000b-\u001f]/.test(p) ? limpa(p.trim()) : recusaEscrita(400, 'pedido de módulo: texto de 10 a 2000 caracteres, dizendo o que a tela deve mostrar')),
   criar: async (pedido) => { const f = filasDaPlaca(); if (f.length) recusaEscrita(423, MOTIVO_PLACA(f)); const r = FORJA.criar({ pedido }); FORJA.avancar(r.id).catch(() => {}); return r; },
 };
-const TETO_CORPO = { '/api/k/anexo': 11.5e6, '/api/k/sessao': 4e6, '/api/k/h/sessao/importar': 4e6, '/api/k/reunioes/importar': 34e6, '/api/k/reunioes/importar-texto': 3e6 }; // anexo: 8 MiB em base64; sessão: até 400 mensagens; reuniões/importar: áudio de até 25 MiB em base64; importar-texto: transcrição de até 2 MiB em base64
+const TETO_CORPO = {
+  '/api/k/anexo': 11.5e6,
+  '/api/k/sessao': 4e6,
+  '/api/k/h/sessao/importar': 4e6,
+  '/api/k/reunioes/importar': 34e6,
+  '/api/k/reunioes/importar-texto': 3e6,
+  '/api/k/estudio/import-zip': 140e6,
+  '/api/k/estudio/importar-zip-novo': 140e6,
+  '/api/k/estudio/importar-pasta-nova': 100e6,
+}; // ZIP do Claude Design: limite compatível com os 100 MiB descompactados do importador.
 
 export const servidor = http.createServer(async (req, res) => {
   try {
+    const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    // porta de apps/daemon/src/server.ts:3320-3360
+    const authRemota = Boolean(String(process.env.KOEMA_UI_TOKEN || '').trim())
+      && !flagVerdadeira(process.env.KOEMA_UI_DISABLE_API_AUTH);
+    if (!peerLoopback(req.socket?.remoteAddress) && authRemota
+      && !authorizationTokenOk(req.headers.authorization, TOKEN)) {
+      res.setHeader('www-authenticate', 'Basic realm="OpenDesign", charset="UTF-8"');
+      if (url.pathname.startsWith('/api/')) return json(res, 401, { erro: 'token de API obrigatório' });
+      res.writeHead(401, { ...CABECALHOS, 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('Autenticação necessária. Use Basic (open-design) ou Bearer com o token da ponte.');
+    }
     // Host fora da lista = DNS rebinding ou acesso por outro nome: recusa. Sem CORS: nenhum outro site lê a resposta.
     if (!HOSTS.has(req.headers.host || '')) return json(res, 403, { erro: 'host não permitido' });
-    const url = new URL(req.url, `http://${HOST}:${PORT}`);
     // p143 · Preview raw de artefato: valida HMAC scoped ANTES de delegar ao handler (que não conhece TOKEN).
     if (url.pathname.startsWith(PREVIEW_PROJETOS.PREFIXO) && await PREVIEW_PROJETOS.atende(req, res)) return;
     if (url.pathname.startsWith(ESTAVEL_ARTEFATOS.PREFIXO) && await ESTAVEL_ARTEFATOS.atende(req, res)) return;
@@ -2415,6 +2659,28 @@ export const servidor = http.createServer(async (req, res) => {
       if (!PREVIEW_ARTEFATOS._validaChave(req, url)) return json(res, 403, { erro: 'chave de preview inválida' });
       if (await PREVIEW_ARTEFATOS.atende(req, res)) return;
     }
+    // Onda 1b: prévia do Estúdio antes do portão da API, como a dos artefatos: a rota confere host, origem e a própria chave por projeto
+if ((url.pathname === '/api/k/estudio/arquivo'
+      || url.pathname.startsWith('/api/k/estudio/arquivo/'))
+      && await ESTUDIO_ARQUIVO(req, res)) return;
+    if (url.pathname.startsWith('/api/k/estudio/preview-doc/')) {
+      if (req.method !== 'GET') return json(res, 405, { erro: 'método não permitido' });
+      const chave = url.pathname.slice('/api/k/estudio/preview-doc/'.length);
+      const html = ESTUDIO_PREVIEW_DOCS.obter(chave);
+      if (html === null) return json(res, 404, { erro: 'prévia expirada ou inexistente' });
+      res.writeHead(200, {
+        ...CABECALHOS,
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': politicaPrevia(html),
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+      });
+      return res.end(html);
+    }
+    if (url.pathname.startsWith('/api/routines') && await ROTAS_AUTOMACOES_ESTUDIO(req, res)) return;
+    if (url.pathname.startsWith('/api/automation-') && await ROTAS_AUTOMACAO_DADOS_ESTUDIO(req, res)) return;
+    if (url.pathname.startsWith('/api/k/estudio/marcas') && await ROTAS_MARCA_ESTUDIO(req, res)) return;
     if (url.pathname === ROTA_IDENTIDADE) { // r24 (B): aperto de mão, sem token (só versão e id da partida); Host já conferido acima
       if (req.method !== 'GET') return json(res, 405, { erro: 'método não permitido' });
       res.writeHead(200, { ...CABECALHOS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return res.end(JSON.stringify(IDENTIDADE));
@@ -2444,14 +2710,16 @@ export const servidor = http.createServer(async (req, res) => {
     if (H_LEITURA && req.method === 'POST' && CONVERSAR.has(url.pathname) && await H_LEITURA.atende(req, res)) return;
     if (url.pathname.startsWith('/api/k/imagens/arquivo/') && await IMAGENS_ROTAS.atendeArquivo(req, res)) return; // os bytes da imagem (o roteador só devolve JSON)
 
-    if (/^\/api\/k\/(hoje\/pendencia|o2|o3|h|modelos|f|a|p|voz|imagens|d|sala|fontes|pz|melhorias|mcpc|mods|reunioes|notas-voz|reservas|consumo|sync|fluxos|repos|git|conectores)\//.test(url.pathname) && await ONDA2.atende(req, res)) return;
+    if (/^\/api\/k\/(hoje\/pendencia|o2|o3|h|modelos|f|a|p|voz|imagens|d|sala|fontes|pz|melhorias|mcpc|mods|reunioes|notas-voz|reservas|consumo|sync|fluxos|repos|git|conectores|remoto|hub|estudio)\//.test(url.pathname) && await ONDA2.atende(req, res)) return;
     if (req.method === 'POST' && ESCRITA[url.pathname]) {
       const origem = req.headers.origin, tk = Buffer.from(String(req.headers['x-koema-token'] || ''));
       if (!origem || !HOSTS.has(origem.replace(/^http:\/\//, '')) || !/^application\/json/.test(req.headers['content-type'] || ''))
         return json(res, 403, { erro: 'origem não permitida' });
       // Modo só leitura (verificação): a conversa segue (só lê); decisão, anexo, sessão e inbox não.
       if ((SO_LEITURA && url.pathname !== '/api/k/conversa' && url.pathname !== '/api/k/h/sessao/importar') || (process.env.KOEMA_UI_SEM_DECISAO === '1' && url.pathname === '/api/k/decisao')) return json(res, 403, { erro: 'modo só leitura: escrita desligada nesta instância' });
-      if (tk.length !== TOKEN.length || !crypto.timingSafeEqual(tk, Buffer.from(TOKEN))) return json(res, 403, { erro: 'token ausente ou inválido' });
+      if (tk.length !== TOKEN_BYTES.length || !crypto.timingSafeEqual(tk, TOKEN_BYTES)) {
+        return json(res, 403, { erro: 'token ausente ou inválido' });
+      }
       let bruto = '';
       for await (const parte of req) { bruto += parte; if (bruto.length > (TETO_CORPO[url.pathname] || 400e3)) return json(res, 413, { erro: 'pedido grande demais' }); }
       return await ESCRITA[url.pathname](req, res, tenta(() => JSON.parse(bruto), null));
@@ -2500,12 +2768,20 @@ export const servidor = http.createServer(async (req, res) => {
     if (url.pathname === '/api/k/memoria') return json(res, 200, { resultados: buscar((url.searchParams.get('q') || '').slice(0, 200)), fonte: HUB, total_notas: notas().length });
     if (url.pathname === '/api/k/nota') { const n = nota(url.searchParams.get('id') || ''); return n ? json(res, 200, n) : json(res, 404, { erro: 'nota não encontrada' }); }
     if (url.pathname.startsWith('/api/k/')) return json(res, 404, { erro: 'não encontrado' });
-    const arq = estatico(url.pathname === '/' ? '/index.html' : url.pathname);
+    const arq = estatico(url.pathname.endsWith('/') ? `${url.pathname}index.html` : url.pathname);
     if (!arq) return json(res, 404, { erro: 'não encontrado' });
     // chunk com hash no nome pode ficar em cache; o index.html (que leva o token) nunca
-    res.writeHead(200, { ...CABECALHOS, 'content-type': MIME[path.extname(arq)] || 'application/octet-stream',
+    // D1043: o app do celular sincroniza também com um servidor próprio que a pessoa escolher (outro endereço HTTPS)
+    const csp = url.pathname.startsWith('/celular/') ? { 'content-security-policy': CABECALHOS['content-security-policy'].replace("connect-src 'self'", "connect-src 'self' https:") } : {};
+    res.writeHead(200, { ...CABECALHOS, ...csp, 'content-type': MIME[path.extname(arq)] || 'application/octet-stream',
       ...(url.pathname.startsWith('/assets/') ? { 'cache-control': 'public, max-age=31536000, immutable' } : {}) });
-    if (arq.endsWith('index.html')) return res.end(fs.readFileSync(arq, 'utf8').replace('__KOEMA_TOKEN__', TOKEN).replace('__KOEMA_VERSAO__', IDENTIDADE.versao_app || ''));
+    if (arq.endsWith('index.html')) {
+      const tokenHtml = TOKEN.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
+      const html = fs.readFileSync(arq, 'utf8').replace('__KOEMA_TOKEN__', () => tokenHtml)
+        .replace('__KOEMA_VERSAO__', IDENTIDADE.versao_app || '');
+      return res.end(html);
+    }
     fs.createReadStream(arq).pipe(res);
   } catch (e) {
     console.error(e);
@@ -2513,15 +2789,34 @@ export const servidor = http.createServer(async (req, res) => {
   }
 });
 servidor.once('close', DOCS.fechar);
+servidor.once('close', () => {
+  void SERVIDOR_MCP_ESTUDIO?.close();
+  void MCP_ESTUDIO?.fechar();
+});
 
-servidor.on('upgrade', (req, soquete, cabeca) => { if (TERMINAL?.atendeUpgrade(req, soquete)) return; tunel(req, soquete, cabeca); });
+servidor.on('upgrade', (req, soquete, cabeca) => {
+  if (TERMINAL?.atendeUpgrade(req, soquete)) return;
+  // porta de apps/daemon/src/server.ts:3320-3360
+  const authRemota = Boolean(String(process.env.KOEMA_UI_TOKEN || '').trim())
+    && !flagVerdadeira(process.env.KOEMA_UI_DISABLE_API_AUTH);
+  if (!peerLoopback(req.socket?.remoteAddress) && authRemota
+    && !authorizationTokenOk(req.headers.authorization, TOKEN)) {
+    soquete.end('HTTP/1.1 401 Unauthorized\r\n'
+      + 'WWW-Authenticate: Basic realm="OpenDesign", charset="UTF-8"\r\n'
+      + 'Connection: close\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
+  tunel(req, soquete, cabeca);
+});
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  exigirTokenHost(HOST);
   if (!SO_LEITURA && process.platform === 'linux') {
     const inventario = observarInstalados({ casa: casaDoInventario, dados: DADOS });
     servidor.once('close', () => inventario.fechar());
   }
   servidor.listen(PORT, HOST, () => console.log(`Koema em http://${HOST}:${PORT}${SO_LEITURA ? ' (só leitura)' : ''} · build ${PUBLIC}`));
+  if (SERVIDOR_MCP_ESTUDIO) console.log(`MCP do Estúdio em ${SERVIDOR_MCP_ESTUDIO.endpoint}`);
   FLUXOS.iniciar(); // relógio das automações: um intervalo de 30 s deste processo; em só leitura ou com a pasta reprovada, não liga
   for (const sinal of ['SIGTERM', 'SIGINT']) process.once(sinal, () => { FLUXOS.parar(); process.exit(0); });
 }

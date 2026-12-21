@@ -1,5 +1,6 @@
 // CAL6 · reserva recorrente semanal: uma confirmação, ocorrências individuais, cancelar uma ou as restantes.
 // Espec: evidencias/retomada-maquina-a/cal6-serie/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

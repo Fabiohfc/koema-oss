@@ -18,8 +18,13 @@ const NOME = /^[A-Za-z0-9][\w.-]{0,63}$/, SEGMENTO = /^[\w.@+ -]{1,120}$/, CARGA
 const identidade = (arqs) => sha(arqs.map((a) => `${a.rel}\0${sha(a.dados)}\n`).sort().join(''));
 const capa = (texto) => { const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(texto)?.[1] || '', campo = (k) => (new RegExp(`^${k}:\\s*["']?(.*?)["']?\\s*$`, 'm').exec(fm)?.[1] || '').trim(); return { nome_declarado: limpa(campo('name')).slice(0, 80) || null, descricao: limpa(campo('description')).slice(0, 300) || null }; };
 
-export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, procedencia = null, conhecidas = () => null, agora = Date.now, recusa = recusaPadrao, exigeConfirmacao = confirmaPadrao, limites = {} } = {}) {
+export function criarCargaHabilidades({ pasta, propria = null, estado, cargas, pedidos, procedencia = null, conhecidas = () => null, agora = Date.now, recusa = recusaPadrao, exigeConfirmacao = confirmaPadrao, limites = {} } = {}) {
   const L = { ...LIMITES, ...limites };
+  // D1031: `pasta` pode ser link para um catálogo de fora (clone git do arsenal), que é SÓ LEITURA. Com `propria`, o app grava só nela:
+  // carga nova, atualização, voltar e desfazer. A habilidade é lida de `propria` se estiver lá; senão, de `pasta`.
+  const base = propria ?? pasta;
+  const dirDe = (nome) => (propria && fs.existsSync(path.join(propria, nome)) ? path.join(propria, nome) : path.join(pasta, nome));
+  const soLeitura = (nome) => Boolean(propria) && !fs.existsSync(path.join(propria, nome)) && fs.existsSync(path.join(pasta, nome));
   const lerEstado = () => { const d = tenta(() => JSON.parse(fs.readFileSync(estado, 'utf8')), null); return d && typeof d.itens === 'object' && !Array.isArray(d.itens) ? d : { itens: {} }; };
   const gravaEstado = (d) => { fs.mkdirSync(path.dirname(estado), { recursive: true, mode: 0o700 }); fs.writeFileSync(`${estado}.tmp`, `${JSON.stringify(d, null, 1)}\n`, { mode: 0o600 }); fs.renameSync(`${estado}.tmp`, estado); };
 
@@ -68,7 +73,7 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
   // A habilidade que já existe com esse nome: na pasta do app (comparação inteira) ou no catálogo da máquina (só o SKILL.md).
   function pastaComoArquivos(dir) { const { arquivos } = daPasta(dir); return arquivos.some((a) => a.link) ? null : arquivos.map((a) => ({ rel: a.rel, dados: a.ler() })); }
   function situacao(nome, id, skillMd, mtime) {
-    const reg = lerEstado().itens[nome], dir = path.join(pasta, nome);
+    const reg = lerEstado().itens[nome], dir = dirDe(nome);
     if (reg && fs.existsSync(dir)) {
       const atual = tenta(() => pastaComoArquivos(dir), null);
       if (atual && identidade(atual) === id) return { estado: 'ja_existe', motivo: 'já está carregada neste app, igual' };
@@ -123,7 +128,7 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
   }
 
   // A pasta da habilidade ainda é a que o registro diz (a carregada e, se for o caso, a ligada)?
-  const integra = (nome, reg) => { const a = tenta(() => pastaComoArquivos(path.join(pasta, nome)), null); return Boolean(a) && identidade(a) === reg.sha256; };
+  const integra = (nome, reg) => { const a = tenta(() => pastaComoArquivos(dirDe(nome)), null); return Boolean(a) && identidade(a) === reg.sha256; };
   function troca(c, ligar) {
     const nome = typeof c.nome === 'string' && NOME.test(c.nome) ? c.nome : recusa(400, 'habilidade: nome inválido'), d = lerEstado(), reg = d.itens[nome] ?? recusa(404, 'essa habilidade não foi carregada neste app');
     if (reg.ligada === ligar) recusa(409, ligar ? 'essa habilidade já está ligada' : 'essa habilidade já está desligada');
@@ -155,6 +160,7 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
   function voltar(c = {}) {
     const nome = typeof c.nome === 'string' && NOME.test(c.nome) ? c.nome : recusa(400, 'nome de habilidade inválido'), d = lerEstado(), reg = d.itens[nome] ?? recusa(404, 'essa habilidade não está carregada neste app');
     const ant = anteriorDe(nome, reg) ?? recusa(409, 'esta habilidade não tem versão anterior guardada (só há uma depois de uma atualização)');
+    if (soLeitura(nome)) recusa(409, 'esta habilidade mora no catálogo só leitura (arsenal): o app não troca a pasta dela');
     if (!integra(nome, reg)) recusa(409, 'a pasta desta habilidade foi alterada depois da última carga: não troco por cima; confira a pasta antes');
     const dirCarga = path.join(cargas, ant.carga), meta = metaDe(ant.carga), item = meta.itens.find((x) => x.nome === nome);
     // Conselho 4 (R6c): a versão guardada tem de ser a que o registro diz (mesmo sha256) e sem link, conferida ANTES de pedir a confirmação e de mexer em qualquer pasta
@@ -163,7 +169,7 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
     const resumo = `Voltar a habilidade "${nome}" à versão anterior (${String(ant.sha256).slice(0, 12)}${ant.em ? `, de ${ant.em.slice(0, 10)}` : ''}).\nA versão de agora (${String(reg.sha256).slice(0, 12)}) sai da pasta do app e fica guardada na pasta da carga ${ant.carga}. Nada é apagado.\nA habilidade volta DESLIGADA e não confiável: ligar é outro passo.`;
     exigeConfirmacao(c, resumo);
     fs.mkdirSync(path.join(dirCarga, 'desfeito'), { recursive: true, mode: 0o700 });
-    fs.renameSync(path.join(pasta, nome), path.join(dirCarga, 'desfeito', nome)); fs.renameSync(path.join(dirCarga, 'antes', nome), path.join(pasta, nome));
+    fs.renameSync(dirDe(nome), path.join(dirCarga, 'desfeito', nome)); fs.renameSync(path.join(dirCarga, 'antes', nome), path.join(base, nome));
     d.itens[nome] = { ...item.estado_antes, ligada: false, confiavel: false }; gravaEstado(d);
     item.voltou = new Date(agora()).toISOString(); fs.writeFileSync(path.join(dirCarga, 'meta.json'), JSON.stringify(meta), { mode: 0o600 });
     tenta(() => procedencia?.registrar({ tipo: 'habilidade', nome, sha256: item.estado_antes.sha256, acao: 'volta à versão anterior (pela oficina), desligada' }));
@@ -171,9 +177,9 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
   }
 
   const api = {
-    limites: L, pasta, uso, voltar,
+    limites: L, pasta: base, dirDe, uso, voltar,
     // onda ação (item 1): auditoria da habilidade JÁ carregada (o que está na pasta do app agora), para ler antes de ligar
-    auditoria(nome) { if (typeof nome !== 'string' || !NOME.test(nome) || !lerEstado().itens[nome]) recusa(404, 'essa habilidade não foi carregada neste app'); const a = tenta(() => pastaComoArquivos(path.join(pasta, nome)), null); return a ? auditarArquivos(a) : recusa(409, 'não consegui ler a pasta desta habilidade (sumiu ou tem link)'); },
+    auditoria(nome) { if (typeof nome !== 'string' || !NOME.test(nome) || !lerEstado().itens[nome]) recusa(404, 'essa habilidade não foi carregada neste app'); const a = tenta(() => pastaComoArquivos(dirDe(nome)), null); return a ? auditarArquivos(a) : recusa(409, 'não consegui ler a pasta desta habilidade (sumiu ou tem link)'); },
     carregadas: () => Object.entries(lerEstado().itens).map(([nome, i]) => ({ nome, ...i })),
     pedidos: () => tenta(() => fs.readFileSync(pedidos, 'utf8'), '').split('\n').map((l) => tenta(() => JSON.parse(l), null)).filter(Boolean),
     pedir,
@@ -189,15 +195,17 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
       const alvo = escolhidos.map((n) => a.itens.find((i) => i.nome === n) ?? recusa(400, `"${limpa(n).slice(0, 64)}" não está nesta origem`));
       const fora = alvo.filter((i) => !['nova', 'mais_nova', 'mais_antiga'].includes(i.estado));
       if (fora.length) recusa(409, `não entra: ${fora.map((i) => `${i.nome} (${i.estado === 'invalida' ? i.motivo : 'já existe igual'})`).join('; ')}`, { itens: fora.map(paraTela) });
-      const troca = alvo.filter((i) => fs.existsSync(path.join(pasta, i.nome)));
+      const doArsenal = alvo.filter((i) => soLeitura(i.nome));
+      if (doArsenal.length) recusa(409, `já existe no catálogo só leitura (arsenal), que o app não altera: ${doArsenal.map((i) => i.nome).join(', ')}. Carregue com outro nome.`);
+      const troca = alvo.filter((i) => fs.existsSync(dirDe(i.nome)));
       const resumo = `Carregar ${pl(alvo.length, 'habilidade', 'habilidades')} de ${a.origem.valor} para a pasta do app, DESLIGADAS e marcadas como NÃO CONFIÁVEIS:\n${alvo.map((i) => `- ${i.nome} (${pl(i.arquivos, 'arquivo', 'arquivos')}, ${i.bytes} bytes${i.estado === 'nova' ? '' : `; ${i.motivo}`})`).join('\n')}\n`
         + `${troca.length ? `${troca.length === 1 ? '1 já carregada é substituída' : `${troca.length} já carregadas são substituídas`}; a versão de antes fica guardada para o desfazer.\n` : ''}Nenhum agente passa a usar essas habilidades: ligar é outro passo, depois de auditar.`;
       exigeConfirmacao(c, resumo);
       const t = agora(), id = `h${new Date(t).toISOString().replace(/[-:.]/g, '')}${sha(`${t}${alvo.map((i) => i.nome).join()}`).slice(0, 4)}`, dirCarga = path.join(cargas, id), d = lerEstado(), em = new Date(t).toISOString();
-      fs.mkdirSync(dirCarga, { recursive: true, mode: 0o700 }); fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
+      fs.mkdirSync(dirCarga, { recursive: true, mode: 0o700 }); fs.mkdirSync(base, { recursive: true, mode: 0o700 });
       const meta = { carga: id, tipo: 'habilidades', em, origem: a.origem, itens: [] };
       for (const i of alvo) {
-        const destino = path.join(pasta, i.nome), chegando = path.join(pasta, `.entrando-${id}-${i.nome}`), substituiu = fs.existsSync(destino);
+        const destino = path.join(base, i.nome), chegando = path.join(base, `.entrando-${id}-${i.nome}`), substituiu = fs.existsSync(destino);
         for (const arq of i.lidos) { const alvoArq = path.join(chegando, ...arq.rel.split('/')); fs.mkdirSync(path.dirname(alvoArq), { recursive: true, mode: 0o700 }); fs.writeFileSync(alvoArq, arq.dados, { mode: 0o600, flag: 'wx' }); } // 0600: sem permissão de execução
         if (substituiu) { fs.mkdirSync(path.join(dirCarga, 'antes'), { recursive: true, mode: 0o700 }); fs.renameSync(destino, path.join(dirCarga, 'antes', i.nome)); }
         fs.renameSync(chegando, destino);
@@ -207,7 +215,7 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
         tenta(() => procedencia?.registrar({ tipo: 'habilidade', nome: i.nome, origem: origemItem, sha256: i.sha256, acao: substituiu ? 'atualização (carga em massa)' : 'entrada (carga em massa, desligada, não confiável)', extra: { carga: id, ...(a.zip ? { raiz_no_zip: i.raiz } : {}) } }));
       }
       fs.writeFileSync(path.join(dirCarga, 'meta.json'), JSON.stringify(meta), { mode: 0o600 }); gravaEstado(d);
-      return { feito: `Habilidades: carga de ${alvo.length} habilidade(s), desligadas e não confiáveis (carga ${id})`, carga: id, nomes: alvo.map((i) => i.nome), desligadas: true, confiaveis: false, pasta, desfazer: { carga: id } };
+      return { feito: `Habilidades: carga de ${alvo.length} habilidade(s), desligadas e não confiáveis (carga ${id})`, carga: id, nomes: alvo.map((i) => i.nome), desligadas: true, confiaveis: false, pasta: base, desfazer: { carga: id } };
     },
     // Volta o que continua igual ao que a carga pôs; o que foi mexido depois fica onde está, e a resposta diz qual e por quê.
     desfazer(c = {}) {
@@ -215,7 +223,7 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
       const dirCarga = path.join(cargas, c.carga), meta = tenta(() => JSON.parse(fs.readFileSync(path.join(dirCarga, 'meta.json'), 'utf8')), null);
       if (!meta || meta.tipo !== 'habilidades') recusa(404, 'não achei essa carga: nada a desfazer');
       if (meta.desfeita) recusa(409, 'essa carga já foi desfeita');
-      const olha = meta.itens.map((i) => { const dir = path.join(pasta, i.nome), atual = fs.existsSync(dir) ? tenta(() => pastaComoArquivos(dir), null) : null; return { ...i, volta: Boolean(atual) && identidade(atual) === i.sha256, motivo: !fs.existsSync(dir) ? 'já não está na pasta do app' : 'foi alterada depois da carga' }; });
+      const olha = meta.itens.map((i) => { const dir = dirDe(i.nome), atual = fs.existsSync(dir) ? tenta(() => pastaComoArquivos(dir), null) : null, ro = soLeitura(i.nome); return { ...i, volta: !ro && Boolean(atual) && identidade(atual) === i.sha256, motivo: ro ? 'mora no catálogo só leitura (arsenal)' : !fs.existsSync(dir) ? 'já não está na pasta do app' : 'foi alterada depois da carga' }; });
       const volta = olha.filter((i) => i.volta), fica = olha.filter((i) => !i.volta);
       if (!volta.length) recusa(409, 'nada desta carga continua como entrou: nada a desfazer', { nao_volta: fica.map((i) => ({ nome: i.nome, motivo: i.motivo })) });
       const resumo = `Desfazer a carga ${meta.carga}: ${volta.length === 1 ? '1 habilidade sai' : `${volta.length} habilidades saem`} da pasta do app (${volta.map((i) => i.nome).join(', ')})${volta.some((i) => i.substituiu) ? '; as que tinham versão anterior voltam a ela' : ''}.`
@@ -223,8 +231,8 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
       exigeConfirmacao(c, resumo);
       const d = lerEstado(); fs.mkdirSync(path.join(dirCarga, 'desfeito'), { recursive: true, mode: 0o700 });
       for (const i of volta) {
-        fs.renameSync(path.join(pasta, i.nome), path.join(dirCarga, 'desfeito', i.nome));
-        if (i.substituiu) fs.renameSync(path.join(dirCarga, 'antes', i.nome), path.join(pasta, i.nome));
+        fs.renameSync(dirDe(i.nome), path.join(dirCarga, 'desfeito', i.nome));
+        if (i.substituiu) fs.renameSync(path.join(dirCarga, 'antes', i.nome), path.join(base, i.nome));
         if (i.estado_antes) d.itens[i.nome] = i.estado_antes; else delete d.itens[i.nome];
         tenta(() => procedencia?.registrar({ tipo: 'habilidade', nome: i.nome, sha256: i.estado_antes?.sha256 ?? null, acao: i.substituiu ? 'volta à versão anterior (carga desfeita)' : 'saida' }));
       }
@@ -245,7 +253,7 @@ export function criarCargaHabilidades({ pasta, estado, cargas, pedidos, proceden
     ler({ nome, arquivo = 'SKILL.md', de = 0 } = {}) {
       const reg = typeof nome === 'string' && NOME.test(nome) ? lerEstado().itens[nome] : null, nao = (erro) => ({ ok: false, erro });
       if (!reg || reg.ligada !== true) return nao('habilidade não está ligada neste app');
-      const arqs = tenta(() => pastaComoArquivos(path.join(pasta, nome)), null);
+      const arqs = tenta(() => pastaComoArquivos(dirDe(nome)), null);
       if (!arqs || identidade(arqs) !== reg.sha256) return nao('a habilidade mudou depois de ligada: não é lida até o dono ligar de novo');
       const a = arqs.find((x) => x.rel === arquivo);
       if (!a) return nao(`arquivo não existe nesta habilidade; os que existem: ${arqs.map((x) => x.rel).slice(0, 40).join(', ')}`);

@@ -1,5 +1,6 @@
 // Onda 18c (P1-4) · Estatísticas: consumo lido do disco em HOME isolada (fixtures). Duas contas do Claude Code, sessões do Codex,
 // motor local de mentira, disco; fonte ausente = null ("sem dado"); nada de rede. Rodar: node --test teste/estatisticas_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -3,11 +3,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { semPsModulePath } from './ambiente.mjs';
 
 const GIB = 1024 ** 3;
 const tenta = (fn, alt = null) => { try { return fn(); } catch { return alt; } };
 const lerArquivo = (p) => fs.readFileSync(p, 'utf8');
-const rodaReal = (cmd, args) => new Promise((ok) => { try { execFile(cmd, args, { timeout: 6000, maxBuffer: 1 << 20, windowsHide: true }, (e, out) => ok(e ? null : String(out))); } catch { ok(null); } });
+const rodaReal = (cmd, args) => new Promise((ok) => { try { execFile(cmd, args, { timeout: 6000, maxBuffer: 1 << 20, windowsHide: true, env: semPsModulePath() }, (e, out) => ok(e ? null : String(out))); } catch { ok(null); } });
 
 /** /proc/meminfo → { total_gib, livre_gib } (livre = MemAvailable, o que dá para usar sem trocar para disco). */
 export function memDoMeminfo(texto) {

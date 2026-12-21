@@ -1,6 +1,7 @@
 // Teste da ONDA 3 do harness da Koema (D492): plano revisável, tarefas, fila de mensagens com guiar e interromper.
 // MOTOR SIMULADO (roteiro), kernel e quadro de mentira, casa do usuário de mentira em pasta temporária. Sem GPU, sem modelo local,
 // sem pendência, memória ou arquivo real. Rodar: node teste/harness_onda3_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

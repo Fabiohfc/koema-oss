@@ -1,4 +1,5 @@
 // N5 · página por ID (metadados) separada do conteúdo e travessia paginada da árvore de blocos. Espec: evidencias/retomada-maquina-a/n5-api-blocos/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

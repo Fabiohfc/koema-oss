@@ -2,6 +2,7 @@
 // na política local" (escolher.mjs, R1, ramo sessao.fixado) a "Koema cria uma conexão direta com a alexa aqui de casa".
 // Causa: routing-policy.json de 31/10 lista só 3 modelos; catálogo e motor têm 11+. Regra nova: elegível = do catálogo, vivo no motor, não
 // descartado (a mesma fonte do seletor). Fixado não elegível/indisponível: segue no Automático com aviso de uma linha, nunca ok:false.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

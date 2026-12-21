@@ -217,7 +217,8 @@ export function criarMotor({ dir, agora = Date.now, leituras = {}, pedir = null,
     if (!teste) {
       // Idempotência: fluxo + sha + instante nominal. A chave é gravada ANTES de rodar: nem reinício roda a mesma ocorrência duas vezes.
       if (modo === 'agendada' && !it.tentativa) {
-        const chave = `${id}|${v.sha}|${nominalDe(gatilho.nominal)}`;
+        // D1024: evento usa o instante exato; no minuto, o 2º evento do mesmo minuto virava "repetida" e sumia calado (nem rodava nem batia no teto)
+        const chave = `${id}|${v.sha}|${gatilho.tipo === 'evento' ? gatilho.nominal : nominalDe(gatilho.nominal)}`;
         if (f.chaves.includes(chave)) return { resultado: 'repetida' };
         f.chaves = [...f.chaves, chave].slice(-50); salva();
       }

@@ -44,6 +44,15 @@ export function criarMemoriaOrigem({ harness, dir, agora = Date.now, recusa = re
     },
   };
 }
+// D1026: o que a busca da Memória devolve das propostas do app (ainda na quarentena): só as não esquecidas cujo título casa com a pergunta.
+export function propostasNaBusca(notas, termos) {
+  if (!termos.length) return [];
+  return notas.filter((p) => !p.esquecida).map((p) => {
+    const baixo = p.titulo.toLowerCase(), casam = termos.filter((t) => baixo.includes(t)).length;
+    return casam >= Math.min(2, termos.length) ? { id: `proposta-${p.chave}`, pontos: casam * 10, tag: 'proposta', data: p.em ? new Date(p.em - new Date(p.em).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : null /* dia local, não UTC */, desc: p.titulo,
+      trecho: `proposta enviada à quarentena pela conversa "${p.sessao_titulo || p.sessao}"; ainda não está no hub` } : null;
+  }).filter(Boolean);
+}
 export const P = '/api/k/o3/memoria-origem';
 export function registrarMemoriaOrigem(roteador, m) {
   roteador.leitura(`${P}/lista`, () => m.lista());

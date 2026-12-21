@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Objetivo durável da Koema (host-agnóstico): o objetivo vive fora da sessão, com dono, batimento e passos.
+Ideia copiada do DurableRun do Omega (future-agi/omega, Apache-2.0): claim + heartbeat + compare-and-set,
+e escrita de dono antigo recusada. Qualquer host (Claude Code, Codex, opencode, app) usa pela linha de comando.
+
+  koema-objetivo abrir ID "texto" [--sessao tmux] [--criterio "..."] [--host app]
+  koema-objetivo pegar ID DONO [--parado-apos S]   # vira dono se livre ou se o dono parou de bater
+  koema-objetivo bater ID DONO                      # batimento; sai 3 se DONO não é mais o dono
+  koema-objetivo passo ID DONO "feito"              # registra passo feito; sai 3 se DONO foi superado
+  koema-objetivo concluir ID DONO "resultado"
+  koema-objetivo pausar ID DONO "motivo"            # sai de parados/vigia; abrir de novo reabre
+  koema-objetivo parados [--apos S]                 # objetivos abertos sem batimento há S segundos
+  koema-objetivo retomar ID                         # texto para mandar a quem vai continuar
+  koema-objetivo ver [ID]
+"""
+import fcntl, json, os, sys, time, pathlib, contextlib
+
+BASE = pathlib.Path(os.environ.get("KOEMA_OBJETIVOS", pathlib.Path.home() / ".koema/objetivos"))
+ARQ, TRAVA = BASE / "objetivos.json", BASE / ".trava"
+PARADO_PADRAO = 20 * 60
+
+
+@contextlib.contextmanager
+def store():
+    BASE.mkdir(parents=True, exist_ok=True)
+    with open(TRAVA, "a") as t:
+        fcntl.flock(t, fcntl.LOCK_EX)  # solta sozinha se o processo morrer (kill -9)
+        d = json.loads(ARQ.read_text()) if ARQ.exists() else {}
+        try:
+            yield d
+        except SystemExit as e:  # sai() dentro do bloco: grava só se a saída é de sucesso
+            if e.code not in (0, None): raise
+            grava(d); raise
+        grava(d)
+
+
+def grava(d):
+        tmp = ARQ.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, ARQ)
+
+
+def sai(msg, cod=0):
+    print(msg if isinstance(msg, str) else json.dumps(msg, ensure_ascii=False, indent=1))
+    sys.exit(cod)
+
+
+def opt(args, nome, padrao=None):
+    if nome in args:
+        i = args.index(nome); v = args[i + 1]; del args[i:i + 2]; return v
+    return padrao
+
+
+def main(a):
+    if not a: sai(__doc__, 2)
+    cmd, agora = a.pop(0), time.time()
+    if cmd == "abrir":
+        sessao, criterio, host = opt(a, "--sessao", ""), opt(a, "--criterio", ""), opt(a, "--host", "")
+        oid, texto = a
+        with store() as d:
+            if oid in d and d[oid]["status"] == "aberto": sai(f"{oid} já está aberto", 1)
+            d[oid] = {"texto": texto, "criterio": criterio, "sessao": sessao, "status": "aberto", "dono": "",
+                      "aberto_em": agora, "batida": agora, "passos": [], **({"host": host} if host else {})}
+        sai(f"aberto {oid}")
+    if cmd == "parados":
+        apos = float(opt(a, "--apos", PARADO_PADRAO))
+        with store() as d:
+            sai([{"id": k, **{c: v.get(c, "") for c in ("sessao", "dono", "host")}, "parado_min": round((agora - v["batida"]) / 60)}
+                 for k, v in d.items() if v["status"] == "aberto" and agora - v["batida"] > apos])
+    if cmd == "ver":
+        with store() as d: sai(d.get(a[0], f"{a[0]} não existe") if a else d)
+    oid = a.pop(0)
+    with store() as d:
+        o = d.get(oid)
+        if not o: sai(f"{oid} não existe", 1)
+        if cmd == "retomar":
+            feitos = "\n".join(f"- {p['texto']}" for p in o["passos"][-15:]) or "- (nenhum passo registrado)"
+            sai(f"Objetivo {oid}: {o['texto']}\nCritério de pronto: {o['criterio'] or '(não definido)'}\n"
+                f"Já feito (não refaça):\n{feitos}\nSiga do próximo passo. Registre cada passo com "
+                f"`koema-objetivo passo {oid} <dono> \"...\"` e feche com `koema-objetivo concluir`.")
+        if o["status"] != "aberto": sai(f"{oid} está {o['status']}", 1)
+        dono = a.pop(0)
+        if cmd == "pegar":
+            apos = float(opt(a, "--parado-apos", PARADO_PADRAO))
+            livre = not o["dono"] or o["dono"] == dono or agora - o["batida"] > apos
+            if not livre: sai(f"{oid} tem dono vivo: {o['dono']}", 3)
+            if o["dono"] and o["dono"] != dono:
+                o["passos"].append({"texto": f"(retomado por {dono}; {o['dono']} parou de bater)", "dono": dono, "em": agora})
+            o.update(dono=dono, batida=agora); sai(f"{dono} pegou {oid}")
+        if o["dono"] != dono: sai(f"{dono} não é mais o dono de {oid} (dono: {o['dono'] or 'ninguém'})", 3)
+        o["batida"] = agora
+        if cmd == "bater": sai("ok")
+        if cmd == "passo":
+            o["passos"].append({"texto": a[0], "dono": dono, "em": agora}); sai("ok")
+        if cmd == "concluir":
+            o.update(status="concluido", resultado=a[0] if a else "", concluido_em=agora); sai(f"{oid} concluído")
+        if cmd == "pausar":
+            o.update(status="pausado", motivo=a[0] if a else "", pausado_em=agora); sai(f"{oid} pausado")
+    sai(__doc__, 2)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

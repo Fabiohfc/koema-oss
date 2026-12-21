@@ -79,6 +79,7 @@ export function registrar(roteador, opcoes = {}) {
   roteador.get('/api/k/arquivos/busca', ({ q }) => arquivos.buscar(c.raizes, s(q, 'raiz'), { q: s(q, 'q'), conteudo: s(q, 'conteudo') === '1', caminho: s(q, 'caminho') ?? '', limite: s(q, 'limite'), limpa }), { token: true });
   // Conversa: sessões, histórico antigo, fontes de cada resposta, anexos, modelos · F03 F29 F28 F04 F05
   roteador.get('/api/k/sessoes', () => sessoes.listar(c.sessoes, { limpa }), { token: true });
+  roteador.get('/api/k/sessoes/busca', ({ q }) => sessoes.buscar(c.sessoes, s(q, 'q'), { limpa }), { token: true }); // D1015: conversas de antes do harness
   roteador.get('/api/k/sessao', ({ q }) => sessoes.ler(c.sessoes, s(q, 'origem') ?? 'disco', s(q, 'id'), { limpa }), { token: true });
   roteador.get('/api/k/transcricao', ({ q }) => sessoes.passos(c.projetos, s(q, 'id'), { limpa }), { token: true });
   roteador.get('/api/k/rastros', () => sessoes.rastros(c.rastros, { limpa }), { token: true });

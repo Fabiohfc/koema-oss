@@ -3,6 +3,7 @@
 // oferta vazia e repassava só texto, ignorando as ferramentas do turno. A conta deve receber as ferramentas pelo mesmo protocolo dos
 // agentes (`motorAssinatura`): o Claude devolve {texto, chamadas} em JSON validado e SÓ o harness executa, com política e cartão.
 // Nenhuma ferramenta nativa da CLI e nenhum MCP são ligados.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

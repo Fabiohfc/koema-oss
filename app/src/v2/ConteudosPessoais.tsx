@@ -8,7 +8,7 @@ import { prepararMcpDePacote, prepararColegaDePacote } from './passagensDePacote
 type Verificacao = { veredito: string; cartao: CartaoConexao };
 type DecisaoPendente = { tipo: string; nome: string; explicacao: string; bloco?: unknown; exato?: string };
 type Origem = { plugin: string; versao: string; hash: string; decisoes?: DecisaoPendente[] };
-type Item = { tipo: string; nome: string; descricao: string; exato: string; sha: string; recusado?: boolean; motivo?: string; procedencia?: Origem; versoes?: { sha: string; exato: string }[] };
+type Item = { tipo: string; nome: string; descricao: string; exato: string; sha: string; recusado?: boolean; legada?: boolean; motivo?: string; procedencia?: Origem; versoes?: { sha: string; exato: string }[] };
 type Proposta = { id: string; tipo: string; nome: string; exato: string; antes: string; recusado: boolean; verificacao: Verificacao; diff: { linhas: { t: string; s: string }[] } };
 type Previa = { id: string; sha: string; itens: Item[]; procedencia: Origem; verificacao: Verificacao; ignorados: string[]; decisoes: DecisaoPendente[] };
 type Estado = { itens: Item[]; grupos: Record<string, Origem>; propostas: Proposta[]; mods?: { nome: string; versoes: { sha: string }[] }[] };
@@ -59,7 +59,9 @@ export default function ConteudosPessoais({ aba }: { aba: 'plugin' | 'skills' | 
         </div>}
         {aba === 'skills' && <div data-skill-editor className="space-y-3">
             <p className="text-koema-muted">Escreva uma habilidade para a conversa. Cada alteração guarda a versão anterior.</p>
-            <div className="flex flex-wrap gap-2"><button className="k-btn" onClick={() => editar()}>Nova habilidade</button>{estado.dado?.itens.filter((i) => i.tipo === 'skill').map((i) => <button className="k-btn" key={i.nome} onClick={() => editar(i)}>Editar {i.nome}</button>)}</div>
+            {/* D1021: as habilidades desta máquina (legadas, centenas no arsenal) ficam recolhidas; as próprias e o formulário vêm primeiro. */}
+            <div className="flex flex-wrap gap-2"><button className="k-btn" onClick={() => editar()}>Nova habilidade</button>{estado.dado?.itens.filter((i) => i.tipo === 'skill' && !i.legada).map((i) => <button className="k-btn" key={i.nome} onClick={() => editar(i)}>Editar {i.nome}</button>)}</div>
+            {!!estado.dado?.itens.some((i) => i.tipo === 'skill' && i.legada) && <details className="k-detalhe" data-legadas><summary>Habilidades desta máquina ({estado.dado.itens.filter((i) => i.tipo === 'skill' && i.legada).length})</summary><div className="flex flex-wrap gap-2 mt-2">{estado.dado.itens.filter((i) => i.tipo === 'skill' && i.legada).map((i) => <button className="k-btn" key={i.nome} onClick={() => editar(i)}>Editar {i.nome}</button>)}</div></details>}
             <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void age(async () => setLeitura(await manda('mods/conteudos/conferirSkill', { nome, descricao, corpo }))); }}>
                 <label className="block">Nome da habilidade<input className={campo} value={nome} readOnly={base !== null} onChange={(e) => { setNome(e.target.value); setLeitura(null); }} maxLength={32} required /></label>
                 <label className="block">Descrição<input className={campo} value={descricao} onChange={(e) => { setDescricao(e.target.value); setLeitura(null); }} maxLength={300} required /></label>

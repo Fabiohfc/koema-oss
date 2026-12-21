@@ -6,17 +6,21 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn, execFile } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { LANCADORES } from '../onda2/terminal.mjs';
 import { recusa, limpa, tenta, semLinkDoSistema } from '../onda2/comum.mjs';
 import { mataGrupo } from '../plataforma/processo.mjs';
 import { detectar } from '../modelos/escolher.mjs';
-import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN } from './tabela.mjs';
+import { checkWindowsCmdShimCommandLineSize } from '../estudio/sistemas/limite-comando-windows.mjs';
+import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, ESFORCO_CLI, FAMILIAS_COM_ESFORCO, esforcoObservado, modeloObservado, usoCodex, cotaCodex } from './tabela.mjs';
+import { semPsModulePath } from '../plataforma/ambiente.mjs';
+
 
 export const RECUSA_CONFIDENCIAL = 'Conversa confidencial: só modelo local. Nada foi enviado à assinatura.';
 // Variáveis que o filho recebe. Nada de token do app, chave de API ou variável da sessão que subiu a ponte.
 const AMBIENTE = ['HOME', 'PATH', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS',
+  'KOEMA_ESTUDIO_SESSION_FILE', 'KOEMA_ESTUDIO_URL',
   // Windows (teste real no maquina-b, 27/11): sem a casa e as pastas do perfil o claude.exe não acha o próprio login e a conta logada some do passo 4/7.
   'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'SystemRoot', 'windir', 'PATHEXT', 'TEMP', 'TMP', 'ComSpec'];
 // Mesma regra do terminal (`instalado` lá não é exportado e o arquivo não pode ser editado).
@@ -25,6 +29,23 @@ const instaladoReal = (bin) => tenta(() => { fs.accessSync(bin, fs.constants.X_O
 // Trava: o critério é o `detectar` de modelos/escolher.mjs, sem regra nova. Olha a frente e TODAS as mensagens, no texto
 // como veio e em minúsculas (as marcas "business plan" e "plano de negócios" de lá só casam em minúsculas).
 // `marca` = a marca que a conversa já tem no servidor. `confidencial: true` da tela só sobe; `false` é ignorado.
+// D1028 · cota do codex: o `exec` não a imprime e roda --ephemeral (sem arquivo de sessão). O `app-server` do mesmo programa responde
+// account/rateLimits/read; só esse pedido vai, sem conversa. Sem resposta em `prazo`, cota fica null (não informada).
+export function cotaAppServer(bin, env, { prazo = 10e3, gerar = spawn } = {}) {
+  return new Promise((ok) => {
+    let filho, buf = '', feito = false;
+    const fim = (v) => { if (feito) return; feito = true; clearTimeout(t); tenta(() => filho?.kill('SIGKILL')); ok(v); };
+    const t = setTimeout(() => fim(null), prazo);
+    try { filho = gerar(bin, ['app-server'], { env, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }); } catch { return fim(null); }
+    filho.on('error', () => fim(null)); filho.on('close', () => fim(null));
+    filho.stdout.on('data', (d) => {
+      buf += d; const ls = buf.split('\n'); buf = ls.pop();
+      for (const l of ls) { const m = tenta(() => JSON.parse(l), null); if (m?.id === 2) return fim(cotaCodex(m.result?.rateLimits)); if (m?.id === 1 && !m.result) return fim(null); }
+    });
+    filho.stdin.on('error', () => {});
+    filho.stdin.write(['{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"koema","version":"1"}}}', '{"jsonrpc":"2.0","method":"initialized"}', '{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read"}', ''].join('\n'));
+  });
+}
 export function trava({ mensagens = [], frente, confidencial, conteudos = [] } = {}, marca = []) {
   const textos = [frente, ...(Array.isArray(mensagens) ? mensagens : []).map((m) => m?.content)].filter((t) => typeof t === 'string');
   const achados = detectar({ conteudos: [...textos.flatMap((t) => [{ texto: t }, { texto: t.toLowerCase() }]), ...(Array.isArray(conteudos) ? conteudos : [])] });
@@ -58,22 +79,62 @@ export function gravadorLogin(arquivo) {
   };
 }
 
-// Pasta de trabalho das assinaturas: fora da home (lá dentro o programa subiria até o CLAUDE.md/AGENTS.md do dono).
-// No Windows o %TEMP% fica DENTRO da home (C:\Users\<u>\AppData\Local\Temp) e a guarda de raiz() recusava sempre: o login
-// nunca era conferido (elisbook, 04/12). Lá vai para <unidade>\KoemaArea\<usuário>; o install.ps1 deixa a pasta só do usuário.
-export function basePadrao(plataforma = process.platform, ambiente = process.env, usuario = () => os.userInfo().username) {
-  if (plataforma === 'win32') return path.win32.join(ambiente.SystemDrive || 'C:', '\\', 'KoemaArea', usuario(), 'assinaturas');
-  return path.join(ambiente.XDG_RUNTIME_DIR || os.tmpdir(), 'koema-assinaturas');
+// Predator 19/12: no Windows o os.tmpdir() fica DENTRO da home (C:\\Users\\<u>\\AppData\\Local\\Temp) e o raiz() recusava
+// tudo ('etapa cwd'). Lá a base vai para a raiz do disco do sistema, uma pasta por usuário, fora da home; o programa
+// então não sobe até C:\\Users\\<u>\\CLAUDE.md. A ACL é fechada só para o usuário (protegerPastaWindows).
+export function basePadraoAssinaturas({ plataforma = process.platform, ambiente = process.env, tmp = os.tmpdir(), reserva = false } = {}) {
+  if (plataforma !== 'win32') return reserva ? null : path.join(ambiente.XDG_RUNTIME_DIR || tmp, 'koema-assinaturas');
+  const disco = String(ambiente.SystemDrive || ambiente.SYSTEMDRIVE || 'C:').replace(/[\\/]+$/, '');
+  const usuario = String(ambiente.USERNAME || ambiente.username || 'usuario').replace(/[^A-Za-z0-9._-]/g, '_') || 'usuario';
+  // reserva: máquina com a raiz do disco trancada (o padrão do Windows deixa usuário comum criar pasta lá; empresa pode tirar).
+  // ProgramData também fica fora da home e aceita pasta nova de usuário comum; a ACL é conferida do mesmo jeito.
+  const pai = reserva ? String(ambiente.ProgramData || ambiente.PROGRAMDATA || path.win32.join(disco + '\\', 'ProgramData')) : disco + '\\';
+  return path.win32.join(pai, 'koema-assinaturas-' + usuario);
 }
+
+// Windows: herança da raiz do disco deixa 'Authenticated Users' modificar subpastas; corta a herança e dá controle total
+// só ao usuário atual. Depois CONFERE a ACL efetiva por SID (independe do idioma do Windows): dono tem de ser o usuário
+// (ou Administradores/SYSTEM), herança cortada, e nenhuma regra de permissão para outro SID. Pasta pré-criada por outro
+// usuário ou com ACE explícita alheia vira recusa (nada é rodado numa pasta aberta). Roda uma vez por processo e pasta.
+export const SIDS_CONFIAVEIS = Object.freeze(['S-1-5-18', 'S-1-5-32-544']); // SYSTEM, Administradores
+const LER_ACL_PS = "$a=Get-Acl -LiteralPath $env:KOEMA_PASTA_ACL;$S=[System.Security.Principal.SecurityIdentifier];" +
+  "[pscustomobject]@{eu=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value;dono=$a.GetOwner($S).Value;" +
+  "protegida=$a.AreAccessRulesProtected;regras=@($a.GetAccessRules($true,$true,$S)|%{[pscustomobject]@{sid=$_.IdentityReference.Value;tipo=[string]$_.AccessControlType}})}|ConvertTo-Json -Compress -Depth 4";
+// Aberto de dentro do PowerShell 7, o filho herda o PSModulePath do 7 e o powershell.exe (5.1) não carrega o Get-Acl.
+// Sem a variável, o 5.1 monta o caminho padrão dele.
+export { semPsModulePath };
+export function protegerPastaWindows(pastaBase, { ambiente = process.env, executar = execFileSyncReal } = {}) {
+  const dono = ambiente.USERDOMAIN ? `${ambiente.USERDOMAIN}\\${ambiente.USERNAME}` : ambiente.USERNAME;
+  if (!dono) recusa(500, 'não foi possível identificar o usuário do Windows para proteger a pasta das assinaturas: nada foi rodado');
+  executar('icacls', [pastaBase, '/inheritance:r', '/grant:r', `${dono}:(OI)(CI)F`], { windowsHide: true, timeout: 15000, stdio: 'ignore' });
+  const bruto = executar('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', LER_ACL_PS],
+    { windowsHide: true, timeout: 30000, encoding: 'utf8', env: { ...semPsModulePath(ambiente), KOEMA_PASTA_ACL: pastaBase } });
+  conferirAclWindows(JSON.parse(String(bruto || '').trim() || 'null'));
+}
+export function conferirAclWindows(acl) {
+  const nega = (m) => recusa(500, `a pasta de trabalho das assinaturas não é só do usuário (${m}): apague a pasta e tente de novo; nada foi rodado`);
+  if (!acl || typeof acl.eu !== 'string' || !acl.eu.startsWith('S-1-')) nega('ACL ilegível');
+  const confia = new Set([acl.eu, ...SIDS_CONFIAVEIS]);
+  if (!confia.has(acl.dono)) nega('dono é outro usuário');
+  if (acl.protegida !== true) nega('herança não foi cortada');
+  const regras = Array.isArray(acl.regras) ? acl.regras : acl.regras ? [acl.regras] : [];
+  const alheia = regras.find(r => r?.tipo === 'Allow' && !confia.has(r.sid));
+  if (alheia) nega('há permissão para outro usuário');
+  if (!regras.some(r => r?.tipo === 'Allow' && r.sid === acl.eu)) nega('o usuário não tem acesso');
+}
+function execFileSyncReal(...a) { return execFileSync(...a); }
 
 export function criarAssinaturas({
   lancadores = LANCADORES, instalado = instaladoReal, familias = FAMILIAS, mapa = LANCADOR, fora = FORA,
   lancadoresEnxame = [],
-  base = basePadrao(), home = os.homedir(),
   marcaDe = () => [], registro = () => {}, agora = Date.now, ambiente = process.env,
-  plataforma = process.platform, executarEstado = execFile, diagnosticoLogin = () => {},
+  plataforma = process.platform, base = basePadraoAssinaturas({ plataforma, ambiente }), home = os.homedir(),
+  baseReserva = basePadraoAssinaturas({ plataforma, ambiente, reserva: true }),
+  // icacls só existe no Windows de verdade; testes que simulam win32 no Linux injetam protegerPasta quando querem vê-lo
+  protegerPasta = plataforma === 'win32' && process.platform === 'win32' ? (b) => protegerPastaWindows(b, { ambiente }) : () => {}, executarEstado = execFile, diagnosticoLogin = () => {},
   tempoLimite = 180e3, tetoEntrada = 96 << 10, tetoEntradaPorConversa = null, tetoSaida = 512 << 10, graca = 1500, validadeEstado = 60e3, guarda = 600e3, maxAtivas = 3,
   politica = () => ({ modo: 'leitura', pastas: [] }),
+  lerCota = null, // D1028: consulta de cota do codex (o app passa cotaAppServer); sem ela, cota do codex fica não informada
   pool = null, // onda 18f (C7): fila de contas por família (assinaturas/pool.mjs); sem pool, a conta é a da casa, como antes
 } = {}) {
   const pedidos = new Map(), visto = new Map(), cacheEstado = new Map();
@@ -84,8 +145,14 @@ export function criarAssinaturas({
   const nota = (extra) => tenta(() => registro({ em: new Date(agora()).toISOString(), ...extra }));
 
   // Pasta própria e vazia por assinatura, fora da home (dentro dela o programa subiria até o CLAUDE.md/AGENTS.md do dono).
+  let protegida = null;
   function raiz() {
-    fs.mkdirSync(base, { recursive: true, mode: 0o700 });
+    try { fs.mkdirSync(base, { recursive: true, mode: 0o700 }); }
+    catch (e) {
+      if (!baseReserva || baseReserva === base || !['EACCES', 'EPERM'].includes(e?.code)) throw e;
+      base = baseReserva; fs.mkdirSync(base, { recursive: true, mode: 0o700 }); // a ACL desta também é fechada e conferida abaixo
+    }
+    if (protegida !== base) { protegerPasta(base); protegida = base; }
     const real = fs.realpathSync(base), st = fs.lstatSync(base), casa = tenta(() => fs.realpathSync(home), home);
     // A3: process.getuid não existe no Windows (chamar quebraria com TypeError toda vez). Lá a checagem de dono/permissão
     // POSIX não se aplica; confia-se na ACL padrão da pasta do usuário (a pasta nasce com mkdirSync acima, sem reaproveitar).
@@ -171,8 +238,7 @@ export function criarAssinaturas({
     if (bytes > limiteEntrada) recusa(413, `conversa grande demais para a assinatura (${bytes} bytes; teto ${limiteEntrada}): compacte antes`);
     limpaVelhos();
     const ativas = ocupacao();
-    // Uma pasta por assinatura. A vaga só volta quando o processo fecha, inclusive depois de pedir cancelamento.
-    if (ativas.some((p) => p.assinatura === a.id)) recusa(409, `${a.nome} já está respondendo outra conversa; espere ou cancele`, { ocupacao_assinatura: true });
+    // Paralelo (07/12): uma pasta POR PEDIDO, então a mesma assinatura atende várias conversas juntas; o teto geral (maxAtivas) segue valendo.
     if (ativas.length >= maxAtivas) recusa(409, 'muitas conversas com assinatura ao mesmo tempo', { ocupacao_assinatura: true });
     const imagens = Array.isArray(corpo.imagens) ? corpo.imagens : [];
     if (imagens.length && !['claude', 'codex'].includes(a.familia)) recusa(422, `${a.nome} não recebe imagem por este launcher`);
@@ -181,7 +247,7 @@ export function criarAssinaturas({
     // Gerar um deck estruturado pode levar mais que uma conversa curta.
     // O prazo maior é por pedido e limitado; não muda o padrão das conversas.
     const prazo = Number.isFinite(corpo.tempoLimiteMs) ? Math.max(1000, Math.min(600000, Math.floor(corpo.tempoLimiteMs))) : tempoLimite;
-    const cwd = pasta(a.id), porArg = a.f.entrada !== 'stdin';
+    const cwd = pasta(`${a.id}-${crypto.randomBytes(6).toString('hex')}`), porArg = a.f.entrada !== 'stdin';
     // Só o lançador base da família usa a fila: os outros (claude-8, claudep, codex-kotas…) já trazem a própria pasta de configuração.
     const idConta = !enxame && a.id === a.familia ? pool?.escolher(a.familia) ?? null : null, conta = idConta ? pool.lista().find((c) => c.id === idConta) : null; // onda 18f (C7)
     if (idConta) pool.registrarUso(idConta);
@@ -189,6 +255,8 @@ export function criarAssinaturas({
     if (corpo.esquema && !['claude', 'codex'].includes(a.familia)) recusa(422, 'saída estruturada disponível apenas para Claude Code e Codex');
     const ambienteDaConta = env(enxame && a.home ? { provedor: a.familia, home: a.home } : conta);
     const entrada = a.familia === 'claude' && fotos.length ? JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: texto }, ...fotos.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.dados.toString('base64') } }))] } }) + '\n' : a.familia === 'codex' && corpo.esquema && typeof corpo.sistema === 'string' && corpo.sistema.trim() ? `${corpo.sistema.slice(0, 20000)}\n\n----- CONVERSA -----\n${texto}` : texto; // o Codex não tem opção de instrução de sistema: com esquema ela vai à frente do texto
+    // D1027: nível pedido pela conversa; só vai ao programa que aceita (Claude, Codex). Os outros respondem sem e a linha diz "não se aplica".
+    const pedidoEsforco = Object.hasOwn(ESFORCO_CLI, corpo.esforco ?? '') && FAMILIAS_COM_ESFORCO.has(a.familia) ? { nivel: corpo.esforco, valor: ESFORCO_CLI[corpo.esforco] } : null;
     let fd, filho, esquemaArquivo = null;
     try {
       if (corpo.esquema && a.familia === 'codex') { esquemaArquivo = path.join(cwd, 'esquema.json'); fs.writeFileSync(esquemaArquivo, JSON.stringify(corpo.esquema), { mode: 0o600 }); } // o Codex lê o esquema de um arquivo, na pasta do pedido (removida no fim ou se isto falhar)
@@ -200,7 +268,10 @@ export function criarAssinaturas({
         fd = fs.openSync(tmp, 'r');
         tenta(() => fs.unlinkSync(tmp)); // no Windows, o cleanup do cwd depois do close cobre arquivo aberto.
       }
-      const argv = a.f.args(porArg ? texto : undefined, typeof corpo.sistema === 'string' ? corpo.sistema : undefined, { ...permissao, imagens: fotos, esquema: corpo.esquema, esquemaArquivo });
+      const argv = a.f.args(porArg ? texto : undefined, typeof corpo.sistema === 'string' ? corpo.sistema : undefined, { ...permissao, imagens: fotos, esquema: corpo.esquema, esquemaArquivo, esforco: pedidoEsforco?.valor ?? null });
+      // porta de app/servidor/estudio/sistemas/limite-comando-windows.mjs:13
+      const limiteCmd = checkWindowsCmdShimCommandLineSize(a.f, a.bin, argv);
+      if (limiteCmd) recusa(413, limiteCmd.message, { ...limiteCmd });
       // maquina-b r18 (28/11): identidade + catálogo de ferramentas passaram o limite de ~32 mil caracteres da linha de comando do Windows
       // (spawn ENAMETOOLONG). O sistema vai por arquivo na pasta própria do pedido (apagada no fim), em toda plataforma.
       const iSis = argv.indexOf('--system-prompt');
@@ -212,9 +283,10 @@ export function criarAssinaturas({
       throw e;
     } finally { if (fd != null) fs.closeSync(fd); }
     const p = { id: crypto.randomBytes(12).toString('hex'), assinatura: a.id, nome: a.nome, familia: a.familia, nuvem: a.nuvem, conversa: typeof corpo.conversa === 'string' ? corpo.conversa.slice(0, 80) : null,
-      filho, estado: 'andando', texto: '', bytes: 0, aviso: null, erro: null, inicio: agora(), fim: null };
+      filho, estado: 'andando', texto: '', bytes: 0, aviso: null, erro: null, inicio: agora(), fim: null,
+      esforco: Object.hasOwn(ESFORCO_CLI, corpo.esforco ?? '') ? { preferencia: corpo.esforco, solicitado: pedidoEsforco, observado: null } : null };
     pedidos.set(p.id, p);
-    const mem = { estruturada: Boolean(corpo.esquema) }, dec = new StringDecoder('utf8'), decErr = new StringDecoder('utf8'); let resto = '', stderr = '', erroPrograma = null;
+    const mem = { estruturada: Boolean(corpo.esquema) }, dec = new StringDecoder('utf8'), decErr = new StringDecoder('utf8'); let resto = '', stderr = '', erroPrograma = null, stderrInicio = '';
     const emite = (s) => {
       if (!s || p.estado !== 'andando') return;
       const cabe = tetoSaida - p.bytes, b = Buffer.from(s);
@@ -229,7 +301,7 @@ export function criarAssinaturas({
       if (resto.length > (4 << 20)) resto = ''; // linha sem fim: descarta em vez de crescer sem teto
       for (const l of linhas) if (l.trim()) le(l);
     });
-    filho.stderr.on('data', (d) => { stderr = (stderr + decErr.write(d)).slice(-4000); });
+    filho.stderr.on('data', (d) => { const t = decErr.write(d); stderr = (stderr + t).slice(-4000); if (stderrInicio.length < 8000) stderrInicio += t; }); // o cabeçalho (esforço do codex) vem no começo
     filho.stdin?.on('error', () => {}); // o programa pode fechar a entrada antes de ler tudo
     filho.stdin?.end(porArg ? '' : entrada);
     const relogio = setTimeout(() => { if (p.estado !== 'andando') return; p.estado = 'tempo'; p.aviso = `sem resposta completa em ${prazo / 1000} s: o programa foi encerrado`; mata(p); }, prazo);
@@ -247,13 +319,19 @@ export function criarAssinaturas({
           } else p.estado = 'fim';
         }
         p.fim = agora();
+        if (p.esforco) p.esforco.observado = esforcoObservado(a.familia, stderrInicio);
+        p.modelo = modeloObservado(a.familia, stderrInicio);
+        if (a.familia === 'claude') { p.uso = mem.uso ?? null; p.cota = mem.cota ?? null; }
+        else if (a.familia === 'codex') p.uso = usoCodex(stderr);
         if (idConta && p.estado === 'erro' && (p.precisa_entrar || pool.ehLimite(p.erro, p.texto.slice(-2000)))) tenta(() => pool.marcarLimite(idConta, p.precisa_entrar ? 'precisa de login' : 'perto do limite')); // a próxima vai para outra conta
         if (plataforma !== 'win32') mataGrupo(filho.pid, 'SIGKILL'); // neto que ficou para trás no grupo depois de o programa sair (Windows: pai morto, pid pode ser reusado; não se mata árvore de pid alheio)
         if (p.estado === 'fim' || p.precisa_entrar) { visto.set(a.id, { estado: p.estado === 'fim' ? 'conectado' : 'precisa_entrar', em: new Date(p.fim).toISOString() }); cacheEstado.delete(a.id); }
         tenta(() => fs.rmSync(cwd, { recursive: true, force: true }));
         // Registro: tamanhos e desfecho. Nunca o texto, a saída de erro, os argumentos ou o ambiente.
         nota({ assinatura: a.id, familia: a.familia, nuvem: a.nuvem, pedido: p.id, ...(idConta ? { conta: idConta } : {}), desfecho: p.precisa_entrar ? 'precisa_entrar' : p.estado, entrada_bytes: bytes, saida_bytes: p.bytes, ms: p.fim - p.inicio });
-        ok(p);
+        // D1028: a cota do codex vem de uma consulta à parte; o pedido só "acaba" (saida/terminou) depois dela, com ou sem resposta
+        if (a.familia === 'codex' && p.estado === 'fim' && lerCota) { p.cotaPendente = true; lerCota(a.bin, ambienteDaConta).catch(() => null).then((c) => { p.cota = c; p.cotaPendente = false; ok(p); }); }
+        else ok(p);
       };
       filho.on('error', (e) => fecha(null, `não deu para rodar o programa (${e.code || 'erro'})`));
       filho.on('close', (codigo) => fecha(codigo));
@@ -265,7 +343,8 @@ export function criarAssinaturas({
   // Leitura em fluxo por pedaços: a tela chama de novo com `desde` = `proximo` até `acabou`.
   function saida(id, desde = 0) {
     const p = pega(id), de = Math.max(0, Math.min(Number(desde) || 0, p.texto.length));
-    return { pedido: p.id, assinatura: p.assinatura, estado: p.estado, acabou: p.estado !== 'andando' && p.fim != null, texto: p.texto.slice(de), proximo: p.texto.length, aviso: p.aviso, erro: p.erro, precisa_entrar: Boolean(p.precisa_entrar) };
+    const acabou = p.estado !== 'andando' && p.fim != null && !p.cotaPendente;
+    return { pedido: p.id, assinatura: p.assinatura, estado: p.estado, acabou, texto: p.texto.slice(de), proximo: p.texto.length, aviso: p.aviso, erro: p.erro, precisa_entrar: Boolean(p.precisa_entrar), esforco: acabou ? p.esforco ?? null : null, modelo: acabou ? p.modelo ?? null : null, uso: acabou ? p.uso ?? null : null, cota: acabou ? p.cota ?? null : null };
   }
   function cancelar(corpo = {}) {
     const p = pega(corpo.pedido);
@@ -275,7 +354,7 @@ export function criarAssinaturas({
   }
   // O mesmo executor como fluxo assíncrono, para o servidor consumir sem passar pela rota (ex.: o motor do harness).
   // `sinal` abortado ou consumidor que desiste = cancelamento. Falha, tempo e cancelamento viram exceção com o texto da tela.
-  async function* fluxo(corpo, { sinal } = {}) {
+  async function* fluxo(corpo, { sinal, medida } = {}) { // D1027: `medida.esforco` recebe o esforço pedido/observado ao terminar
     const fila = []; let acorda = () => {}, fim = null;
     const r = await conversar(corpo, { aoTexto: (t) => { fila.push(t); acorda(); } });
     const para = () => tenta(() => cancelar({ pedido: r.pedido }));
@@ -286,6 +365,11 @@ export function criarAssinaturas({
         while (fila.length) yield fila.shift();
         if (fim) break;
         await new Promise((ok) => { acorda = ok; });
+      }
+      if (medida) {
+        medida.esforco = fim.esforco ?? null; medida.nome = fim.nome; // D1028: uso SOMADO dos pedidos do passo; cota = a última informada
+        if (fim.uso) { const a = medida.uso || {}; medida.uso = Object.fromEntries(['entrada', 'saida', 'tokens', 'custo_usd'].map((k) => [k, fim.uso[k] == null ? a[k] ?? null : (a[k] ?? 0) + fim.uso[k]])); }
+        if (fim.cota) medida.cota = fim.cota;
       }
       if (fim.estado === 'cortada') yield `\n\n[${fim.aviso}]`;
       else if (fim.estado !== 'fim') throw Object.assign(new Error(fim.erro || fim.aviso), { estado: fim.estado, precisa_entrar: Boolean(fim.precisa_entrar) });

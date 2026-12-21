@@ -1,4 +1,5 @@
 // Onda 33r · modo automático de Reuniões, unidade. Rodar: node --test teste/reunioes_auto_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

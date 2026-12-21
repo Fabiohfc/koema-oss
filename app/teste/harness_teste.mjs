@@ -57,6 +57,7 @@ function mundo(opc = {}) {
       if (nome === 'koema_quadro' && !kernel.mente) quadro.pendencias.push({ texto: args.texto });
       return { ok: true, dado: {} };
     },
+    ...(opc.efeitos || {}),
   };
   const leitura = {
     quadro: { descricao: 'quadro (teste)', parametros: {}, roda: () => { lidas.quadro++; return { pendencias: quadro.pendencias.map((p) => p.texto) }; }, resumo: () => 'quadro lido' },
@@ -65,7 +66,8 @@ function mundo(opc = {}) {
   };
   const rot = roteiro(opc.passos), dir = path.join(casa, 'estado-harness');
   const cria = (motor = rot.motor) => criarHarness({ dir, raiz, home: casa, motor, leitura, efeitos, agora: opc.relogioReal ? Date.now : () => relogio.t,
-    limites: opc.limites, soLeitura: opc.soLeitura, sincronizadas: opc.sincronizadas ? opc.sincronizadas(casa) : { pastas: [], falhas: [] } });
+    limites: opc.limites, soLeitura: opc.soLeitura, ...(opc.contexto ? { contexto: opc.contexto } : {}),
+    ...(opc.exclusivo ? { exclusivo: opc.exclusivo } : {}), sincronizadas: opc.sincronizadas ? opc.sincronizadas(casa) : { pastas: [], falhas: [] } });
   const m = { casa, raiz, dir, quadro, kernel, relogio, lidas, rot, cria, h: cria() };
   m.sessao = (modo = 'escrita_aprovada') => { const { sessao } = m.h.novaSessao(); if (modo !== 'leitura') m.h.definirModo(sessao, modo); return sessao; };
   m.turno = async (s, ...passos) => { m.rot.passos.push(...passos); m.h.enviar(s, 'pedido de teste'); await m.h.espera(s); return m.h.desde(s).projecoes; };
@@ -191,8 +193,8 @@ test('C2c · aprovação vale para o texto exato: se o alvo muda depois do pedid
   assert.equal(fs.readFileSync(path.join(m.raiz, 'nota2.md'), 'utf8'), 'escrito por fora');
 });
 
-// ============ CRITÉRIO 3 · prazo vencido nega e fica escrito; duas respostas, vale a primeira ============
-test('C3a · prazo vencido: negado, escrito no log e no registro; resposta atrasada não muda nada', async () => {
+// ============ CRITÉRIO 3 · prazo mantém o cartão pendente; duas respostas, vale a primeira ============
+test('C3a · prazo vencido mantém o pedido e permite aprovação posterior', async () => {
   const m = mundo(), s = m.sessao();
   let p = await m.turno(s, m.grava('prazo.md'), [diz('Gravado!')]);
   assert.equal(p.status, 'waiting_approval', 'o turno para ao pedir aprovação');
@@ -200,27 +202,27 @@ test('C3a · prazo vencido: negado, escrito no log e no registro; resposta atras
   const a = m.pendente(s);
   m.relogio.t += 300_001; m.h.venceAprovacoes(); await m.h.espera(s);
   p = m.h.desde(s).projecoes;
-  assert.deepEqual([p.aprovacoes[0].estado, p.aprovacoes[0].por], ['negar', 'prazo']);
-  assert.deepEqual([p.chamadas[0].ok, p.chamadas[0].negado, p.chamadas[0].resumo], [false, true, 'negado por prazo']);
+  assert.deepEqual([p.status, p.aprovacoes[0].estado, p.aprovacoes[0].por], ['waiting_approval', 'pendente', null]);
   assert.ok(!fs.existsSync(path.join(m.raiz, 'prazo.md')));
   const reg = linhas(path.join(m.dir, 'aprovacoes.jsonl'));
-  assert.deepEqual(reg.filter((r) => r.tipo === 'resposta').map((r) => [r.id, r.escolha, r.por]), [[a.id, 'negar', 'prazo']]);
-  assert.deepEqual(m.h.responderAprovacao(a.id, { escolha: 'uma_vez', texto: a.texto }), { primeira: false, escolha: 'negar', por: 'prazo', em: reg.find((r) => r.tipo === 'resposta').em });
-  // Resposta que chega depois do prazo, sem ninguém ter fechado antes: também fecha negado.
+  assert.equal(reg.filter((r) => r.tipo === 'resposta').length, 0);
+  assert.equal(respondeAprov(m.h, a.id, { escolha: 'uma_vez' }).primeira, true); await m.h.espera(s);
+  assert.ok(fs.existsSync(path.join(m.raiz, 'prazo.md')));
+  // Resposta após o prazo também funciona antes de o timer ser processado.
   await m.turno(s, m.grava('prazo2.md'), [diz('ok')]);
   const b = m.pendente(s);
   m.relogio.t += 300_001;
-  const r = m.h.responderAprovacao(b.id, { escolha: 'uma_vez', texto: b.texto }); await m.h.espera(s);
-  assert.deepEqual([r.primeira, r.escolha, r.por], [false, 'negar', 'prazo']);
-  assert.ok(!fs.existsSync(path.join(m.raiz, 'prazo2.md')));
+  const r = respondeAprov(m.h, b.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.deepEqual([r.primeira, r.escolha, r.por], [true, 'uma_vez', 'fabio-tela']);
+  assert.ok(fs.existsSync(path.join(m.raiz, 'prazo2.md')));
 });
 
-test('C3b · prazo de verdade (relógio real, 40 ms): fecha negado sozinho', async () => {
+test('C3b · prazo de verdade (relógio real, 40 ms): permanece pendente', async () => {
   const m = mundo({ relogioReal: true, limites: { prazoAprovacaoMs: 40 } }), s = m.sessao();
   await m.turno(s, m.grava('relogio.md'), [diz('ok')]);
   await new Promise((r) => setTimeout(r, 150)); await m.h.espera(s);
   const p = m.h.desde(s).projecoes;
-  assert.deepEqual([p.status, p.aprovacoes[0].estado, p.aprovacoes[0].por, p.turnos[0].estado], ['idle', 'negar', 'prazo', 'completed']);
+  assert.deepEqual([p.status, p.aprovacoes[0].estado, p.aprovacoes[0].por, p.turnos[0].estado], ['waiting_approval', 'pendente', null, 'waiting_approval']);
   assert.ok(!fs.existsSync(path.join(m.raiz, 'relogio.md')));
 });
 
@@ -371,6 +373,24 @@ test('C7 · modo só leitura da instância: o modo agente não liga (no harness 
   });
 });
 
+test('OD014 · ferramentas genéricas de arquivo ficam fora da sessão do Estúdio', async () => {
+  let sessaoEstudio = null;
+  const m = mundo({ efeitos: {
+    ferramentaOculta: (nome, sessao) => sessao === sessaoEstudio
+      && ['gravar_arquivo', 'editar_arquivo', 'mover_arquivo'].includes(nome),
+  } });
+  const s = m.sessao();
+  sessaoEstudio = s;
+  const p = await m.turno(s, [chama('gravar_arquivo', {
+    caminho: 'index.html', conteudo: '<h1>conteúdo sintético</h1>',
+  })], [diz('feito')]);
+  assert.ok(!m.rot.pedidos[0].ferramentas.some(nome =>
+    ['gravar_arquivo', 'editar_arquivo', 'mover_arquivo'].includes(nome)));
+  assert.equal(p.chamadas[0].ok, false);
+  assert.match(p.chamadas[0].recusada, /indisponível nesta sessão/);
+  assert.ok(!fs.existsSync(path.join(m.raiz, 'index.html')));
+});
+
 // ============ Segurança além dos 7 ============
 test('S1 · sessão nasce em "só leitura" e o servidor recusa escrita com evento de recusa', async () => {
   const m = mundo(), { sessao: s, modo } = m.h.novaSessao();
@@ -435,9 +455,9 @@ test('S4 · tipo não texto, tamanho acima do limite, segredo no conteúdo, pend
   assert.equal(ultima(p).ok, false);
   p = await m.turno(s, [chama('criar_pendencia', { texto: m.quadro.pendencias[0].texto })], [diz('ok')]);
   assert.match(ultima(p).recusada, /já está no quadro/);
-  while (m.quadro.pendencias.length < 12) m.quadro.pendencias.push({ texto: `antiga ${m.quadro.pendencias.length}` });
+  while (m.quadro.pendencias.length < 30) m.quadro.pendencias.push({ texto: `antiga ${m.quadro.pendencias.length}` }); // D959: teto 12→30
   p = await m.turno(s, [chama('criar_pendencia', { texto: 'Mais uma pendência' })], [diz('ok')]);
-  assert.match(ultima(p).recusada, /apagaria a mais antiga/); assert.equal(m.quadro.pendencias.length, 12);
+  assert.match(ultima(p).recusada, /apagaria a mais antiga/); assert.equal(m.quadro.pendencias.length, 30);
   p = await m.turno(s, [{ tipo: 'chamada', nome: 'gravar_arquivo', args: '{"caminho": "x.md", ' }], [diz('ok')]);
   assert.match(ultima(p).recusada, /argumentos inválidos/, 'JSON de argumentos quebrado é recusado');
 });
@@ -477,10 +497,10 @@ test('S5 · partida: raiz em pasta do Syncthing, em monte do OneDrive, inexisten
 });
 
 test('S6 · limites: teto de passos, teto de tempo, Parar, um turno por vez; o turno para ao pedir aprovação', async () => {
-  let m = mundo({ limites: { passos: 3 } }), s = m.sessao();
+  let m = mundo({ limites: { passos: 3, retomadasMax: 0 } }), s = m.sessao(); // 17/12: sem retomada, para medir só o teto
   let p = await m.turno(s, ...Array.from({ length: 10 }, () => [chama('quadro', {})]));
   assert.deepEqual([p.turnos[0].estado, p.turnos[0].erro, m.rot.pedidos.length], ['error', 'teto de 3 passos por turno', 3]);
-  m = mundo({ limites: { ms: 1000 } }); s = m.sessao();
+  m = mundo({ limites: { ms: 1000, retomadasMax: 0 } }); s = m.sessao();
   p = await m.turno(s, () => { m.relogio.t += 2000; return [chama('quadro', {})]; }, [diz('nunca chega aqui')]);
   assert.deepEqual([p.turnos[0].estado, p.turnos[0].erro, m.rot.pedidos.length], ['error', 'teto de tempo por turno', 1]);
   m = mundo(); s = m.sessao(); const s2 = m.sessao(), no = adiado();
@@ -501,6 +521,62 @@ test('S6 · limites: teto de passos, teto de tempo, Parar, um turno por vez; o t
   assert.deepEqual(p.chamadas.map((c) => c.ok), [false, false]); assert.ok(!fs.existsSync(path.join(m.raiz, 'parado.md')));
   await m.turno(s2, [diz('agora sim')]);
   assert.equal(m.h.desde(s2).projecoes.turnos[0].estado, 'completed', 'o motor foi liberado');
+});
+
+test('Duas conversas: mensagem de B com A no motor espera na fila de B e entra sozinha quando A termina', async () => {
+  const m = mundo(), a = m.sessao(), b = m.sessao(), no = adiado(), libera = adiado();
+  m.rot.passos.push(async () => { no.solta(); await libera.promessa; return [diz('A pronto')]; }, [diz('B pronto')]);
+  m.h.enviar(a, 'demora'); await no.promessa;
+  const r = m.h.enfileirar(b, 'pergunta de B');
+  assert.ok(r.item && !r.turno, 'B entrou na fila, sem 409');
+  let pb = m.h.desde(b).projecoes;
+  assert.deepEqual([pb.status, pb.fila.itens.length, pb.fila.pausada], ['idle', 1, false]);
+  const g = m.h.guiar(b, { item: r.item });
+  assert.deepEqual([g.guiado, g.espera], [false, true], 'enviar já com motor de outra conversa também espera');
+  libera.solta(); await m.h.espera(a);
+  await new Promise((ok) => setTimeout(ok, 0)); await m.h.espera(b);
+  pb = m.h.desde(b).projecoes;
+  assert.deepEqual([pb.turnos.length, pb.turnos[0].estado, pb.fila.itens.length], [1, 'completed', 0], 'B rodou sozinha depois de A');
+  assert.equal(m.h.desde(a).projecoes.turnos[0].estado, 'completed');
+});
+
+test('Estúdio: efeitos.sistemaDaSessao entra no sistema só da sessão vinculada; a mensagem continua só o pedido', async () => {
+  let alvo = null; const m = mundo({ efeitos: { sistemaDaSessao: (id) => (id === alvo ? 'PROMPT OD DO PROJETO X' : '') } });
+  const a = m.sessao(), b = m.sessao(); alvo = a;
+  await m.turno(a, [diz('ok a')]); await m.turno(b, [diz('ok b')]);
+  const [pa, pb] = m.rot.pedidos;
+  assert.match(pa.mensagens[0].content, /PROMPT OD DO PROJETO X/);
+  assert.doesNotMatch(pb.mensagens[0].content, /PROMPT OD DO PROJETO X/);
+  assert.doesNotMatch(String(pa.mensagens.findLast((x) => x.role === 'user').content), /PROMPT OD/);
+});
+test('OD014 · política de produção da sessão persiste no contexto projetado do turno de escrita', async () => {
+  const contexto = { antesDoPasso: async () => ({}),
+    prepararPedido: ({ log, sistema }) => [{ role: 'system', content: sistema },
+    ...log.eventos().filter(evento => evento.type === 'message.user')
+      .map(evento => ({ role: 'user', content: evento.payload.text }))],
+    montar: ({ eventos, sistema }) => [{ role: 'system', content: sistema },
+    ...eventos.filter(evento => evento.type === 'message.user').map(evento => ({ role: 'user', content: evento.payload.text }))] };
+  const m = mundo({ contexto, efeitos: { sistemaDaSessao: () => 'OD-SHIP-POLICY: escreva o arquivo e encerre.' } });
+  const s = m.sessao();
+  await m.turno(s, [diz('gravado')]);
+  assert.match(m.rot.pedidos[0].mensagens[0].content, /OD-SHIP-POLICY/);
+});
+test('Paralelo: conversa na nuvem não pega a trava do motor local; duas rodam juntas e a local segue serial', async () => {
+  const nuvem = new Set(), m = mundo({ exclusivo: (id) => !nuvem.has(id) });
+  const a = m.sessao(), b = m.sessao(), c = m.sessao(), noA = adiado(), libA = adiado(), noB = adiado(), libB = adiado();
+  nuvem.add(b);
+  m.rot.passos.push(async () => { noA.solta(); await libA.promessa; return [diz('A pronto')]; }, async () => { noB.solta(); await libB.promessa; return [diz('B pronto')]; });
+  m.h.enviar(a, 'local demora'); await noA.promessa;
+  const r = m.h.enviar(b, 'nuvem junto');
+  assert.ok(r.turno, 'B (nuvem) começou com A (local) no motor, sem 409');
+  await noB.promessa;
+  assert.deepEqual([m.h.desde(a).projecoes.status, m.h.desde(b).projecoes.status], ['running', 'running'], 'as duas rodando ao mesmo tempo');
+  assert.equal(m.h.estado().ocupado, true, 'o motor local continua marcado como ocupado por A');
+  const q = m.h.enfileirar(c, 'local espera');
+  assert.ok(q.item && !q.turno, 'C (local) espera na fila enquanto A está no motor local');
+  libB.solta(); await m.h.espera(b);
+  libA.solta(); await m.h.espera(a);
+  assert.deepEqual([m.h.desde(a).projecoes.turnos[0].estado, m.h.desde(b).projecoes.turnos[0].estado], ['completed', 'completed']);
 });
 
 // ============ Rotas na ponte (roteador da D484) e adaptador do motor ============

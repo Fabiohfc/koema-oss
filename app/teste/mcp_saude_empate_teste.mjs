@@ -1,6 +1,7 @@
 // MCP · saúde da conexão com falha e OK no MESMO milissegundo (causa da intermitência do teste "registro PERSISTENTE de chamadas", ~13–33% na suíte inteira).
 // Relógio fixo = todo evento empata. O evento mais NOVO tem de mandar: falha→OK = saudável; OK→falha = instável.
 // Rodar: node --test teste/mcp_saude_empate_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

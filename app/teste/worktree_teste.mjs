@@ -12,6 +12,7 @@ import { criarHarness } from '../servidor/harness/harness.mjs';
 import { Recusa } from '../servidor/onda2/comum.mjs';
 import { exigeConfirmacao } from '../servidor/onda2/comum.mjs';
 import { clica } from './_confirmacao.mjs';
+import { TETOS } from '../servidor/harness/worktree.mjs';
 // Onda 18e · o clique: sem confirmação o servidor volta 428 com `pedido`; o diálogo libera o token de uso único.
 // `resumo`, quando dado, é o texto exato que o 428 tem de mostrar.
 const tokenDo = (f, resumo) => { try { f(); } catch (e) { if (e?.status === 428 && e.extra?.pedido) { if (resumo !== undefined) assert.equal(e.extra.resumo, resumo); return clica(e.extra); } throw e; } throw new Error('devia pedir confirmação'); };
@@ -266,9 +267,9 @@ test('WT10 (D606) · sem `worktree` configurado no harness, nada muda: escrita d
   assert.equal(fs.readFileSync(path.join(m.raiz, 'nota.md'), 'utf8'), 'direto na raiz\n', 'comportamento anterior preservado quando a instância não configura worktree');
 });
 
-test('WT11 (D606) · teto de worktrees abertos (3) vale também para a abertura automática: 4ª sessão recusa com erro honesto, não escreve direto', async () => {
+test('WT11 (D606) · teto de worktrees abertos (TETOS.abertas) vale também para a abertura automática: a sessão seguinte recusa com erro honesto, não escreve direto', async () => {
   const m = mundo();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < TETOS.abertas; i++) {
     const { sessao } = m.h.novaSessao();
     m.h.definirModo(sessao, 'escrita_aprovada');
     m.rot.passos.push([chama('gravar_arquivo', { caminho: `arq${i}.txt`, conteudo: `${i}\n` })]);
@@ -276,7 +277,7 @@ test('WT11 (D606) · teto de worktrees abertos (3) vale também para a abertura 
     respondeAprov(m.h, m.h.desde(sessao).projecoes.aprovacoes.find((a) => a.estado === 'pendente').id, { escolha: 'uma_vez' });
     await m.h.espera(sessao);
   }
-  assert.equal(m.h.worktree.listar().filter((w) => w.estado === 'aberta').length, 3, 'as 3 primeiras abriram, uma por sessão');
+  assert.equal(m.h.worktree.listar().filter((w) => w.estado === 'aberta').length, TETOS.abertas, 'as primeiras abriram até o teto, uma por sessão');
   // 4ª sessão: a escrita tenta abrir o 4º worktree e esbarra no teto — vira falha de ferramenta visível no turno, NUNCA escrita direta na raiz
   const { sessao: s4 } = m.h.novaSessao();
   m.h.definirModo(s4, 'escrita_aprovada');
@@ -287,7 +288,7 @@ test('WT11 (D606) · teto de worktrees abertos (3) vale também para a abertura 
   assert.ok(!aprov, 'não chegou a pedir aprovação: a abertura do worktree falhou antes');
   const recusado = d.eventos.find((e) => e.type === 'tool.refused');
   assert.ok(recusado, 'a ferramenta foi recusada (tool.refused), não ficou pendurada nem fingiu sucesso');
-  assert.match(recusado.payload.motivo, /limite de 3 worktrees abertos atingido/, 'o motivo é o erro honesto do teto, não escondido');
+  assert.match(recusado.payload.motivo, new RegExp(`limite de ${TETOS.abertas} worktrees abertos atingido`), 'o motivo é o erro honesto do teto, não escondido');
   assert.ok(!fs.existsSync(path.join(m.raiz, 'quarto.txt')), 'nada foi escrito na área viva: nem o arquivo nem o fallback silencioso');
 });
 

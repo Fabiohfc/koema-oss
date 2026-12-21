@@ -21,6 +21,7 @@ import { encerrarOpenDesignWindows } from './opendesign-runtime';
 import { criarOpenBot, estadoOpenBot, garantirOpenBot, encerrarOpenBot, prepararSaidaOpenBot } from './openbot';
 import { criarPortaoSaidaOpenBot } from './openbot-saida';
 import { validarTemaIntegrado, type TemaIntegrado } from '../src/integracoes/tema';
+import { registrarSelecaoPasta } from './estudio-selecao-pasta';
 
 // Onda 18g (P1-1): o processo principal guarda a chave de confirmação na memória; ele recusa subir com depuração ou anexação. As fuses
 // do empacotamento (package.json › build.electronFuses) já desligam --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE no binário; isto é a
@@ -768,6 +769,8 @@ function janelaDeCaptura(event: Electron.IpcMainInvokeEvent) {
     if (w !== mainWindow || new URL(event.senderFrame!.url).hash !== '#/criar') throw new Error('Abra Capturar monitor na tela Criar.');
     return w;
 }
+// porta de apps/web/src/components/NewProjectPanel.tsx:1159-1171
+registrarSelecaoPasta(ipcMain, dialog, () => mainWindow, event => trustedRenderer(event));
 ipcMain.handle('captura-monitor:listar', event => {
     janelaDeCaptura(event);
     const pronto = displayLocal() !== null;

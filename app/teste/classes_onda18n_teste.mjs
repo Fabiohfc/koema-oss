@@ -4,6 +4,7 @@
 // (3) host canônico: IPv4 octal/hex/curto e IPv6 não comprimido recusados; a tela mostra o host canônico;
 // (4) intenção: corte largo, 1º pedaço = alvo proposto, o resto em "pedidos a mais"; o servidor só abre com a marca do texto exato;
 // (5) nuvem: caso aberto de arquivo de dentro da pasta de outro caso (pelo caminho real), ou do mesmo arquivo de origem editado, herda.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';

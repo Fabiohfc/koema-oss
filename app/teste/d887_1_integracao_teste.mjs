@@ -1,5 +1,6 @@
 // D887 · fatia 1 · ponta a ponta pelo SERVIDOR real (ensaio, porta efêmera, dados fictícios): guardar → ligar grava na config da Koema; o cliente MCP próprio liga a conexão e lista as ferramentas; o arquivo do Claude não é criado.
 // Rodar: TMPDIR=$HOME/work/nav1_tmp node --test teste/d887_1_integracao_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

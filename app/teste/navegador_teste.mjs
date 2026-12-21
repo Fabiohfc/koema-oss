@@ -1,6 +1,7 @@
 // Teste do navegador controlado pelo agente (onda 18) · Chrome via CDP, perfil isolado.
 // Usa página HTML local em .tmp_testes/ para validar abrir, ler, clicar, digitar e print.
 // Roda com: node --test teste/navegador_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

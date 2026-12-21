@@ -285,7 +285,7 @@ function PedirHabilidade() {
 // conversa abriu cada uma) e "Voltar à anterior" quando uma atualização guardou a versão de antes. Ligar, desligar e voltar pedem o texto do servidor.
 interface Oficina { dias: number; habilidades: { nome: string; ligada: boolean; descricao: string | null; versao: { sha256: string; em: string | null }; anterior: { sha256: string; em: string | null } | null; uso: { total: number; no_periodo: number; ultima: number | null } }[] }
 function OficinaHabilidades() {
-    const r = useRota<Oficina>('pz/habilidades/uso'), itens = r.dado?.habilidades ?? [];
+    const r = useRota<Oficina>('pz/habilidades/uso'), itens = [...(r.dado?.habilidades ?? [])].sort((a, b) => (b.versao.em ?? '').localeCompare(a.versao.em ?? '')); // D1032: a mais recente primeiro
     if (!itens.length) return null; // sem habilidade carregada no app não há o que mostrar (o catálogo abaixo continua igual)
     const age = async (rota: string, nome: string, titulo: string, rotulo: string) => {
         try { const d = await doisTempos<{ feito: string }>(`pz/habilidades/${rota}`, { nome }, (resumo) => confirma({ titulo, linhas: resumo.split('\n'), rotulo })); if (d) { avisa(`${d.feito}.`); r.denovo(); } }
@@ -428,7 +428,7 @@ export function SecaoSentidos() {
         <Linha titulo="Voz: notas de voz do Telegram" sub="Transcreve as notas de voz que chegam pelo Telegram. Não usa o microfone deste computador e não é ligado nem desligado por aqui.">
             <span className="text-k-sm text-koema-muted">{!sv.dado ? '' : !voz ? 'serviço não encontrado' : voz.estado === 'active' ? 'no ar' : 'parado'}</span>
         </Linha>
-        <p className="k-meta mt-4">{escrita ? 'Tudo nasce desligado e volta a desligado quando o serviço local reinicia. Este app nunca liga um sentido sozinho: só com o seu clique e a confirmação. Enquanto um estiver ligado, o aviso fica na faixa do topo de todas as telas; clicar nele desliga.' : 'Esta instância é só de leitura: os sentidos não podem ser ligados aqui.'}</p>
+        <p className="k-meta mt-4">{escrita ? 'O que você ligar aqui continua ligado quando o app abre de novo; desligar tira. O app nunca liga um sentido que você não ligou: só com o seu clique e a confirmação. Enquanto um estiver ligado, o aviso fica na faixa do topo de todas as telas; clicar nele desliga.' : 'Esta instância é só de leitura: os sentidos não podem ser ligados aqui.'}</p>
         <p className="k-meta mt-1">Estas permissões não iniciam ditado nem leitura em voz alta. Use os controles de voz acima ou o botão de ditado na Conversa. A câmera é o único destes interruptores que inicia um serviço.</p>
     </div>;
 }

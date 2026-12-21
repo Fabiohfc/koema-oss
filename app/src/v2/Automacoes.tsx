@@ -7,7 +7,7 @@
 // no próprio campo com a mensagem ao lado (o foco vai para o primeiro). Rascunho incompleto salva e não liga; sair com mudança pergunta.
 // Variação 2 · movimento 0 · densidade 5. Nenhuma cor nem componente novo: vermelho de erro, Chip e o diálogo que o app já tem.
 import { WebhookEFila, FilaCanalEstado } from './Telas18f';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Presenca from './koema/Presenca';
 import './Automacoes.css';
 import { useLeituraViva } from './agentes/useLeituraViva';
@@ -535,11 +535,253 @@ function Historico({ id }: { id: string }) {
     </div>;
 }
 
+interface ExecucaoRotinaOD {
+    id: string;
+    status: string;
+    startedAt: number;
+    conversationId?: string;
+    error?: string;
+}
+interface RotinaOD {
+    id: string;
+    name: string;
+    prompt: string;
+    enabled: boolean;
+    schedule: { kind: string; time?: string; minute?: number; timezone?: string; weekday?: number };
+    target: { mode: string; projectId?: string };
+    nextRunAt: number | null;
+    lastRun?: ExecucaoRotinaOD | null;
+}
+interface ProjetoRotina { id: string; nome: string }
+
+const HORARIOS_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+function RotinasOD195() {
+    const [rotinas, setRotinas] = useState<RotinaOD[]>([]);
+    const [projetos, setProjetos] = useState<ProjetoRotina[]>([]);
+    const [historico, setHistorico] = useState<Record<string, ExecucaoRotinaOD[]>>({});
+    const [nome, setNome] = useState('');
+    const [prompt, setPrompt] = useState('');
+    const [kind, setKind] = useState('daily');
+    const [time, setTime] = useState('09:00');
+    const [minute, setMinute] = useState(0);
+    const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    const [weekday, setWeekday] = useState(1);
+    const [mode, setMode] = useState('create_each_run');
+    const [projectId, setProjectId] = useState('');
+    const [editId, setEditId] = useState<string | null>(null);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState('');
+
+    const carregar = async () => {
+        try {
+            const response = await comToken('/api/routines');
+            if (!response.ok) throw new Error(`Rotinas: ${response.status}`);
+            const data = await response.json();
+            setRotinas(data.routines || []);
+            setError('');
+        } catch (cause) {
+            setError(erroLegivel(cause));
+        }
+    };
+
+    const carregarProjetos = async () => {
+        try {
+            const response = await comToken('/api/k/estudio/projetos');
+            if (!response.ok) return;
+            const data = await response.json();
+            setProjetos(data.projetos || []);
+        } catch {
+            setProjetos([]);
+        }
+    };
+
+    useEffect(() => {
+        void carregar();
+        void carregarProjetos();
+        const timer = window.setInterval(() => void carregar(), 2000);
+        return () => window.clearInterval(timer);
+    }, []);
+
+    useEffect(() => {
+        const ids = Object.keys(historico);
+        if (!ids.length) return;
+        const timer = window.setInterval(() => ids.forEach(id => void lerHistorico(id)), 2000);
+        return () => window.clearInterval(timer);
+    }, [Object.keys(historico).join(',')]);
+
+    const lerHistorico = async (id: string) => {
+        try {
+            const response = await comToken(`/api/routines/${encodeURIComponent(id)}/runs?limit=20`);
+            if (!response.ok) throw new Error(`Histórico: ${response.status}`);
+            const data = await response.json();
+            setHistorico(value => ({ ...value, [id]: data.runs || [] }));
+        } catch (cause) {
+            setError(erroLegivel(cause));
+        }
+    };
+
+    const limpar = () => {
+        setNome(''); setPrompt(''); setKind('daily'); setTime('09:00'); setMinute(0);
+        setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+        setWeekday(1); setMode('create_each_run'); setProjectId(''); setEditId(null);
+    };
+
+    const salvar = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const dados = new FormData(event.currentTarget);
+        const nomeRotina = String(dados.get('name') || '').trim();
+        const promptRotina = String(dados.get('prompt') || '');
+        setBusy('salvar'); setError('');
+        const schedule = kind === 'hourly' ? { kind, minute }
+            : { kind, time, timezone, ...(kind === 'weekly' ? { weekday } : {}) };
+        const target = mode === 'reuse' ? { mode, projectId } : { mode };
+        try {
+            const response = await comToken(editId ? `/api/routines/${encodeURIComponent(editId)}` : '/api/routines', {
+                method: editId ? 'PATCH' : 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ name: nomeRotina, prompt: promptRotina, schedule, target, enabled: true }),
+            });
+            if (!response.ok) throw new Error((await response.json()).error || `Salvar: ${response.status}`);
+            limpar();
+            await carregar();
+        } catch (cause) {
+            setError(erroLegivel(cause));
+        } finally {
+            setBusy('');
+        }
+    };
+
+    const editar = (routine: RotinaOD) => {
+        setEditId(routine.id); setNome(routine.name); setPrompt(routine.prompt);
+        setKind(routine.schedule.kind); setTime(routine.schedule.time || '09:00');
+        setMinute(routine.schedule.minute || 0); setTimezone(routine.schedule.timezone || 'UTC');
+        setWeekday(routine.schedule.weekday ?? 1); setMode(routine.target.mode);
+        setProjectId(routine.target.projectId || '');
+    };
+
+    const alterar = async (routine: RotinaOD, action: 'run' | 'toggle' | 'delete') => {
+        if (action === 'delete' && !window.confirm(`Excluir a rotina ${routine.name}?`)) return;
+        setBusy(routine.id); setError('');
+        try {
+            const response = await comToken(`/api/routines/${encodeURIComponent(routine.id)}${action === 'run' ? '/run' : ''}`, {
+                method: action === 'run' ? 'POST' : action === 'toggle' ? 'PATCH' : 'DELETE',
+                ...(action === 'toggle' ? { headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ enabled: !routine.enabled }) } : {}),
+            });
+            if (!response.ok && response.status !== 202) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || `Ação: ${response.status}`);
+            }
+            await carregar();
+            if (action === 'run') await lerHistorico(routine.id);
+        } catch (cause) {
+            setError(erroLegivel(cause));
+        } finally {
+            setBusy('');
+        }
+    };
+
+    return <section className="mx-auto w-full max-w-[1120px] k-card p-4 space-y-4" aria-label="Rotinas OpenDesign">
+        <header><h2 className="text-koema-text text-lg font-semibold">Rotinas</h2>
+            <p className="k-meta">Agenda diária, semanal ou horária; edite, pause, execute e consulte o histórico.</p></header>
+        {error && <p role="alert" className="text-k-sm text-koema-danger">{error}</p>}
+        <form className="grid gap-3 md:grid-cols-2" onSubmit={salvar}>
+            <label className="text-k-sm">Nome<input className={campo} name="name" required value={nome} onChange={e => setNome(e.target.value)} /></label>
+            <label className="text-k-sm">Fuso IANA
+                <input className={campo} required value={timezone} onChange={e => setTimezone(e.target.value)}
+                    disabled={kind === 'hourly'} />
+            </label>
+            <label className="text-k-sm md:col-span-2">Instrução
+                <textarea className={campo} name="prompt" required rows={3} value={prompt}
+                    onChange={e => setPrompt(e.target.value)} />
+            </label>
+            <label className="text-k-sm">Agenda<select className={sel} value={kind} onChange={e => setKind(e.target.value)}>
+                <option value="hourly">A cada hora</option><option value="daily">Diária</option>
+                <option value="weekdays">Dias úteis</option><option value="weekly">Semanal</option>
+            </select></label>
+            {kind === 'hourly' ? <label className="text-k-sm">Minuto da hora
+                <input className={campo} type="number" min="0" max="59" value={minute}
+                    onChange={e => setMinute(Number(e.target.value))} />
+            </label> : <label className="text-k-sm">Horário
+                <input className={campo} type="time" required value={time} onChange={e => setTime(e.target.value)} />
+            </label>}
+            {kind === 'weekly' && <label className="text-k-sm">Dia<select className={sel} value={weekday} onChange={e => setWeekday(Number(e.target.value))}>
+                {HORARIOS_SEMANA.map((day, index) => <option key={day} value={index}>{day}</option>)}
+            </select></label>}
+            <label className="text-k-sm">Projeto<select className={sel} value={mode} onChange={e => setMode(e.target.value)}>
+                <option value="create_each_run">Criar projeto a cada execução</option><option value="reuse">Reutilizar projeto</option>
+            </select></label>
+            {mode === 'reuse' && <label className="text-k-sm">Projeto existente
+                <select className={sel} required value={projectId}
+                    onChange={e => setProjectId(e.target.value)}>
+                <option value="">Escolha um projeto</option>{projetos.map(projeto => <option key={projeto.id} value={projeto.id}>{projeto.nome}</option>)}
+            </select></label>}
+            <div className="flex gap-2 md:col-span-2">
+                <button className="k-btn k-btn-primary" disabled={busy === 'salvar'}>
+                    {editId ? 'Salvar edição' : 'Criar rotina'}
+                </button>
+                {editId && <button className="k-btn" type="button" onClick={limpar}>Cancelar edição</button>}</div>
+        </form>
+        <ul className="space-y-3">{rotinas.map(routine => <li key={routine.id} className="rounded-k-md border border-koema-line/15 p-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-2"><strong className="text-koema-text">{routine.name}</strong>
+                <span className="k-meta">
+                    {routine.schedule.kind === 'hourly'
+                        ? `a cada hora no minuto ${routine.schedule.minute}`
+                        : `${routine.schedule.kind} · ${routine.schedule.time} ${routine.schedule.timezone}`}
+                </span>
+                <span className="k-meta">{routine.enabled ? 'ativa' : 'pausada'}{routine.lastRun ? ` · ${routine.lastRun.status}` : ''}</span>
+            </div>
+            <p className="k-meta">Próxima execução: {routine.enabled && routine.nextRunAt
+                ? new Date(routine.nextRunAt).toLocaleString() : 'não agendada'}</p>
+            {routine.lastRun?.error && <p className="text-k-sm text-koema-danger">{routine.lastRun.error}</p>}
+            <div className="flex flex-wrap gap-2">
+                <button className="k-btn k-btn-sm" disabled={busy === routine.id}
+                    onClick={() => void alterar(routine, 'run')}>Rodar agora</button>
+                <button className="k-btn k-btn-sm" disabled={busy === routine.id}
+                    onClick={() => editar(routine)}>Editar</button>
+                <button className="k-btn k-btn-sm" disabled={busy === routine.id}
+                    onClick={() => void alterar(routine, 'toggle')}>
+                    {routine.enabled ? 'Pausar' : 'Retomar'}
+                </button>
+                <button className="k-btn k-btn-sm" onClick={() => void lerHistorico(routine.id)}>
+                    Histórico
+                </button>
+                <button className="k-btn k-btn-sm" disabled={busy === routine.id}
+                    onClick={() => void alterar(routine, 'delete')}>Excluir</button>
+            </div>
+            {historico[routine.id]?.map(run => <p key={run.id} className="k-meta">
+                {new Date(run.startedAt).toLocaleString()} · {run.status}
+                {run.conversationId ? <a className="ml-2 underline"
+                    href={`#/conversa/${encodeURIComponent(run.conversationId)}`}>Abrir conversa</a> : null}
+            </p>)}
+        </li>)}</ul>
+    </section>;
+}
+
 export default function Automacoes({ rota }: { rota: string }) {
     const [, , id, sub] = rota.split('/');
-    return id ? (sub === 'historico' ? <Historico id={decodeURIComponent(id)} /> : <Editor key={id} id={decodeURIComponent(id)} />) : <div className="space-y-5"><Editor key="nova" id="nova" /><details className="mx-auto w-full max-w-[1120px] k-detalhe"><summary>Suas automações · avisos e agendamentos</summary><div className="pt-4"><ListaFluxos /></div></details>
+    if (id) {
+        return sub === 'historico'
+            ? <Historico id={decodeURIComponent(id)} />
+            : <Editor key={id} id={decodeURIComponent(id)} />;
+    }
+    return <div className="space-y-5">
+        <RotinasOD195 />
+        <Editor key="nova" id="nova" />
+        <details className="mx-auto w-full max-w-[1120px] k-detalhe">
+            <summary>Suas automações · avisos e agendamentos</summary>
+            <div className="pt-4"><ListaFluxos /></div>
+        </details>
         {/* onda 18f (C7): webhook local e fila de contas dos agentes */}
-        <details className="mx-auto w-full max-w-[1120px] k-detalhe" data-dobra-webhook><summary>Webhook e fila de contas</summary><div className="pt-4"><WebhookEFila /></div></details>
+        <details className="mx-auto w-full max-w-[1120px] k-detalhe" data-dobra-webhook>
+            <summary>Webhook e fila de contas</summary>
+            <div className="pt-4"><WebhookEFila /></div>
+        </details>
         {/* D692 · fila durável de canal: estado visível (só leitura) */}
-        <details className="mx-auto w-full max-w-[1120px] k-detalhe" data-dobra-fila-canal><summary>Fila de mensagens do canal</summary><div className="pt-4"><FilaCanalEstado /></div></details></div>;
+        <details className="mx-auto w-full max-w-[1120px] k-detalhe" data-dobra-fila-canal>
+            <summary>Fila de mensagens do canal</summary>
+            <div className="pt-4"><FilaCanalEstado /></div>
+        </details>
+    </div>;
 }

@@ -1,6 +1,7 @@
 // Onda 29b · mapeamento do computador + importação de memória de agentes/Koema anteriores: cada portão, isolado.
 // HOME/TMPDIR sintéticos (nunca toca na casa real de quem roda). Windows é só sintético aqui (sem máquina para testar de
 // verdade nesta onda): passa plataforma:'win32' e `casa` no estilo Windows, dito no relatório.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

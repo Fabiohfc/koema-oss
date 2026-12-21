@@ -71,14 +71,14 @@ export function lerPayload(dir, id) {
 }
 
 // ── Operações ───────────────────────────────────────────────────────────────────────────────────────────────────────
-// Enfileirar: idempotente por (canal, chave). Se já existe pendente/enviando com a mesma chave, devolve o existente
+// Enfileirar: idempotente por (canal, chave). Se já existe item com a mesma chave (em qualquer situação), devolve o existente
 // sem duplicar. Chave diferente = novo item. Payload igual não é requisito: a chave é que manda.
 export function enfileirar(dir, { direcao, canal, chave, payload, resumo }, agora = agoraMs()) {
   const v = validarItem({ direcao, canal, chave, payload, resumo });
   if (!v.ok) return v;
   const indice = carregarIndice(dir);
   const existente = indice[chave];
-  if (existente && (existente.situacao === 'pendente' || existente.situacao === 'enviando')) {
+  if (existente) { // D1030: a chave manda em qualquer situação: enviado/incerto/falha não viram item novo (falha volta por "reenviar")
     return { ok: true, status: 200, id: existente.id, chave, situacao: existente.situacao, duplicado: true,
       criado_em: existente.criado_em, tentativas: existente.tentativas };
   }
@@ -93,20 +93,30 @@ export function enfileirar(dir, { direcao, canal, chave, payload, resumo }, agor
 }
 
 // Próximo a tentar: menor `proximo_em` entre pendentes, dentro da validade e abaixo do teto de tentativas.
-// Marca como "enviando" ANTES de devolver: se o consumidor cair no meio, o item volta como "enviando" com
-// `proximo_em` ajustado pelo backoff, não some nem duplica.
+// Marca como "enviando" (com `enviando_desde`) ANTES de devolver. D1030 · se o consumidor cair no meio:
+// - ENTRADA (processar o que chegou): passado o prazo, volta a ser entregue (pelo menos uma vez; o consumidor desduplica pela chave);
+// - SAÍDA (mandar para fora): nunca volta sozinha. Passado o prazo vira "incerto": pode ter saído ou não, e só o dono decide
+//   reenviar (no máximo uma vez). Assim nenhuma mensagem sai duas vezes e nenhuma some: a incerta fica à vista.
+export const PRAZO_ENVIANDO_MS = 60_000;
 export function proximo(dir, { canal, direcao, limite = 10, agora = agoraMs() } = {}) {
   const indice = carregarIndice(dir);
+  let mudou = false;
+  for (const i of Object.values(indice)) if (i.situacao === 'enviando' && i.direcao === 'saida' && agora - (i.enviando_desde ?? 0) >= PRAZO_ENVIANDO_MS) {
+    i.situacao = 'incerto'; i.ultimo_erro = 'envio incerto: o processo parou durante o envio; confira no destino antes de reenviar'; mudou = true;
+    appendEvento(dir, { ts: agora, tipo: 'incerto', id: i.id, chave: i.chave });
+  }
+  const livre = (i) => i.situacao === 'pendente' || (i.situacao === 'enviando' && i.direcao === 'entrada' && agora - (i.enviando_desde ?? 0) >= PRAZO_ENVIANDO_MS);
   const candidatos = Object.values(indice)
-    .filter((i) => i.situacao === 'pendente' || i.situacao === 'enviando')
+    .filter(livre)
     .filter((i) => (!canal || i.canal === canal) && (!direcao || i.direcao === direcao))
     .filter((i) => i.tentativas < MAX_TENTATIVAS && agora - i.criado_em < VALIDADE_MS)
     .filter((i) => i.proximo_em <= agora)
     .sort((a, b) => a.proximo_em - b.proximo_em)
     .slice(0, limite);
+  if (mudou && !candidatos.length) salvarIndice(dir, indice);
   const itens = [];
   for (const c of candidatos) {
-    c.situacao = 'enviando';
+    c.situacao = 'enviando'; c.enviando_desde = agora;
     appendEvento(dir, { ts: agora, tipo: 'marcado', id: c.id, chave: c.chave, tentativa: c.tentativas });
     itens.push({ ...c, payload: lerPayload(dir, c.id) });
   }
@@ -121,6 +131,7 @@ export function confirmar(dir, { id, chave, ok, erro }, agora = agoraMs()) {
   const indice = carregarIndice(dir);
   const item = indice[chave];
   if (!item || item.id !== id) return recusa('item não encontrado', 404);
+  if (item.situacao !== 'enviando' && item.situacao !== 'incerto') return recusa(`só se confirma item em envio; este está "${item.situacao}"`, 409); // D1030: confirmação repetida não reabre
   if (ok === true) {
     item.situacao = 'enviado';
     appendEvento(dir, { ts: agora, tipo: 'enviado', id, chave, tentativas: item.tentativas });
@@ -144,13 +155,13 @@ export function confirmar(dir, { id, chave, ok, erro }, agora = agoraMs()) {
   return { ok: true, status: 200, id, chave, situacao: item.situacao, tentativas: item.tentativas, proximo_em: item.proximo_em };
 }
 
-// Reenviar manual: reset de tentativas e situação para "pendente", novo `proximo_em` imediato. Só funciona em "falha".
+// Reenviar manual: reset de tentativas e situação para "pendente", novo `proximo_em` imediato. Só em "falha" ou "incerto" (decisão do dono).
 export function reenviar(dir, { chave }, agora = agoraMs()) {
   if (typeof chave !== 'string') return recusa('chave obrigatória');
   const indice = carregarIndice(dir);
   const item = indice[chave];
   if (!item) return recusa('item não encontrado', 404);
-  if (item.situacao !== 'falha') return recusa(`só dá para reenviar item em "falha"; este está "${item.situacao}"`, 409);
+  if (item.situacao !== 'falha' && item.situacao !== 'incerto') return recusa(`só dá para reenviar item em "falha" ou "incerto"; este está "${item.situacao}"`, 409);
   item.tentativas = 0;
   item.ultimo_erro = null;
   item.situacao = 'pendente';
@@ -164,13 +175,13 @@ export function reenviar(dir, { chave }, agora = agoraMs()) {
 export function estado(dir, { limite = 50, agora = agoraMs() } = {}) {
   const indice = carregarIndice(dir);
   const todos = Object.values(indice);
-  const contagem = { pendente: 0, enviando: 0, enviado: 0, falha: 0, total: todos.length };
+  const contagem = { pendente: 0, enviando: 0, enviado: 0, falha: 0, incerto: 0, total: todos.length };
   for (const i of todos) if (Object.hasOwn(contagem, i.situacao)) contagem[i.situacao]++;
   const ordena = (a, b) => (b.criado_em || 0) - (a.criado_em || 0);
   const pendentes = todos.filter((i) => i.situacao === 'pendente' || i.situacao === 'enviando').sort(ordena).slice(0, limite)
     .map(({ id, chave, direcao, canal, criado_em, tentativas, proximo_em, resumo }) => ({ id, chave, direcao, canal, criado_em, tentativas, proximo_em, resumo }));
-  const falhas = todos.filter((i) => i.situacao === 'falha').sort(ordena).slice(0, limite)
-    .map(({ id, chave, direcao, canal, criado_em, tentativas, ultimo_erro, resumo }) => ({ id, chave, direcao, canal, criado_em, tentativas, ultimo_erro, resumo }));
+  const falhas = todos.filter((i) => i.situacao === 'falha' || i.situacao === 'incerto').sort(ordena).slice(0, limite)
+    .map(({ id, chave, direcao, canal, criado_em, tentativas, ultimo_erro, resumo, situacao }) => ({ id, chave, direcao, canal, criado_em, tentativas, ultimo_erro, resumo, situacao }));
   return { ok: true, status: 200, contagem, pendentes, falhas, agora };
 }
 
@@ -180,7 +191,7 @@ export function limpar(dir, { dias = 30, agora = agoraMs() } = {}) {
   const indice = carregarIndice(dir);
   let n = 0;
   for (const [chave, item] of Object.entries(indice)) {
-    if ((item.situacao === 'enviado' || item.situacao === 'falha') && item.criado_em < corte) {
+    if ((item.situacao === 'enviado' || item.situacao === 'falha' || item.situacao === 'incerto') && item.criado_em < corte) {
       delete indice[chave];
       try { fs.unlinkSync(path.join(dir, 'payloads', `${item.id}.json`)); } catch {}
       n++;

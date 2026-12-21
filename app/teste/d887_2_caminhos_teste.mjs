@@ -1,5 +1,6 @@
 // D887 · fatia 2 · hub/quadro/política/índice moram em ~/.koema (com o lugar antigo só como compatibilidade) e a migração só copia.
 // Dados fictícios. Rodar: TMPDIR=$HOME/work/nav1_tmp node --test teste/d887_2_caminhos_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

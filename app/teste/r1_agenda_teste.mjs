@@ -1,5 +1,6 @@
 // R1 (D781 aprovada 26/11) · Reuniões: agenda por ICS e gravação automática por reunião ou série, desligada por padrão.
 // Espec: evidencias/retomada-maquina-a/r1-reunioes/F3.md. Mundo sintético: ICS fixo, relógio injetado, gravador falso.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

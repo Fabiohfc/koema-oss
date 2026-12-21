@@ -36,7 +36,7 @@ function mundo(opc = {}) {
   const term = { lista: [{ nome: 'kapp-aaaa1111', lancador: 'shell', comando: 'bash', pasta: path.join(work, 'projeto') }, { nome: 'kapp-bbbb2222', lancador: 'claude', comando: 'node', pasta: work }], tmux: [], abertos: [] };
   const tmux = async (args) => { term.tmux.push(args); return args[0] === 'list-sessions' ? [...term.lista.map((t) => [t.nome, t.lancador, t.comando, t.pasta]), ['k-de-fora', 'x', 'bash', '/']].map((l) => (args[2] === '#{session_name}' ? l[0] : l.join('\t'))).join('\n') + '\n' : args[0] === 'capture-pane' ? 'tela de teste\n$ \n' : ''; };
   const terminais = criarTerminaisDoApp({ tmux, prepararAbrir: async (c) => ({ resumo: `Abrir um terminal com Shell na pasta ${c.pasta}.`, pasta: c.pasta, executar: async () => { term.abertos.push(c.pasta); return { sessao: 'kapp-cccc3333' }; } }) });
-  const motor = async function* () { const p = passos.shift() ?? [diz('(fim)')]; for (const parte of (typeof p === 'function' ? p() : p)) yield parte; };
+  const motor = async function* (req) { const p = passos.shift() ?? [diz('(fim)')]; for (const parte of (typeof p === 'function' ? p(req) : p)) yield parte; };
   const dir = path.join(casa, 'estado-harness');
   const cria = () => criarHarness({ dir, raiz, home: casa, motor, agora: () => relogio.t, sincronizadas: { pastas: [], falhas: [] }, ...(opc.controle ? { controle: opc.controle } : {}),
     leitura: { ler_arquivo: { descricao: 'lê arquivo (teste)', parametros: {}, roda: () => 'conteúdo de fora', resumo: () => 'lido' }, ...leiturasDeTerminal(terminais) },
@@ -372,4 +372,216 @@ test('conselho 3 (1): opção que grava em arquivo ou roda outro programa nunca 
   for (const c of ['ls -la', 'ls -lh sub', 'head -n 5 nota.md', 'head -20 nota.md', 'tail --lines=3 nota.md', 'grep -in -A3 linha nota.md', 'wc -l nota.md', 'sort -n nota.md', 'du -sh', 'df -h', 'diff -u nota.md copia.md',
     'mkdir -p sub/outra', 'cp -n nota.md copia2.md', 'rm -f copia2.md', 'echo -n pronto'])
     assert.equal(classificaComando(c, o).livre, true, `${c} → ${classificaComando(c, o).motivo}`);
+});
+
+test('terminal_enviar: texto sem `teclas` roda (Enter vai junto e aparece no cartão); `teclas: []` só digita', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', texto: 'ls' })], [diz('ok')]);
+  const a = m.pendente(s); assert.ok(a);
+  const ask = m.h.logDe(s).eventos().find((e) => e.type === 'approval.ask');
+  respondeAprov(m.h, a.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.deepEqual(m.enviados().map((x) => x.at(-1)), ['ls', 'Enter']);
+  m.term.tmux.length = 0;
+  await m.turno(s, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', texto: 'cd /tmp', teclas: [] })], [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.deepEqual(m.enviados().map((x) => x.at(-1)), ['cd /tmp'], 'teclas vazias explícitas: só digita');
+  assert.ok(ask);
+});
+
+// Missão s_668d seq 2605: o modelo local mandou `teclas` como texto JSON ("[\"Enter\"]") e a chamada foi recusada.
+test('terminal_enviar: teclas vindas como texto JSON de lista viram lista', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', teclas: '["Enter"]' })], [diz('ok')]);
+  const a = m.pendente(s); assert.ok(a, 'virou cartão, não recusa');
+  respondeAprov(m.h, a.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.deepEqual(m.enviados().map((x) => x.at(-1)), ['Enter']);
+});
+
+// Missão 02/12 (turno 8): o cartão esperou ~2 min o clique e o turno morreu no "teto de tempo" logo depois do envio aprovado.
+test('tempo esperando o cartão não conta no teto de tempo do turno', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  let pausado = null;
+  await m.turno(s, () => { m.relogio.t += 8 * 60_000; return envia('ls'); }, (req) => { pausado = req.turnoAtivo.pausadoMs; return [diz('feito')]; }); // 8 min de trabalho dentro do turno
+  const a = m.pendente(s); assert.ok(a);
+  m.relogio.t += 4 * 60_000; // o dono demora 4 min para clicar
+  respondeAprov(m.h, a.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const fim = m.h.logDe(s).eventos().findLast((e) => e.type === 'turn.end');
+  assert.equal(fim.payload.reason, 'completed', fim.payload.erro);
+  assert.equal(pausado, 4 * 60_000, 'o modelo fixado recebe o tempo parado no cartão para estender o próprio prazo');
+});
+
+// 1.1.31 · bypass (pedido do dono, 02/12): sem cartão para terminal e para o que o Controle total sempre perguntaria; a jaula continua.
+test('bypass: terminal e criar pendência passam sem cartão; caminho de controle continua recusado; desligado não muda nada', async () => {
+  const m = mundo(), { sessao: s } = m.h.novaSessao();
+  const liga = () => m.h.definirModo(s, 'controle_total', { prazo: '1h', bypass: true, confirmacao: tokenDo(() => m.h.definirModo(s, 'controle_total', { prazo: '1h', bypass: true })) });
+  assert.match(String((() => { try { m.h.definirModo(s, 'controle_total', { prazo: '1h', bypass: true }); } catch (e) { return e.extra?.resumo; } })()), /SEM CARTÃO \(bypass\)/);
+  assert.equal(liga().bypass, true);
+  assert.equal(m.h.desde(s).projecoes.controle.bypass, true);
+  // pedido do dono 03/12: bypass não tem limite de tempo; 30 dias depois continua ligado
+  assert.equal(m.h.desde(s).projecoes.controle.ate, null);
+  m.relogio.t += 30 * 86_400_000; assert.equal(m.h.desde(s).projecoes.modo, 'controle_total');
+  await m.turno(s, envia('rm -rf /tmp/qualquer'), [chama('criar_pendencia', { texto: 'pendência sem cartão' })]);
+  assert.equal(m.pendente(s), undefined, 'nada ficou esperando cartão');
+  assert.ok(m.enviados().some((a) => a.includes('rm -rf /tmp/qualquer')), 'o texto foi ao terminal');
+  assert.deepEqual(m.autos(s).map((e) => e.payload.por), ['bypass', 'bypass']);
+  await m.turno(s, [chama('gravar_arquivo', { caminho: '~/.ssh/x.md', conteudo: 'não' })]);
+  assert.equal(m.h.desde(s).eventos.filter((e) => e.type === 'tool.end').at(-1).payload.ok, false, 'a jaula de arquivo continua');
+  const s2 = m.sessao('controle_total'); await m.turno(s2, envia('rm -rf /tmp/qualquer'));
+  assert.ok(m.pendente(s2), 'Controle total comum continua pedindo cartão para o terminal');
+});
+
+// Missão s_668d (turno 26): o modelo pediu cartão para o MESMO `ls` do turno 25, depois da compactação. Repetição exata não vira cartão.
+test('terminal_enviar: releitura com 2>&1, | head e which também é recusada (missão s_668d seq 1909)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('ls ~/jogo; ls ~/m/release'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('ls ~/jogo/ 2>&1 | head -20; echo ===; which proton; ls ~/m/release/ 2>&1'), [diz('ok')]);
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused')?.payload.motivo ?? '', /já passou pelo terminal/);
+  await m.turno(s, envia('ls ~/jogo | xargs rm'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'pipe para comando que não é filtro continua indo ao cartão');
+});
+
+test('terminal_enviar: leitura cujos alvos já passaram pelo terminal é recusada sem cartão (missão s_668d seq 1367)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('cat ~/m/build.cmd; echo ---; ls -la ~/m/release ~/m/tools/'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  m.term.tmux.length = 0;
+  await m.turno(s, envia('ls -la ~/m/tools ~/m/release; echo ---; head -60 ~/m/build.cmd'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'releitura com outra forma não pede cartão');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já passou pelo terminal/);
+  assert.equal(m.enviados().length, 0);
+  await m.turno(s, envia('ls -la ~/m/src; head -60 ~/m/build.cmd'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'alvo novo (src) pede cartão normal'); respondeAprov(m.h, m.pendente(s).id, { escolha: 'negar' }); await m.h.espera(s);
+  await m.turno(s, envia('head -20 ~/m/README.md'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'head de arquivo ainda não lido pede cartão'); respondeAprov(m.h, m.pendente(s).id, { escolha: 'negar' }); await m.h.espera(s);
+  await m.turno(s, envia('grep -n coop ~/m/build.cmd'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'grep (trecho específico) não é barrado');
+});
+
+test('terminal_enviar: reler arquivo que uma ação alterou depois da leitura segue para o cartão (missão s_668d turno 68)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('cat ~/mod/src/compat.h'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia("sed -i 's/a/b/' ~/mod/src/compat.h"), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('cat ~/mod/src/compat.h'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'o arquivo mudou: a tela velha não serve, a releitura pede cartão');
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('cat ~/mod/src/compat.h'), [diz('ok')]);
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused')?.payload.motivo ?? '', /já passou pelo terminal|já foi enviado/, 'sem mudança nova, volta a recusar');
+});
+
+test('terminal_enviar: recusa de releitura devolve o que o terminal mostrou depois do comando original (missão s_668d seq 1491)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('ls -la ~/m/release'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, [chama('terminal_ler', { terminal: 'kapp-aaaa1111' })], [diz('ok')]);
+  await m.turno(s, envia('ls ~/m/release'), [diz('ok')]);
+  const motivo = m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo;
+  assert.match(motivo, /já passou pelo terminal/);
+  assert.match(motivo, /tela de teste/, 'traz a tela lida depois do comando original');
+  assert.match(motivo, /⟦EXTERNO/, 'a tela devolvida continua marcada como conteúdo de fora');
+});
+
+test('terminal_enviar: depois de 2 turnos só lendo, a 2ª leitura pura do turno é recusada; ação segue para o cartão (missão s_668d seq 2142)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  for (const alvo of ['~/a', '~/b']) { await m.turno(s, envia(`ls ${alvo}`), [diz('ok')]); respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s); }
+  await m.turno(s, envia('ls ~/c'), envia("command -v gcc; grep -n -E 'mingw|clang' ~/d"), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.equal(m.pendente(s), undefined, 'segunda leitura não vira cartão');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /chega de leitura/);
+  await m.turno(s, envia('ls ~/e'), envia('mkdir -p ~/m'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  assert.match(m.pendente(s)?.resumo ?? JSON.stringify(m.pendente(s) ?? null), /mkdir/, 'ação depois da leitura pede cartão normal');
+});
+
+test('terminal_enviar: comando idêntico a um já enviado nesta conversa é recusado sem cartão; `# de novo:` libera', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('ls -la ~/x'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  m.term.tmux.length = 0;
+  await m.turno(s, envia('ls -la ~/x'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'repetição não pede cartão');
+  const rec = m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused');
+  assert.match(rec.payload.motivo, /já foi enviado/);
+  assert.equal(m.enviados().length, 0);
+  await m.turno(s, envia('ls -la ~/x # de novo: clonei o repo'), [diz('ok')]);
+  assert.ok(m.pendente(s), 'repetição declarada pede cartão normal');
+});
+
+test('terminal_enviar: o mesmo comando depois de uma ação que muda algo (regravar o compat.h) pede cartão normal (missão s_668d turno 60)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  const compila = 'cd ~/mod && x86_64-w64-mingw32-g++ -include src/compat.h src/a.cpp -o build/a.dll 2>&1 | tail -40';
+  await m.turno(s, envia(compila), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia("printf '#define __try try\\n' > ~/mod/src/compat.h"), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia(compila), [diz('ok')]);
+  assert.ok(m.pendente(s), 'recompilar depois de mudar o arquivo pede cartão');
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia(compila), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'sem nada novo no meio, a repetição volta a ser recusada');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
+});
+
+test('terminal_enviar: o mesmo comando com só um comentário no fim diferente conta como repetição (missão s_668d turno 63)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('make -C ~/mod 2>&1 | head -60 # de novo: troquei o compat.h'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('make -C ~/mod 2>&1 | head -60'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'sem nada novo, tirar o comentário não escapa da trava');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
+  await m.turno(s, envia('make -C ~/mod 2>&1 | head -60 # de novo: troquei o compat.h'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'o mesmo motivo de novo também não escapa');
+});
+
+test('terminal_enviar: tirar o `cd <pasta> &&` do começo não escapa da trava de repetição (missão s_668d turno 67)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('cd ~/mod && make 2>&1 | head -60'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  await m.turno(s, envia('make 2>&1 | head -60'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined, 'sem nada novo no meio, é o mesmo comando');
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /já foi enviado/);
+});
+
+test('terminal_enviar: heredoc seguido de outro comando vira printf; o comando de depois roda em seguida (missão s_668d turno 69)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia("cd ~/mod && cat > src/compat.h <<'EOF'\n#pragma once\n#define X 1\nEOF\ncat src/compat.h"), [diz('ok')]);
+  const ap = m.pendente(s);
+  assert.ok(ap, 'virou cartão em vez de recusa');
+  respondeAprov(m.h, ap.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const enviado = m.enviados().map((x) => x.at(-1)).find((t) => t.includes('printf'));
+  assert.equal(enviado, "cd ~/mod && printf '%s\\n' '#pragma once' '#define X 1' > src/compat.h; cat src/compat.h");
+});
+
+test("terminal_enviar: heredoc com delimitador entre aspas vira printf de uma linha e segue para o cartão (missão s_668d turno 63)", async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia("cd ~/mod && cat > src/compat.h << 'EOF'\n#pragma once\n#include <cmath>\nchar c = 'x';\nEOF\n"), [diz('ok')]);
+  const ap = m.pendente(s);
+  assert.ok(ap, 'virou cartão em vez de recusa');
+  respondeAprov(m.h, ap.id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const enviado = m.enviados().map((x) => x.at(-1)).find((t) => t.includes('printf'));
+  assert.equal(enviado, "cd ~/mod && printf '%s\\n' '#pragma once' '#include <cmath>' 'char c = '\\''x'\\'';' > src/compat.h");
+});
+
+test('terminal_enviar: texto de várias linhas que não é heredoc simples continua recusado com a instrução do printf', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('echo a\necho b'), [diz('ok')]);
+  assert.equal(m.pendente(s), undefined);
+  assert.match(m.h.logDe(s).eventos().findLast((e) => e.type === 'tool.refused').payload.motivo, /printf/);
+});
+
+test('terminal_enviar que roda (Enter) já volta com a tela no envelope; sem Enter não lê (missão s_668d turno 71)', async () => {
+  const m = mundo(), s = m.sessao('escrita_aprovada');
+  await m.turno(s, envia('ls'), [diz('ok')]);
+  respondeAprov(m.h, m.pendente(s).id, { escolha: 'uma_vez' }); await m.h.espera(s);
+  const ev = m.h.logDe(s).eventos(), ini = ev.find((e) => e.type === 'tool.start' && e.payload.name === 'terminal_enviar');
+  const fim = ev.find((e) => e.type === 'tool.end' && e.payload.call_id === ini.payload.call_id);
+  assert.match(fim.payload.saida, /⟦EXTERNO id=\w+ fonte=terminal_ler⟧[\s\S]*tela de teste/);
+  assert.ok(ev.some((e) => e.type === 'session.tainted' && e.payload.fonte === 'terminal_ler'), 'tela do terminal contamina a sessão como no terminal_ler');
+  const m2 = mundo(), s2 = m2.sessao('escrita_aprovada');
+  await m2.turno(s2, [chama('terminal_enviar', { terminal: 'kapp-aaaa1111', texto: 'ls', teclas: [] })], [diz('ok')]);
+  respondeAprov(m2.h, m2.pendente(s2).id, { escolha: 'uma_vez' }); await m2.h.espera(s2);
+  const ev2 = m2.h.logDe(s2).eventos(), i2 = ev2.find((e) => e.type === 'tool.start' && e.payload.name === 'terminal_enviar');
+  assert.doesNotMatch(ev2.find((e) => e.type === 'tool.end' && e.payload.call_id === i2.payload.call_id).payload.saida, /EXTERNO/);
 });

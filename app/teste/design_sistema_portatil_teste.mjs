@@ -1,6 +1,7 @@
 // Sistema de design portátil e tipografia editorial: export/import JSON versionado, fonteTitulos opcional,
 // validações de schema/fonte/logo/conflito, retrocompatibilidade com temas antigos e paridade HTML/PPTX.
 // Rodar: node --test teste/design_sistema_portatil_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

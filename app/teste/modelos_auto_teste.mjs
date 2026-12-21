@@ -355,3 +355,11 @@ test('catálogo real (semente): 11 modelos, toda medida com fonte, ausente = "n�
   assert.equal(tela.modelos.find((x) => x.id === 'jumbo-27b').medidas.tok_s.texto, 'não medido');
   if (SHA_VIVA_ANTES) assert.equal(sha(fs.readFileSync(VIVA)), SHA_VIVA_ANTES, 'routing-policy.json do roteador não foi tocado pelos testes');
 });
+
+// 1.1.30 (missão, turno 21): fixado = o carregado e o motor só ocupado → o pedido espera a vez no motor; antes caía no Automático e o turno falhava.
+test('fixado igual ao carregado com motor ocupado segue no fixado, sem desvio', () => {
+  const r = escolher({ fala: 'oi' }, { modo: 'modelo-a', fixado: true }, est({ vivo: vivo('modelo-a', { ocupado: true, estadoFixado: 'ready' }) }));
+  assert.equal(r.ok, true); assert.equal(r.modelo, 'modelo-a'); assert.equal(r.regra, 'manual'); assert.equal(r.fixado_ignorado, undefined, r.motivo);
+  const outro = escolher({ fala: 'oi' }, { modo: 'modelo-b', fixado: true }, est({ vivo: vivo('modelo-a', { ocupado: true, estadoFixado: 'ready' }) }));
+  assert.match(outro.motivo, /não está disponível agora \(o motor está respondendo outro pedido\)/, 'fixado diferente do carregado continua desviando');
+});

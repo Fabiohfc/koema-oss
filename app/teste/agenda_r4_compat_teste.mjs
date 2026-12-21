@@ -1,3 +1,4 @@
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,4 +1,5 @@
 // N6 · galeria local de modelos de página. Espec: evidencias/retomada-maquina-a/n6-modelos/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

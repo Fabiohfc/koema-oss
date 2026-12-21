@@ -3,6 +3,7 @@
 //   defeito 3 · não havia como informar um endereço de servidor local fora das portas padrão (11434, 1234, 8080), com validação no SERVIDOR.
 // (o defeito 2 — sondar de nov ao entrar no passo 3 — é só de tela; a prova dele é o teste de tela onda22_portatil_tela.py.)
 // Execute dentro de unshare -rn (como os outros testes desta pasta): nenhum provedor externo participa.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

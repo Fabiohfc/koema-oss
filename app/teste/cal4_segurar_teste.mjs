@@ -1,4 +1,5 @@
 // CAL4 · segurar o horário escolhido por um prazo e reabri-lo quando vence. Espec: evidencias/retomada-maquina-a/cal4-segurar/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

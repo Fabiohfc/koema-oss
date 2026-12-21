@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useVivo, useRota, manda, erroLegivel, ha, hora, num, casa, milTokens, nomeModelo } from './api';
 import type { Fila } from './api';
 import { useModelos, ListaModelos, useQuemResponde } from './Modelo';
+import AutomaticoTabela from './AutomaticoTabela';
 import { Vazio, Esqueleto, Fonte, Chip, Detalhe, Dobra, useAbertos } from './kit';
 import type { Tom } from './kit';
 
@@ -25,13 +26,34 @@ export const estadoFila = (f: Fila): [Tom, string, string] => {
     return ['azul', 'em execução', 'Está rodando agora.'];
 };
 
-/** Consumo em tokens. Sem valor em dinheiro: não há tabela de preço conferida (e o modelo local não cobra). */
+/** D1028 · gasto hoje e no mês pelo app (só o que cada fonte informou) e a última cota informada por assinatura. */
+interface SomaP { respostas: number; tokens: number | null; entrada: number | null; custo_usd: number | null; sem_tokens: number; sem_custo: number }
+interface PeriodoD { hoje: SomaP; mes: SomaP; fontes_mes: (SomaP & { nome: string; tipo: string })[]; cotas: { nome: string; em: string; janelas: { janela: string; usado_pct: number; renova_em: string | null }[] }[] }
+const usd = (v: number | null) => (v == null ? 'a fonte não informa' : `US$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+function Gasto() {
+    const r = useRota<PeriodoD>('h/uso/periodo');
+    if (!r.dado) return r.carregando ? <p role="status" className="text-koema-muted">Somando hoje e o mês…</p> : <p className="text-koema-muted">Sem soma do período: o serviço local não respondeu.</p>;
+    const { hoje, mes, fontes_mes, cotas } = r.dado;
+    const linha = (rot: string, x: SomaP) => <p className="mt-1 text-koema-text" data-gasto={rot}><span className="font-medium">{rot}</span> · {num(x.respostas)} respostas · {num((x.tokens ?? 0) + (x.entrada ?? 0)) ?? '0'} tokens · <b className="font-semibold">{usd(x.custo_usd)}</b>{x.sem_custo ? <span className="k-meta"> · {x.sem_custo} resposta(s) de nuvem sem valor informado, fora da soma</span> : null}</p>;
+    return <div data-gasto-periodo>
+        <p className="k-label">Quanto gastei pelo app</p>
+        {linha('Hoje', hoje)}{linha('No mês', mes)}
+        {fontes_mes.length > 0 && <div className="mt-2">{fontes_mes.map((f) => <p key={f.nome} className="k-meta break-words">{f.nome} no mês: {num((f.tokens ?? 0) + (f.entrada ?? 0)) ?? '0'} tokens · {f.tipo === 'local' ? 'sem cobrança (este computador)' : usd(f.custo_usd)}</p>)}</div>}
+        <p className="k-label mt-3">Cota restante das assinaturas</p>
+        {!cotas.length ? <p className="mt-1 text-koema-muted">Nenhuma assinatura informou cota ainda: aparece depois da primeira resposta por ela.</p>
+            : cotas.map((c) => <div key={c.nome} className="mt-1" data-cota={c.nome}><p className="text-koema-text"><span className="font-medium">{c.nome}</span> <span className="k-meta">(informado em {hm(c.em)})</span></p>
+                {c.janelas.map((j) => <p key={j.janela} className="text-koema-text">janela de {j.janela}: <b className="font-semibold">resta {num(Math.max(0, 100 - j.usado_pct), 1)}%</b> <span className="k-meta">(usado {num(j.usado_pct, 1)}% · renova {hm(j.renova_em)})</span></p>)}</div>)}
+    </div>;
+}
+/** Consumo em tokens por modelo. Dinheiro só o que a fonte informa (bloco Gasto); o modelo local não cobra. */
 interface ConsumoD { local: { modelos: { id: string; tokens_gerados: number | null; tokens_lidos: number | null }[] } | null; nuvem: { dias: number; por_modelo: Record<string, { respostas: number; entrada: number; saida: number; cache_leitura?: number }>; por_dia: Record<string, number> } | null }
 function Consumo() {
     const r = useRota<ConsumoD>('consumo?dias=7');
     if (!r.dado) return r.carregando ? <p role="status" className="px-4 py-3 text-k-sm text-koema-muted">Somando o consumo…</p> : <Vazio erro titulo="Sem dados de consumo" sub="O serviço local não respondeu." />;
     const { local, nuvem } = r.dado, dias = Object.entries(nuvem?.por_dia || {}).sort(([a], [b]) => a.localeCompare(b)), teto = Math.max(1, ...dias.map(([, n]) => n));
     return <div className="px-4 py-3 space-y-4 text-k-sm">
+        <Gasto />
         <div><p className="k-label">Modelo local, desde que foi carregado</p>
             {!local?.modelos?.length ? <p className="mt-1 text-koema-muted">Sem medição: nenhum modelo carregado respondeu.</p> : local.modelos.map((m) => <p key={m.id} className="mt-1 text-koema-text break-words"><span className="font-medium">{nomeModelo(m.id)}</span> · escreveu {num(m.tokens_gerados) ?? '—'} tokens · leu {num(m.tokens_lidos) ?? '—'} tokens</p>)}</div>
         <div><p className="k-label">Agentes na nuvem, últimos {nuvem?.dias ?? 7} dias</p>
@@ -40,7 +62,7 @@ function Consumo() {
                 {dias.length > 1 && <div className="mt-3 flex items-end gap-1.5 h-20" role="img" aria-label={`Tokens por dia: ${dias.map(([d, n]) => `${d.slice(8)}/${d.slice(5, 7)} ${num(n)}`).join(', ')}`}>
                     {dias.map(([d, n]) => <div key={d} className="flex-1 min-w-0 flex flex-col items-center gap-1 h-full justify-end" title={`${d.slice(8)}/${d.slice(5, 7)}: ${num(n)} tokens`}><div className="w-full max-w-[36px] rounded-t bg-koema-accent/70" style={{ height: `${Math.max(3, (100 * n) / teto)}%` }} /><span className="k-meta">{d.slice(8)}/{d.slice(5, 7)}</span></div>)}</div>}
             </>}</div>
-        <p className="k-meta">Valor em dinheiro não é calculado: não há tabela de preço conferida. O modelo local não tem cobrança.</p>
+        <p className="k-meta">Dinheiro: só o valor que a própria fonte informa (o Claude informa em US$; o Codex informa tokens e cota, sem valor). Nada é estimado por tabela de preço. O modelo local não tem cobrança.</p>
     </div>;
 }
 /** Processador e memória ao longo do tempo: a série mora na memória do serviço local (zera se ele reiniciar); um ponto novo a cada 10 s com a dobra aberta. */
@@ -84,11 +106,12 @@ function Verificar({ simulado }: { simulado: boolean }) {
 // D692 · Medição real de tok/s: lê /api/k/modelos/medicoes-reais e mostra ao lado dos modelos instalados.
 interface MedicaoR { modelo: string; valor: number; fonte: string; data: string; tipo: string; tarefa?: string }
 function MedicaoRealTokS() {
+    const [aberta, setAberta] = useState(false);
     const r = useRota<{ medicoes: MedicaoR[] }>('modelos/medicoes-reais');
     if (!r.dado) return null;
     const lista = r.dado.medicoes;
-    if (!lista.length) return <Dobra titulo="Velocidade em uso real" resumo="sem medição registrada" aberta={false} alterna={() => {}}><Vazio titulo="Sem medição real" sub="Ainda nenhum modelo teve velocidade medida em uso real." /></Dobra>;
-    return <Dobra titulo="Velocidade em uso real" n={lista.length} resumo={`${lista.length} modelo${lista.length === 1 ? '' : 's'} com medição`} aberta={false} alterna={() => {}}>
+    if (!lista.length) return <Dobra titulo="Velocidade em uso real" resumo="sem medição registrada" aberta={aberta} alterna={() => setAberta((a) => !a)}><Vazio titulo="Sem medição real" sub="Ainda nenhum modelo teve velocidade medida em uso real." /></Dobra>;
+    return <Dobra titulo="Velocidade em uso real" n={lista.length} resumo={`${lista.length} modelo${lista.length === 1 ? '' : 's'} com medição`} aberta={aberta} alterna={() => setAberta((a) => !a)}>
         <ul className="px-4 py-3 space-y-1 text-k-sm">{lista.map((m) => <li key={m.modelo} className="k-rowline py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0 flex-1 font-medium text-koema-text truncate">{nomeModelo(m.modelo)}</span>
             <span className="text-koema-accent font-semibold">{num(m.valor, 1)} tok/s</span>
@@ -143,13 +166,14 @@ export default function Motor() {
                             </Detalhe>
                         </div>))}
                 </Dobra>
-                <Dobra titulo="Consumo" resumo="tokens por modelo, local e nuvem, nos últimos 7 dias" aberta={aberto('con')} alterna={() => alterna('con')}><Consumo /></Dobra>
+                <Dobra titulo="Consumo" resumo="gasto hoje e no mês, cota das assinaturas e tokens por modelo" aberta={aberto('con')} alterna={() => alterna('con')}><Consumo /></Dobra>
                 <Dobra titulo="Processador e memória" resumo="uso ao longo do tempo" aberta={aberto('ser')} alterna={() => alterna('ser')}><Serie /></Dobra>
                 <Dobra titulo="Modelos instalados" n={d.modelos?.length} aberta={aberto('mod')} alterna={() => alterna('mod')}
                     resumo={d.modelos == null ? 'sem dados dos modelos' : mods.carregando ? `carregando ${mods.carregando}… ${mods.seg} s` : `${d.modelos.filter((x) => x.estado === 'loaded').length} em uso · ${d.modelos.filter((x) => x.estado !== 'loaded').length} guardado${d.modelos.filter((x) => x.estado !== 'loaded').length === 1 ? '' : 's'} · ${d.filas.some((f) => f.viva) ? 'troca travada enquanto a fila de teste roda' : 'escolha qual usar'}`}>
                     <ListaModelos m={mods} />
                 </Dobra>
                 <MedicaoRealTokS />
+                <Dobra titulo="Automático: tabela por avaliação" resumo="bake-off automático, tempo até a 1ª resposta, tok/s e a tabela classe → modelo" aberta={aberto('aut')} alterna={() => alterna('aut')}><AutomaticoTabela /></Dobra>
             </div>
             <Fonte partes={[d.fontes?.llm, d.fontes?.maquina, d.fontes?.filas]} />
         </div>

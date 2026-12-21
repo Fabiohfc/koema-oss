@@ -54,9 +54,20 @@ function Titulo({ ativo, label }: { ativo: string; label: string }) {
   return <h1 className="min-w-0 truncate text-koema-text px-1">{ativo !== 'conversa' ? label : prim?.role === 'user' ? semAnexos(prim.content) : 'Nova conversa'}</h1>;
 }
 
+const PEDACO_VELHO = /dynamically imported module|Importing a module script failed|Loading chunk|error loading dynamically imported/i;
+
 class ViewErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  // D1011: depois de atualizar o app, a aba aberta pede pedaços de JS da versão anterior; recarrega sozinha uma vez (janela de 30 s evita laço).
+  componentDidCatch(erro: unknown) {
+    if (!PEDACO_VELHO.test(String((erro as Error)?.message ?? erro))) return;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem('koema-recarga-pedaco') || 0) < 30000) return;
+      sessionStorage.setItem('koema-recarga-pedaco', String(Date.now()));
+    } catch { return; }
+    window.location.reload();
+  }
   render() {
     if (!this.state.failed) return this.props.children;
     return <div role="alert" className="p-8">

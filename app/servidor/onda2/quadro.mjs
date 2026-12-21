@@ -10,7 +10,7 @@ export const QUADRO_ARQ = caminhosKoema({ casa: HOME }).quadro; // D887-2: ~/.ko
 const QUADRO = QUADRO_ARQ;
 // O kernel guarda só as últimas N de cada lista (BOARD_LIMITS em koema.py:998) e descarta as mais antigas SEM avisar.
 // Por isso toda criação aqui confere a vaga antes: passar do teto apagaria pendência antiga do Fábio.
-export const TETO = { pendencias: 12, frentes: 15 };
+export const TETO = { pendencias: 30, frentes: 15 }; // D959: 12→30 (D491)
 
 // chamadas: [{ acao, ...campos }] → [{ ok, dado | erro }], na ordem. Um processo só, uma linha JSON-RPC por chamada.
 export async function kernelQuadro(chamadas, { kernel = KERNEL } = {}) {

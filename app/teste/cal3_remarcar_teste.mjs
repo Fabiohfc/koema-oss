@@ -1,4 +1,5 @@
 // CAL3 · remarcar reserva pelo código, ligando-a à original. Espec: evidencias/retomada-maquina-a/cal3-remarcar/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

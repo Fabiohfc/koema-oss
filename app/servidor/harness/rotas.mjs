@@ -1,17 +1,19 @@
 // Harness (D488, onda 1) · liga o harness ao roteador da D484 (`criarRoteador`, onda2/comum.mjs). Toda ação é POST e passa
 // pelas travas dele (Host, Origin, JSON, token, só leitura da instância). Leituras são GET com conferência de Host.
 import { recusa, exigeConfirmacao } from '../onda2/comum.mjs';
-import { usoPorFonte, usoGeral } from './log.mjs';
+import { usoPorFonte, usoGeral, usoPeriodo } from './log.mjs';
 export { usoPorFonte, usoGeral };
 
 export const P = '/api/k/h';
 export function registrar(roteador, harness, { herdaMarca = null } = {}) {
   roteador.leitura(`${P}/estado`, () => harness.estado());
+ // TIME-PORTATIL F1: criar a raiz de trabalho sob demanda (primeiro uso). POST com confirmação; as mesmas travas de Host/Origin/token do roteador valem.
+ roteador.escrita(`${P}/criar-raiz`, (c) => ({ feito: 'harness: raiz criada', ...harness.criarRaiz(c.confirmacao) }));
   roteador.leitura(`${P}/sessoes`, () => ({ sessoes: harness.sessoes() }));
   roteador.leitura(`${P}/sessao`, (q) => harness.desde(q.get('id') ?? recusa(400, 'falta a sessão'), Number(q.get('desde')) || 0));
   roteador.escrita(`${P}/sessao/nova`, () => ({ feito: 'harness: sessão criada', ...harness.novaSessao({ modo: 'escrita_aprovada' }) })); // FIX-ELEGIVEL: conversa do dono
   // 10C (D512): ligar o Controle total é esta mesma rota de escrita, com `prazo` e `confirmacao` (texto exato; 428 devolve o texto). A janela que ligou fica no registro.
-  roteador.escrita(`${P}/modo`, (c, x) => { const r = harness.definirModo(c.sessao, c.modo, { prazo: c.prazo, confirmacao: c.confirmacao }, x?.origem); return { feito: `harness: modo da sessão = ${r.modo}${r.prazo ? ` (${r.prazo})` : ''}`, ...r }; });
+  roteador.escrita(`${P}/modo`, (c, x) => { const r = harness.definirModo(c.sessao, c.modo, { prazo: c.prazo, confirmacao: c.confirmacao, bypass: c.bypass === true }, x?.origem); return { feito: `harness: modo da sessão = ${r.modo}${r.prazo ? ` (${r.prazo})` : ''}`, ...r }; });
   roteador.escrita(`${P}/controle/encerrar`, (c) => { const r = harness.encerrarControle(c.sessao, c.motivo === 'app' ? 'o app foi fechado' : c.motivo === 'dono' ? 'desligado na tela' : 'a conversa foi fechada'); return { feito: `harness: Controle total ${r.encerrado ? 'encerrado' : 'já não estava ligado'}`, ...r }; });
   roteador.escrita(`${P}/enviar`, (c, x) => ({ feito: 'harness: mensagem enviada', ...harness.enviar(c.sessao, c.texto, x?.origem) })); // o texto da mensagem não vai para o log de escritas
   // conselho 4 (B3): a tela vincula à CONVERSA os anexos que subiu nela; só anexo vinculado é lido por `planilha_ler`. O modelo não alcança esta rota.
@@ -34,11 +36,18 @@ export function registrar(roteador, harness, { herdaMarca = null } = {}) {
   roteador.leitura(`${P}/plano/evidencias`, q => harness.revisaoDoPlano(q.get('id'), q.get('plano')));
   roteador.escrita(`${P}/plano/evidencias`, c => harness.vincularEvidenciaDoPlano(c.sessao, c), { limiteCorpo: 1024 });
   roteador.escrita(`${P}/tarefa/marcar`, (c) => ({ feito: `harness: tarefa ${Number(c.n)} = ${String(c.estado)}`, ...harness.marcarTarefa(c.sessao, c) }));
+  // Objetivo: cria/atualiza a tarefa-objetivo da sessão e inicia o turno.
+  roteador.escrita(`${P}/objetivo`, (c, x) => ({ feito: 'harness: objetivo definido', ...harness.definirObjetivo(c.sessao, c.texto, c.criterio, x?.origem) }));
   roteador.escrita(`${P}/fila/adicionar`, (c, x) => ({ feito: 'harness: mensagem na fila', ...harness.enfileirar(c.sessao, c.texto, x?.origem) }));
   roteador.escrita(`${P}/fila/editar`, (c) => ({ feito: 'harness: item da fila editado', ...harness.editarFila(c.sessao, c) }));
   roteador.escrita(`${P}/fila/remover`, (c) => ({ feito: 'harness: item da fila removido', ...harness.removerFila(c.sessao, c) }));
   roteador.escrita(`${P}/fila/guiar`, (c, x) => ({ feito: 'harness: guiar (enviar já)', ...harness.guiar(c.sessao, c, x?.origem) }));
   roteador.escrita(`${P}/fila/retomar`, (c) => ({ feito: 'harness: fila retomada', ...harness.retomarFila(c.sessao) }));
+  // Juiz: processa a pendência registrada no fim do turno anterior (agnóstico de motor).
+  roteador.leitura(`${P}/juiz`, (q) => {
+    const sessao = q.get('id'); if (!sessao) recusa(400, 'falta a sessão');
+    return harness.processarJuiz(sessao);
+  });
   // Ondas 2 e 4 (D492). Criar regra é a resposta "sempre" do cartão (rota `aprovacao/responder`, com `regra` e `confirmacao_regra`); não há rota que edite regra.
   const sessaoDe = (q) => q.get('id') ?? recusa(400, 'falta a sessão');
   roteador.leitura(`${P}/regras`, () => harness.regras());
@@ -65,6 +74,7 @@ export function registrar(roteador, harness, { herdaMarca = null } = {}) {
   roteador.leitura(`${P}/trajetoria`, (q) => harness.trajetoria(sessaoDe(q))); // sempre sem conteúdo; com conteúdo só exportando, por ação da tela
   roteador.escrita(`${P}/trajetoria/exportar`, (c) => harness.exportarTrajetoria(c.sessao, c));
   roteador.escrita(`${P}/ramificar`, (c) => ramificar(harness, c, { herdaMarca })); // onda uso diário (item 4): conversa nova a partir de uma resposta; a original fica intacta
+  roteador.leitura(`${P}/uso/periodo`, () => usoPeriodo(harness)); // D1028
   roteador.leitura(`${P}/uso`, (q) => (q.get('id') ? { sessao: q.get('id'), fontes: usoPorFonte(harness.logDe(q.get('id')).eventos()) } : usoGeral(harness))); // onda modelos (item 6)
   roteador.leitura(`${P}/busca`, (q) => buscarNasSessoes(harness, q.get('q'))); // onda uso diário (item 6): texto dentro das conversas, só leitura
   // Isolamento por tarefa (worktree): abrir, diff, aplicar, descartar, listar. Só existe se o harness foi criado com worktree configurado.
