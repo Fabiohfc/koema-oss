@@ -441,6 +441,10 @@ describe('OD190 · ponta a ponta: koema-estudio sem subcomando', () => {
         env: { ...process.env, R10_DIR: tmp, TMPDIR: tmp },
         encoding: 'utf8', timeout: 110_000,
       });
+      if (resultado.error?.code === 'ENOENT' || /playwright was not found in the cache/.test(resultado.stderr || '')) {
+        t.skip('precisa do uv com playwright no cache');  // runner do CI não tem
+        return;
+      }
       if (resultado.status === 77) {
         const ultima = resultado.stdout.trim().split('\n').at(-1);
         t.skip(JSON.parse(ultima).skip);

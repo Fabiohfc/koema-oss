@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { carregarTs } from './_carregar_ts.mjs';
 
+const appRequire = createRequire(new URL('../package.json', import.meta.url));
 const odRequire = createRequire(
     (process.env.KOEMA_OD_SRC || process.env.HOME + '/src/open-design') + '/apps/web/tests/runtime/srcdoc.test.ts',
 );
-const { JSDOM } = odRequire('jsdom');
+const { JSDOM } = appRequire('jsdom'); // jsdom é dependência de teste do app (antes vinha do Open Design)
 
 const ponte = await carregarTs(
     new URL('../src/v2/criar/ponteEstudio.ts', import.meta.url),

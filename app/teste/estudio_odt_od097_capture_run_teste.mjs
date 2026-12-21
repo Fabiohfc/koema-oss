@@ -11,7 +11,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+const spawnSyncFfmpeg = () => spawnSync('ffmpeg', ['-version']).status === 0;
 import { promisify } from 'node:util';
 
 import { createChatArtifactBlobStore } from '../servidor/estudio/artefatos/chat-blobs.mjs';
@@ -501,7 +502,8 @@ describe('OD097 · captureRun', () => {
     // -----------------------------------------------------------------------
     // chat-artifacts/motion-cover.test.ts
     // -----------------------------------------------------------------------
-    describe('motion cover', () => {
+    // ffmpeg é do sistema; o runner do CI não traz: pula com aviso em vez de falhar
+    describe('motion cover', { skip: spawnSyncFfmpeg() ? false : 'precisa do ffmpeg instalado' }, () => {
         const exec = promisify(execFile);
         let root;
         afterEach(async () => {

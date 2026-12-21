@@ -9,7 +9,7 @@ const Module = appRequire('node:module');
 const odRequire = createRequire(
   (process.env.KOEMA_OD_SRC || process.env.HOME + '/src/open-design') + '/apps/web/tests/components/FileViewer.manual-edit.test.tsx',
 );
-const { JSDOM } = odRequire('jsdom');
+const { JSDOM } = appRequire('jsdom'); // jsdom é dependência de teste do app (antes vinha do Open Design)
 const sourceFile = new URL('../src/v2/criar/EstudioArtefato.tsx', import.meta.url);
 
 function installTypeScriptRequire() {
