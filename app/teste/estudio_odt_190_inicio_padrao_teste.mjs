@@ -371,7 +371,7 @@ async function portaLivre() {
 }
 
 describe('OD190 · ponta a ponta: koema-estudio sem subcomando', () => {
-  test('sobe o Estúdio em porta de ensaio, responde a lista de projetos e sai limpo no SIGTERM', { timeout: 60_000 }, async () => {
+  test('sobe o Estúdio em porta de ensaio, responde a lista de projetos e sai limpo no SIGTERM', { timeout: 60_000, skip: process.platform === 'win32' && 'abridor falso é script #!/bin/sh e o teste usa SIGTERM' }, async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'od190-'));
     const dist = path.join(tmp, 'dist');
     fs.mkdirSync(dist);
@@ -382,9 +382,10 @@ describe('OD190 · ponta a ponta: koema-estudio sem subcomando', () => {
     const abridor = path.join(tmp, 'bin');
     fs.mkdirSync(abridor);
     const urlAberta = path.join(tmp, 'url-aberta.txt');
-    const xdgOpen = path.join(abridor, 'xdg-open');
-    fs.writeFileSync(xdgOpen, '#!/bin/sh\nprintf "%s" "$1" > "$KOEMA_TESTE_URL_ABERTA"\n');
-    fs.chmodSync(xdgOpen, 0o755);
+    for (const nome of ['xdg-open', 'open']) { // abrir_navegador.mjs: `open` no macOS, `xdg-open` no Linux
+      fs.writeFileSync(path.join(abridor, nome), '#!/bin/sh\nprintf "%s" "$1" > "$KOEMA_TESTE_URL_ABERTA"\n');
+      fs.chmodSync(path.join(abridor, nome), 0o755);
+    }
     const env = {
       ...process.env, HOME: path.join(tmp, 'home'), KOEMA_UI_DADOS: path.join(tmp, 'dados'),
       KOEMA_UI_DIST: dist, KOEMA_TESTE_URL_ABERTA: urlAberta, PATH: `${abridor}:${process.env.PATH}`,

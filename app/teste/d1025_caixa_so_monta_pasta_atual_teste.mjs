@@ -24,6 +24,6 @@ test('pasta grande que NÃO contém a pasta atual fica fora da caixa e não trav
   assert.equal(r.erro, undefined); assert.match(r.saida, /^oi\n/); assert.match(r.saida, /FORA/); assert.doesNotMatch(r.saida, /nao deve ser visto/);
 });
 
-test('com a pasta atual DENTRO da grande, o teto vira recusa com motivo (não "a escrita falhou")', () => {
+test('com a pasta atual DENTRO da grande, o teto vira recusa com motivo (não "a escrita falhou")', { skip: process.platform !== 'linux' && 'caixa de areia (bwrap) só existe no Linux' }, () => {
   assert.throws(() => planoDaCaixa({ pastas: [area, grande], cwd: grande, home: casa }), (e) => e.status === 413 || /grande demais para conferir/.test(e.message));
 });

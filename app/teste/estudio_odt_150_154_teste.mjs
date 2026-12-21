@@ -43,9 +43,12 @@ test('OD150 · fallback Codex nativo mantém o wrapper selecionado e prepara PAT
   const root = temporaryDirectory();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const wrapper = executable(path.join(root, 'node_modules', '.bin'), 'codex');
-  const triple = process.platform === 'linux' && process.arch === 'x64'
-    ? 'x86_64-unknown-linux-musl'
-    : `${process.platform}-${process.arch}`;
+  // mesma tabela de launch.mjs (codexNativeTargetTriple): no macOS ARM do CI é aarch64-apple-darwin
+  const triple = {
+    'darwin-arm64': 'aarch64-apple-darwin', 'darwin-x64': 'x86_64-apple-darwin',
+    'linux-arm64': 'aarch64-unknown-linux-musl', 'linux-x64': 'x86_64-unknown-linux-musl',
+    'win32-arm64': 'aarch64-pc-windows-msvc', 'win32-x64': 'x86_64-pc-windows-msvc',
+  }[`${process.platform}-${process.arch}`] ?? `${process.platform}-${process.arch}`;
   const native = executable(
     path.join(root, 'node_modules', '@openai', `codex-${process.platform}-${process.arch}`,
       'vendor', triple, 'codex'),

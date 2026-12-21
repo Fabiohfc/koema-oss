@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runArtifactsHttpCli } from '../servidor/estudio/artefatos/criar.mjs';
 import { criarContextoAtivo } from '../servidor/estudio/artefatos/rotas.mjs';
 import { decidir } from '../servidor/plataforma/partida.mjs';
+import { pastasDoApp } from '../servidor/plataforma/pastas.mjs';
 
 const tempRoots = [];
 
@@ -137,7 +138,7 @@ describe('OD091 · runArtifactsCli', () => {
 
     it('discovers the session file and URL in the default app data directory', async () => {
         const home = temp('koema-od091-default-home-');
-        const dados = path.join(home, '.local', 'share', 'koema-canvas');
+        const dados = pastasDoApp({ casa: home, env: { HOME: home } }).dados; // ~/.local/share no Linux, ~/Library/Application Support no macOS
         fs.mkdirSync(dados, { recursive: true });
         fs.writeFileSync(path.join(dados, 'estudio-session-token'), JSON.stringify({
             token: 'token-sintetico', url: 'http://127.0.0.1:17456',
@@ -172,7 +173,7 @@ describe('OD091 · runArtifactsCli', () => {
             }
             if (modo === 'ensaio') env.KOEMA_UI_DADOS = path.join(home, 'ensaio-dados');
             if (modo === 'portatil') env.XDG_DATA_HOME = path.join(home, 'xdg');
-            const partida = decidir({ env, casa: home, plataforma: 'linux' });
+            const partida = decidir({ env, casa: home }); // mesma plataforma que a CLI usa
             assert.equal(partida.modo, modo);
             fs.mkdirSync(partida.dados, { recursive: true });
             fs.writeFileSync(path.join(partida.dados, 'estudio-session-token'), JSON.stringify({
