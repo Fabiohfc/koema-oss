@@ -39,6 +39,10 @@ test('win32: corta a herança, dá controle só ao usuário e confere a ACL efet
   assert.deepEqual(chamadas[0].slice(0, 2), ['icacls', ['C:\\koema-assinaturas-usuario', '/inheritance:r', '/grant:r', 'MAQUINA\\usuario:(OI)(CI)F']]);
   assert.equal(chamadas[1][0], 'powershell.exe');
   assert.equal(chamadas[1][2].env.KOEMA_PASTA_ACL, 'C:\\koema-assinaturas-usuario', 'o caminho vai por variável, nunca colado no comando');
+  assert.equal(A.semPsModulePath({ PSModulePath: 'C:\\pwsh7', psmodulepath: 'x', PATH: 'p' }).PATH, 'p');
+  assert.deepEqual(Object.keys(A.semPsModulePath({ PSModulePath: 'C:\\pwsh7', psmodulepath: 'x', PATH: 'p' })), ['PATH'], 'PSModulePath do PowerShell 7 não chega ao powershell.exe');
+  const envs = []; A.protegerPastaWindows('C:\\y', { ambiente: { ...WIN, PSModulePath: 'C:\\pwsh7\\Modules' }, executar: (bin, args, op) => { envs.push(op.env); return bin === 'icacls' ? '' : JSON.stringify(aclBoa()); } });
+  assert.equal(envs[1].PSModulePath, undefined, 'o powershell.exe nasce sem o PSModulePath herdado do PowerShell 7');
   assert.ok(!chamadas[1][1].join(' ').includes('koema-assinaturas-usuario'));
   assert.throws(() => A.protegerPastaWindows('C:\\x', { ambiente: {}, executar: () => '' }), /usuário do Windows/);
   assert.throws(() => A.protegerPastaWindows('C:\\x', { ambiente: WIN, executar: () => { throw new Error('icacls falhou'); } }), /icacls falhou/);

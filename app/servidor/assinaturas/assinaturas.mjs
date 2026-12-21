@@ -98,12 +98,15 @@ export const SIDS_CONFIAVEIS = Object.freeze(['S-1-5-18', 'S-1-5-32-544']); // S
 const LER_ACL_PS = "$a=Get-Acl -LiteralPath $env:KOEMA_PASTA_ACL;$S=[System.Security.Principal.SecurityIdentifier];" +
   "[pscustomobject]@{eu=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value;dono=$a.GetOwner($S).Value;" +
   "protegida=$a.AreAccessRulesProtected;regras=@($a.GetAccessRules($true,$true,$S)|%{[pscustomobject]@{sid=$_.IdentityReference.Value;tipo=[string]$_.AccessControlType}})}|ConvertTo-Json -Compress -Depth 4";
+// Aberto de dentro do PowerShell 7, o filho herda o PSModulePath do 7 e o powershell.exe (5.1) não carrega o Get-Acl.
+// Sem a variável, o 5.1 monta o caminho padrão dele.
+export const semPsModulePath = (amb) => Object.fromEntries(Object.entries(amb).filter(([k]) => k.toUpperCase() !== 'PSMODULEPATH'));
 export function protegerPastaWindows(pastaBase, { ambiente = process.env, executar = execFileSyncReal } = {}) {
   const dono = ambiente.USERDOMAIN ? `${ambiente.USERDOMAIN}\\${ambiente.USERNAME}` : ambiente.USERNAME;
   if (!dono) recusa(500, 'não foi possível identificar o usuário do Windows para proteger a pasta das assinaturas: nada foi rodado');
   executar('icacls', [pastaBase, '/inheritance:r', '/grant:r', `${dono}:(OI)(CI)F`], { windowsHide: true, timeout: 15000, stdio: 'ignore' });
   const bruto = executar('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', LER_ACL_PS],
-    { windowsHide: true, timeout: 30000, encoding: 'utf8', env: { ...ambiente, KOEMA_PASTA_ACL: pastaBase } });
+    { windowsHide: true, timeout: 30000, encoding: 'utf8', env: { ...semPsModulePath(ambiente), KOEMA_PASTA_ACL: pastaBase } });
   conferirAclWindows(JSON.parse(String(bruto || '').trim() || 'null'));
 }
 export function conferirAclWindows(acl) {
