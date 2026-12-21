@@ -156,30 +156,9 @@ function buildAmrModelCacheKey({ launchPath, env, credentialRevision }) {
   });
 }
 
-// porta de packages/platform/src/command.ts:45
-function quoteWindowsCommandArg(value) {
-  if (!/[\s"&<>|^%]/.test(value)) return value;
-  const escaped = value.replace(/"/g, '""').replace(/%/g, '"^%"');
-  return `"${escaped}"`;
-}
-
-// porta de packages/platform/src/command.ts:65
-function buildCmdShimInvocation(command, args, env) {
-  const inner = [command, ...args].map(quoteWindowsCommandArg).join(' ');
-  return {
-    args: ['/d', '/s', '/c', `"${inner}"`],
-    command: env.ComSpec ?? process.env.ComSpec ?? 'cmd.exe',
-    windowsVerbatimArguments: true,
-  };
-}
-
-// porta de packages/platform/src/command.ts:85
-export function createCommandInvocation({ args = [], command, env = process.env }) {
-  if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(command)) {
-    return buildCmdShimInvocation(command, args, env);
-  }
-  return { args, command };
-}
+// createCommandInvocation mora em invocation.mjs (as sondas de motor também precisam dele no Windows).
+export { createCommandInvocation } from './invocation.mjs';
+import { createCommandInvocation } from './invocation.mjs';
 
 // porta de apps/daemon/src/connectionTest.ts:405
 const DEFAULT_AGENT_TIMEOUT_MS = 45_000;
