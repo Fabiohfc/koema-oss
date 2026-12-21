@@ -1,4 +1,5 @@
 // D944 · primeiro uso: importação automática das memórias conferidas (uma vez só) e skills da máquina no índice. Casa fictícia.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

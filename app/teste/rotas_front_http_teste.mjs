@@ -2,6 +2,7 @@
 // casa isolada), lê o código do front (src/**/*.ts{,x}), acha cada chamada (pega/useRota/useLeituraViva/ler = GET; posta/manda/mandaApi/
 // doisTempos/enviar = POST; comToken/fetch = o `method` escrito na chamada) e bate na rota pela HTTP. Falha = 404 "não encontrado" (o
 // 404 de rota desconhecida da ponte) ou 405. Parte dinâmica (`${…}`) vira um valor de amostra. Rotas fora de /api/k (gateway) ficam de fora.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,6 +31,10 @@ export const DINAMICAS = {
   '/api/k/o2/confirmar/amostra': ['abrir', 'liberar'], // onda 18i: a concatenação '/api/k/o2/confirmar/' + passo agora é lida
   '/api/k/corpus/amostra': ['ingerir', 'reindexar', 'retirar', 'restaurar'], // CorpusTxt: as escritas (POST); 'trechos' é GET e 'listar' entra pelo useRota
   '/api/k/d/projetos/': ['versao', 'versoes'], // HistoricoHtmlProjeto: '/api/k/d/projetos/' + (v ? 'versao?' : 'versoes?')
+  // Onda 2 · EstudioSistemas.tsx: o id da marca é dado (não enumerável); um id qualquer prova que a rota existe com o método.
+  '/api/k/estudio/marcas/amostra/finalize': ['marca-inexistente'], '/api/k/estudio/marcas/amostra': ['marca-inexistente'],
+  '/api/k/estudio/marcas/amostra/extract-from-html': ['marca-inexistente'],
+  '/api/k/estudio/marcas/amostra/continue-extraction': ['marca-inexistente'],
   '/api/k/h/amostra': ['aprovacao/responder', 'atencao/lida', 'desfazer', 'enviar', 'memoria/candidato/enviar', 'modo', 'sessao/apagar', 'sessao/nova', 'sessao/ocultar'],
 };
 const RX = /\b(pega|posta|manda|mandaApi|doisTempos|useRota|useLeituraViva|comToken|fetch|ler|enviar|transporte|EventSource|WebSocket|naUrl)(?:<[^()]*?>)?\(\s*(['`"])(.*?)\2/gs;

@@ -1,5 +1,6 @@
 // Rodada 7 · Parar guarda o texto parcial (antes só o "enviar já" guardava). MOTOR SIMULADO, pasta temporária (fica em disco; não é apagada).
 // Rodar: node --test teste/harness_rodada7_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

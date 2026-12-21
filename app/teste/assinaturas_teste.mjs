@@ -1,6 +1,7 @@
 // D503 · motor de assinatura, lado do servidor. Rodar: node --test teste/assinaturas_teste.mjs
 // EXECUTOR SIMULADO: os "programas de assinatura" são um script falso criado em pasta temporária. Nenhum programa real é
-// chamado, nada vai para a nuvem, nenhuma credencial é lida. A pasta temporária FICA em disco (o caminho sai no fim).
+// chamado, nada vai para a nuvem, nenhuma credencial é lida. A pasta temporária é removida no fim.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,7 +12,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { fabricaFalso } from './_programa_falso.mjs';
-import { criarAssinaturas, trava, montar, RECUSA_CONFIDENCIAL, basePadrao } from '../servidor/assinaturas/assinaturas.mjs';
+import { criarAssinaturas, trava, montar, RECUSA_CONFIDENCIAL } from '../servidor/assinaturas/assinaturas.mjs';
 import { FAMILIAS, LANCADOR, FORA, FALTA_LOGIN, SISTEMA } from '../servidor/assinaturas/tabela.mjs';
 import { proporAssinatura } from '../servidor/assinaturas/automatico.mjs';
 import { registrar, P } from '../servidor/assinaturas/rotas.mjs';
@@ -20,7 +21,7 @@ import { criarRoteador } from '../servidor/onda2/comum.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const TMP = fs.mkdtempSync(path.join(process.env.ASSINATURAS_TESTE_TMP || os.tmpdir(), 'assinaturas-teste-'));
-after(() => console.log(`# pasta temporária deste teste (não apagada): ${TMP}`));
+after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 // ---- o programa falso -------------------------------------------------------------------------------------------------
 // Lê `<ele>.modo` (JSON) para saber o que fazer e grava em `<ele>.visto.json` o que recebeu: argumentos, ambiente, pasta, entrada.
@@ -119,8 +120,10 @@ test('tabela: todo id é da lista do terminal, e o terminal não foi editado', (
   // 24/11: claudep, codex-kotas, koema-gemini e kimi entram na lista (contas já configuradas na máquina); revisado e atualizado de propósito.
   // D773 (26/11): `escreverTodas` (o mesmo `escrever`, em todas as frentes de uma vez, lista no cartão); revisado e atualizado de propósito.
   // r21 (30/11): D903 do mainline: FRASES (lista fechada no servidor, 1 argumento sem shell); diff revisado na mescla; pin atualizado de propósito.
-  // 11/12: `agy` (Antigravity CLI) entra na lista, mesmo formato das outras contas; só a lista mudou. Pin atualizado de propósito.
-  assert.ok(sha.startsWith('26be6d06cbad91e8'), `terminal.mjs mudou (${sha.slice(0, 16)})`);
+  // D1067 (11/12): compatibilidade tk64 + tk legado; diff e controles de autorização revisados.
+  // D1058 (11/12): o terminal tmux recebe KOEMA_ESTUDIO_SESSION_FILE e KOEMA_ESTUDIO_URL por sessão; diff revisado.
+  // 12/12: mescla D1067 + D1058 no enxame-integra; pin do arquivo mesclado, atualizado de propósito.
+  assert.ok(sha.startsWith('3e73419f4424c0bd'), `terminal.mjs mudou (${sha.slice(0, 16)})`);
 });
 
 // ---- trava de confidencialidade ---------------------------------------------------------------------------------------
@@ -268,7 +271,7 @@ test('pasta de trabalho: própria, vazia, só do usuário, fora da home; base de
   fs.mkdirSync(path.join(base, 'codex')); fs.writeFileSync(path.join(base, 'codex', 'sobra-de-antes.txt'), 'x');
   await (await a.conversar({ assinatura: 'codex', mensagens: fala('oi') })).terminou;
   const v = visto(bins.codex);
-  assert.equal(v.cwd, path.join(fs.realpathSync(base), 'codex')); assert.deepEqual(v.na_pasta, [], 'a pasta tem de estar vazia');
+  assert.equal(path.dirname(v.cwd), fs.realpathSync(base)); assert.match(path.basename(v.cwd), /^codex-[0-9a-f]{12}$/, 'uma pasta própria por pedido'); assert.deepEqual(v.na_pasta, [], 'a pasta tem de estar vazia');
   assert.ok(!v.cwd.startsWith(os.homedir() + path.sep) && v.cwd !== os.homedir());
   assert.equal(fs.existsSync(v.cwd), false, 'a pasta é removida no fim');
   const n = mundo({ codex: { saida: ['ok'], neto: true } }); await (await n.a.conversar({ assinatura: 'codex', mensagens: fala('oi') })).terminou;
@@ -355,9 +358,10 @@ test('pedidos: id fora do catálogo, não suportado, concorrência e mensagens i
   assert.equal(rodou(bins.opencode), false); assert.equal(rodou(bins.hermes), false);
   for (const m of [[], 'texto', [{ role: 'system', content: 'x' }], [{ role: 'user', content: 5 }], [{ role: 'user', content: 'a\0b' }], [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'olá' }], fala('   ')])
     await recusada(() => a.conversar({ assinatura: 'gemini', mensagens: m }), 400);
-  const r = await a.conversar({ assinatura: 'codex', mensagens: fala('oi') });
-  await recusada(() => a.conversar({ assinatura: 'codex', mensagens: fala('de novo') }), 409, /já está respondendo/);
-  a.encerrarTudo(); assert.equal((await r.terminou).estado, 'cancelada');
+  // Paralelo (07/12): a mesma assinatura atende várias conversas juntas, cada uma na sua pasta; o teto geral (3) segura a quarta.
+  const rs = [await a.conversar({ assinatura: 'codex', mensagens: fala('oi') }), await a.conversar({ assinatura: 'codex', mensagens: fala('de novo') }), await a.conversar({ assinatura: 'codex', mensagens: fala('terceira') })];
+  await recusada(() => a.conversar({ assinatura: 'codex', mensagens: fala('quarta') }), 409, /muitas conversas/);
+  a.encerrarTudo(); for (const r of rs) assert.equal((await r.terminou).estado, 'cancelada');
   await recusada(() => a.saida('nao-existe'), 404);
   assert.equal(montar(fala('só isto')), 'só isto');
   assert.equal(montar([{ role: 'user', content: 'um' }, { role: 'assistant', content: 'dois' }, { role: 'user', content: 'três' }]),
@@ -473,6 +477,19 @@ test('24/11: koema-gemini pela entrada padrão; fila de contas só no lançador 
   assert.ok(FORA.kimi && !LANCADOR.kimi);
 });
 
+test('ambiente: processos de assinatura recebem URL e arquivo da sessão do Estúdio', async () => {
+  const arquivo = path.join(TMP, 'estudio-session-token');
+  const url = 'http://127.0.0.1:17456';
+  const { a, bins } = mundo({ codex: { saida: ['ok'] } }, { ambiente: {
+    PATH: process.env.PATH, HOME: path.join(TMP, 'casa'),
+    KOEMA_ESTUDIO_SESSION_FILE: arquivo, KOEMA_ESTUDIO_URL: url,
+  } });
+  await (await a.conversar({ assinatura: 'codex', mensagens: fala('oi') })).terminou;
+  const env = visto(bins.codex).env;
+  assert.equal(env.KOEMA_ESTUDIO_SESSION_FILE, arquivo);
+  assert.equal(env.KOEMA_ESTUDIO_URL, url);
+});
+
 test('Windows: o filho recebe a casa e as pastas do perfil (sem elas o claude.exe não acha o login)', async () => {
   const perfil = { USERPROFILE: 'C:\\Users\\colega', APPDATA: 'C:\\Users\\colega\\AppData\\Roaming', LOCALAPPDATA: 'C:\\Users\\colega\\AppData\\Local', SystemRoot: 'C:\\Windows', PATHEXT: '.COM;.EXE', TEMP: 'C:\\Temp', TMP: 'C:\\Temp' };
   const { a, bins } = mundo({ codex: { saida: ['ok'] } }, { ambiente: { PATH: process.env.PATH, HOME: path.join(TMP, 'casa'), ...perfil, OPENAI_API_KEY: 'sk-segredoDeTeste0123456789' } });
@@ -514,11 +531,4 @@ test('Windows: sistema grande vai por arquivo (--system-prompt-file), nunca na l
   assert.ok(c.args.every((x) => x.length < 8000), `argumento gigante na linha de comando: ${Math.max(...c.args.map((x) => x.length))} caracteres`);
   assert.ok(!c.args.includes('--system-prompt'), 'sistema não vai como argumento');
   assert.equal(c.sistema_arquivo, grande, 'o sistema chega inteiro pelo arquivo');
-});
-
-test('pasta padrão das assinaturas fica fora da home também no Windows (o %TEMP% de lá é dentro dela)', () => {
-  const win = basePadrao('win32', { SystemDrive: 'D:', TEMP: 'D:\\Users\\eli\\AppData\\Local\\Temp' }, () => 'eli');
-  assert.equal(win, 'D:\\KoemaArea\\eli\\assinaturas');
-  assert.ok(!win.toLowerCase().startsWith('d:\\users\\eli'), 'não pode cair dentro da home');
-  assert.equal(basePadrao('linux', { XDG_RUNTIME_DIR: '/run/user/1000' }), path.join('/run/user/1000', 'koema-assinaturas'));
 });

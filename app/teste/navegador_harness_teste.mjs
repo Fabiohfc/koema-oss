@@ -1,5 +1,6 @@
 // Onda 18 · integração C1: ferramentas navegador_* no harness. Sem Chrome: o efeito é um dublê que só registra as chamadas.
 // Rodar: node --test teste/navegador_harness_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

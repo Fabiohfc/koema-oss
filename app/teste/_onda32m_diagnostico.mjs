@@ -3,6 +3,7 @@
 // comportamento ANTES da onda 32m (reconstruído do texto literal que estava no código — ver antes/HUNKS_ANTES.md)
 // com o comportamento DEPOIS (o código real deste diretório, já corrigido).
 // Rodar: node teste/_onda32m_diagnostico.mjs   (sem rede; escreve só em tmp_testes/onda32m_exp)
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -85,7 +86,7 @@ for (const pergunta of PERGUNTAS) {
   }
   saida.perguntas.push(linha);
 }
-const OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'tmp_testes', 'onda32m_exp');
+const OUT = path.join(path.dirname(fileURLToPath(new URL(import.meta.url))), '..', '..', 'tmp_testes', 'onda32m_exp');
 fs.writeFileSync(path.join(OUT, 'diagnostico.json'), JSON.stringify(saida, null, 2));
 console.log(JSON.stringify(saida, null, 2));
 

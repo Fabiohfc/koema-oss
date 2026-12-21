@@ -1,5 +1,6 @@
 // D680 (aprovada 19/11) · 2º e 3º degraus do D626: "despachar frente pela conversa" e "escrever numa frente". Mesmo
 // padrão testado e aprovado do D645 (empurrar): cartão de confirmação, mundo sintético (tmux de mentira).
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

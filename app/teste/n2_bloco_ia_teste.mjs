@@ -1,4 +1,5 @@
 // N2 · bloco de IA em Documentos (Notion: resumo/pontos/saída livre num bloco com contexto). Espec: evidencias/retomada-maquina-a/n2-bloco-ia/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

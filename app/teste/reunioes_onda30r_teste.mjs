@@ -1,5 +1,6 @@
 // Onda 30r (D619) · Reuniões: adicionar por arquivo, gravação (mesmo caminho do arquivo), busca na transcrição e
 // persistência depois de "reabrir o app" (uma segunda instância de `criarReunioes` sobre a mesma pasta de dados).
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

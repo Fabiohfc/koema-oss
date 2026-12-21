@@ -1,5 +1,6 @@
 // TIME-PORTATIL 1.1.4 · itens 6 e 7 (espec: evidencias/time-portatil-114/ESPEC-itens-6-7.md). Ponte real em modo portátil, motor falso
 // local que registra tudo o que recebe. O motor falso só decide a fala/ferramenta; o que é testado é o que o APP faz em volta.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';

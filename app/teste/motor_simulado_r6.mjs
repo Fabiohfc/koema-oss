@@ -77,6 +77,16 @@ http.createServer(async (req, res) => {
   if (rc) return sse(res, [fim('Não tenho como rodar comando aqui: a caixa de areia está desligada. (motor simulado)')]);
   const hab = /habilidade ([a-z0-9][\w.-]*)/.exec(pedido)?.[1];
   if (hab && tem.has('habilidade_ler')) return sse(res, [chama(0, 'habilidade_ler', { nome: hab })]);
+  // Onda 1b (Estúdio): o pedido leva a palavra "estúdio". O turno pede a gravação pelo cartão MCP estudio/escrever_arquivo;
+  // depois do resultado da ferramenta a resposta sai pela regra geral de `voltou` ("Feito: 1 de 1 chamadas…").
+  // Onda 1 real (defeito da corrida C1): "estúdio pergunte" faz o motor PERGUNTAR primeiro — a tela do Estúdio tem de
+  // mostrar o cartão de pergunta do harness e deixar responder sem estourar o prazo de 5 min.
+  // Onda 1 real (defeito da corrida C2): o formulário do OD respondido pela tela tem de virar turno com as respostas.
+  if (/\[form answers/.test(pedido)) return sse(res, [fim(`Recebi as respostas do formulário: ${pedido.split('\n').slice(1).join(' | ')}`)]);
+  if (/est[úu]dio formul[áa]rio/.test(pedido)) return sse(res, [fim('Falta escolher a peça.\n<question-form id="discovery" title="Peça">{"lang":"pt-BR","questions":[{"id":"peca","label":"Que peça?","type":"radio","required":true,"options":["Cartaz","Post"]}]}</question-form>')]);
+  if (/est[úu]dio pergunte/.test(pedido) && tem.has('perguntar')) return sse(res, [chama(0, 'perguntar', { pergunta: 'Qual peça do estúdio vem primeiro?', opcoes: ['Cartaz', 'Post'] })]);
+  if (/est[úu]dio/.test(pedido) && tem.has('mcp_chamar')) return sse(res, [chama(0, 'mcp_chamar', { servidor: 'estudio', ferramenta: 'escrever_arquivo',
+    argumentos: { caminho: 'index.html', conteudo: '<!doctype html>\n<html lang="pt-BR"><head><meta charset="utf-8"><title>Estúdio de Ensaio</title></head><body><main><h1>Estúdio de Ensaio</h1><p>Gravado pelo Estúdio nativo.</p></main></body></html>\n', shaAnterior: null } })]);
   // Onda modelos (item 8): planilha anexada. O nome do arquivo vem escrito no pedido (algo.xlsx ou algo.csv).
   // Onda ação (item 6): "proponha memória <título>" pede a escrita `propor_memoria` (cartão)
   const pmem = /proponha mem[oó]ria (.+)/.exec(pedido);

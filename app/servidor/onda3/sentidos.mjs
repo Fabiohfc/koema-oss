@@ -1,5 +1,6 @@
 // Onda 3 (c) · sentidos: microfone, câmera e leitura de tela. Tudo DESLIGADO por padrão.
-// O estado mora só na memória da ponte: reiniciou, voltou tudo a desligado (não há arquivo que possa dizer "ligado" por engano).
+// Fábio 19/12: "por padrão já deixa sempre ligado ao abrir". Com `arquivo`, o que o DONO ligou (com confirmação) fica gravado e volta
+// ligado quando o app abre (`religar`); desligar apaga do arquivo. Sem `arquivo` (ensaio), o estado some quando a ponte reinicia.
 // Ligar pede confirmação; desligar não (é o lado seguro). Cada sentido expõe "ligado desde HH:MM".
 // Além do que o app ligou, a leitura mostra o que está em uso DE FATO na máquina (outro programa pode ter ligado): o indicador não mente.
 import fs from 'node:fs';
@@ -41,8 +42,9 @@ const EFEITOS = {
   desligar: async (u) => (await roda('systemctl', ['--user', 'stop', u], { timeout: 20000 })).ok,
 };
 
-export function criarSentidos({ agora = Date.now, observar = OBSERVAR, efeitos = EFEITOS } = {}) {
+export function criarSentidos({ agora = Date.now, observar = OBSERVAR, efeitos = EFEITOS, arquivo = null } = {}) {
   const st = Object.fromEntries(Object.keys(SENTIDOS).map((k) => [k, { ligado: false, desde: null }]));
+  const grava = () => { if (arquivo) tenta(() => { fs.mkdirSync(path.dirname(arquivo), { recursive: true, mode: 0o700 }); fs.writeFileSync(arquivo, JSON.stringify(Object.keys(st).filter((k) => st[k].ligado)), { mode: 0o600 }); }); };
   const def = (id) => (typeof id === 'string' && Object.hasOwn(SENTIDOS, id) ? SENTIDOS[id] : recusa(400, `sentido desconhecido; existem: ${Object.keys(SENTIDOS).join(', ')}`));
   return {
     async estado() {
@@ -54,7 +56,7 @@ export function criarSentidos({ agora = Date.now, observar = OBSERVAR, efeitos =
           indicador: e.ligado ? `ligado desde ${hhmm(e.desde)}` : fora ? `em uso fora do app${obs.desde ? ` desde ${hhmm(obs.desde)}` : ''} (${obs.por.join(', ')})` : null,
           observado: obs };
       }
-      return { sentidos: saida, padrao: 'tudo desligado; o estado some quando a ponte reinicia' };
+      return { sentidos: saida, padrao: arquivo ? 'o que você ligou volta ligado quando o app abre; desligar tira' : 'tudo desligado; o estado some quando a ponte reinicia' };
     },
     async ligar(corpo) {
       const s = def(corpo.sentido), e = st[corpo.sentido];
@@ -62,15 +64,26 @@ export function criarSentidos({ agora = Date.now, observar = OBSERVAR, efeitos =
       const resumo = `Ligar ${s.nome}: ${s.efeito}. Fica um indicador visível "ligado desde HH:MM" até você desligar.`;
       exigeConfirmacao(corpo, resumo);
       if (s.unidade && !await efeitos.ligar(s.unidade)) recusa(502, `não consegui ligar ${s.unidade}; ${s.nome} segue desligado`);
-      e.ligado = true; e.desde = agora();
+      e.ligado = true; e.desde = agora(); grava();
       return { feito: resumo, indicador: `ligado desde ${hhmm(e.desde)}`, desfazer: { rota: '/api/k/o3/sentidos/desligar', corpo: { sentido: corpo.sentido } } };
     },
     async desligar(corpo) {
       const s = def(corpo.sentido), e = st[corpo.sentido];
       const parou = s.unidade ? await efeitos.desligar(s.unidade) : true;
-      e.ligado = false; e.desde = null; // o app deixa de usar de qualquer jeito; se o serviço não parou, a leitura observada continua mostrando
+      e.ligado = false; e.desde = null; grava(); // o app deixa de usar de qualquer jeito; se o serviço não parou, a leitura observada continua mostrando
       if (!parou) recusa(502, `o app desligou ${s.nome}, mas ${s.unidade} não parou: confira o indicador`);
       return { feito: `Desligar ${s.nome}` };
+    },
+    // Ao abrir o app: volta ligado o que o dono deixou ligado (o arquivo só guarda nomes de sentidos conhecidos).
+    async religar() {
+      const ids = (arquivo ? tenta(() => JSON.parse(fs.readFileSync(arquivo, 'utf8')), []) : []) || [];
+      const feitos = [];
+      for (const id of Array.isArray(ids) ? ids : []) {
+        if (!Object.hasOwn(SENTIDOS, id) || st[id].ligado) continue;
+        if (SENTIDOS[id].unidade && !await efeitos.ligar(SENTIDOS[id].unidade)) continue;
+        st[id].ligado = true; st[id].desde = agora(); feitos.push(id);
+      }
+      return feitos;
     },
     // Para a casca do app (Electron) decidir se libera getUserMedia / desktopCapturer: só com o sentido ligado aqui.
     permitido: (id) => st[id]?.ligado === true,

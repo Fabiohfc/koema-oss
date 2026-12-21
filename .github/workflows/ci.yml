@@ -41,6 +41,10 @@ jobs:
       - name: Terminal de verdade (node-pty)
         if: runner.os != 'Windows'
         run: node --test teste/terminal_pty_teste.mjs
+      - name: Pasta temporária sem link (macOS)
+        # no macOS o TMPDIR fica em /var/folders e /var é link para /private/var; o Estúdio recusa raiz com link
+        if: runner.os == 'macOS'
+        run: echo "TMPDIR=$(cd /tmp && pwd -P)" >> "$GITHUB_ENV"  # /private/tmp: caminho real, fora da home e curto (socket do macOS tem teto de 104)
       - name: Testes do app (suíte completa)
         timeout-minutes: 25
         # teto por arquivo: um teste que prende o processo falha em 3 min com nome, em vez de segurar o job

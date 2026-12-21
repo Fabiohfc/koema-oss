@@ -36,3 +36,11 @@ secrets/
 !.vscode/extensions.json
 .idea
 .DS_Store
+ensaio_lote_s049/
+
+# sobras de ensaio e prova: nunca vão para o repositório público
+ensaio_lote_*/
+PROVA_*
+criar_od/enxame/
+ONDA_*.md
+onda*_codex_final.md

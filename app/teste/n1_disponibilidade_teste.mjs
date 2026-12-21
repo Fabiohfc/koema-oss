@@ -1,5 +1,6 @@
 // N1 · horários livres na Agenda (cal-diy: disponibilidade em fuso selecionado, com exceção pontual e horário de verão).
 // Espec: evidencias/retomada-maquina-a/n1-disponibilidade/F3.md. Mundo sintético, relógio injetado.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

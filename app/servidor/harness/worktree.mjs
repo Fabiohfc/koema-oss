@@ -25,8 +25,16 @@ import crypto from 'node:crypto';
 import { limpa, sha, tenta, recusa as recusaPadrao, exigeConfirmacao as confirmaPadrao, semLinkDoSistema } from '../onda2/comum.mjs';
 import { eSegredo } from '../onda1/arquivos.mjs';
 import { diffLinhas } from './diff.mjs';
+import { proibido } from './ferramentas.mjs';
 
-export const TETOS = Object.freeze({ abertas: 3, arquivos: 500, arvore: 20000, texto: 256 * 1024 });
+// 1.1.28: no perfil do dono os dados moram em ~/.koema (caminho de controle). Cópia ali fazia TODA escrita do laço ser recusada
+// ("caminho proibido: caminho de controle") desde a primeira gravação (missão Shadow of War, turno 18). A cópia vai para fora.
+export function pastaDasCopias(dados, home) {
+  const dentro = path.join(dados, 'worktrees');
+  return proibido(path.resolve(dentro), home) ? path.join(home, 'Koema-copias') : dentro;
+}
+
+export const TETOS = Object.freeze({ abertas: 5, arquivos: 500, arvore: 20000, texto: 256 * 1024 }); // D1036: 3 → 5 (cópias paradas de conversas antigas travavam tarefa nova; cada uma segue no teto de 500 arquivos)
 export const ESTADOS = Object.freeze(['aberta', 'aplicada', 'descartada']);
 const RE_ID = /^wt-\d{8}-[0-9a-f]{6}$/;
 const FORA_NOME = [/^node_modules$/, /\.antes_/, /\.log$/, /^\.git$/, /\.bak-/, /^__pycache__$/, /^\.next$/, /^dist$/];

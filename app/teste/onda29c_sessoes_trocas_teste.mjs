@@ -1,6 +1,7 @@
 // Onda 29c (defeito 6) · `sessoes()` tem de contar turno de assinatura (evento `ui.assinatura`, sem `turn.start`/`message.user` do
 // harness) como conversa com conteúdo. `turnos` continua só os turnos do harness; `trocas` soma os dois. Título: o que veio primeiro.
 // Rodar: node --test teste/onda29c_sessoes_trocas_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

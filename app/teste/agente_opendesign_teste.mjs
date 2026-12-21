@@ -82,6 +82,24 @@ test('limita arquivos ao projeto, recusa links, travessia e edição concorrente
     await assert.rejects(() => agente.executar(cancelado), erro => erro.status === 409 && /cancelada/.test(erro.message));
 });
 
+test('ferramentas de leitura OpenDesign só são oferecidas à sessão vinculada', async contexto => {
+    let ferramentasAvulsas = [];
+    const mundoTeste = mundo(contexto);
+    const agenteAvulso = criarHarness({ dir: path.join(mundoTeste.casa, 'harness-avulso'),
+        raiz: mundoTeste.raiz, home: mundoTeste.casa,
+        motor: async function* ({ ferramentas }) {
+            ferramentasAvulsas = ferramentas.map(item => item.function.name);
+            yield { tipo: 'texto', delta: 'Leitura concluída.' };
+        }, leitura: mundoTeste.agente.leituras(),
+        efeitos: { mcp: { confere: mundoTeste.agente.confere, chamar: mundoTeste.agente.chamar } },
+    });
+    const avulsa = agenteAvulso.novaSessao().sessao;
+    agenteAvulso.enviar(avulsa, 'Consulte o projeto.');
+    await agenteAvulso.espera(avulsa);
+    assert.equal(ferramentasAvulsas.includes('opendesign_listar'), false);
+    assert.equal(ferramentasAvulsas.includes('opendesign_ler'), false);
+});
+
 test('CLI transporta modelo, prompt UTF-8 e eventos sem executar outro agente', async contexto => {
     const { cwd } = mundo(contexto), pedidos = [];
     const token = 'a'.repeat(64), thread = crypto.randomUUID();

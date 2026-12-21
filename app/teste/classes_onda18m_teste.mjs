@@ -6,6 +6,7 @@
 // (3) intenção: alvo = só a oração principal, por construção (sem léxico); o resto vira "pedidos a mais", decididos um por um; o alvo do
 //     motor passa pelo mesmo corte; as 16 formas novas entram no aviso.
 // (4) repositório com .git arquivo (gitfile/worktree), link ou commondir fora da raiz: recusado.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import net from 'node:net';

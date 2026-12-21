@@ -1,4 +1,5 @@
 // Onda 18b · "Criar pasta e liberar" do Predador (rota p/criar-raiz). Tudo em pasta temporária; ~/Koema-area nunca é tocada.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

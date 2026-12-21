@@ -1,5 +1,6 @@
 // D887 · fatia 1 · o "Ligar" do MCP grava na configuração da KOEMA (<KOEMA_HOME>/mcp.json) e o cliente MCP PRÓPRIO do app usa essa configuração, sem o arquivo nem o CLI do Claude.
 // Dados fictícios. Rodar: TMPDIR=$HOME/work/nav1_tmp node --test teste/d887_1_mcp_koema_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

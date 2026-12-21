@@ -37,7 +37,8 @@ def _area(a=casa("~/Koema-area")):
 class Ensaio: pass
 
 @contextlib.contextmanager
-def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspeciona_casa=True, midia_falsa=False):
+def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspeciona_casa=True, midia_falsa=False,
+           dados_padrao=False, dono_modo=False):
     """`amb`: variáveis extras; `antes(e)`: semeia dados antes da ponte.
     `portatil`: XDG próprio, sem KOEMA_UI_DADOS nem nota inicial; exercita PARTIDA.portatil.
     `inspeciona_casa=False`: não lista ~/.koema nem percorre ~/Koema-area reais.
@@ -51,9 +52,13 @@ def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspecion
     E = os.environ.get("R10_DIR") or sys.exit("defina R10_DIR (pasta de rascunho desta rodada): este teste não escolhe pasta sozinho")
     e = Ensaio(); e.confere, e.espera, e.le, e.B = confere, espera, le, B
     e.PR = PR = os.path.realpath(f"{E}/{nome}_{time.strftime('%H%M%S')}"); e.DADOS = DADOS = f"{PR}/dados"; e.AREA = AREA = f"{DADOS}/Koema-area"; e.WORK = WORK = f"{DADOS}/work"; HUB = f"{PR}/hub"
+    if dados_padrao and not portatil:
+        e.DADOS = DADOS = f"{PR}/casa/.local/share/koema-canvas"; e.AREA = AREA = f"{DADOS}/Koema-area"; e.WORK = WORK = f"{DADOS}/work"
     if portatil:
         e.DADOS = DADOS = f"{PR}/xdg/koema-canvas"; HUB = f"{DADOS}/memoria"
         e.AREA = AREA = f"{PR}/casa/Koema-area"; e.WORK = WORK = f"{PR}/work"
+    if dono_modo:
+        e.DADOS = DADOS = f"{PR}/casa/.koema/canvas-v2"; e.AREA = AREA = f"{DADOS}/Koema-area"
     e.HUB = HUB
     antes_koema, antes_area = (sorted(os.listdir(casa("~/.koema"))), _area()) if inspeciona_casa else (None, None)
     antes_padrao = TX.padrao()
@@ -63,6 +68,9 @@ def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspecion
         if not livre(porta): sys.exit(f"porta {porta} já em uso por outro processo: este teste não se liga a ela")
     # Portátil: a HOME fica vazia até a partida; o próprio app cria Koema-area.
     for pasta in ([] if portatil else [AREA]) + [f"{WORK}/sub", f"{HUB}/_estado", f"{E}/modelos", f"{PR}/chrome", f"{PR}/casa"]: os.makedirs(pasta, exist_ok=True)
+    if dono_modo:
+        os.makedirs(f"{PR}/casa/.koema", mode=0o700, exist_ok=True)
+        open(f"{PR}/casa/.koema/koema.py", "w").write("# kernel sintético do ensaio\n")
     json.dump({"pendencias": [{"id": "p1", "texto": "Exemplo: revisar a proposta de orçamento", "estado": "aberta"}], "frentes": []}, open(f"{HUB}/_estado/quadro.json", "w"))
     if not portatil: open(f"{HUB}/nota_sintetica.md", "w").write("---\ntags: [reference]\ndate: 2026-11-13\n---\n# NOTA-SINTETICA-TELA1\n")
     open(f"{PR}/eventos.jsonl", "w").write(""); json.dump({}, open(f"{DADOS}/raizes.json", "w"))
@@ -75,7 +83,11 @@ def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspecion
     if antes: antes(e)
     filhos = []
     def sobe(cmd, env, log, fds=()):
-        p = subprocess.Popen(cmd, cwd=RAIZ, env={**os.environ, **env}, stdout=open(f"{PR}/{log}", "a"), stderr=subprocess.STDOUT, start_new_session=True, pass_fds=fds); filhos.append(p)
+        processo_amb = {**os.environ, **env}
+        if dono_modo: processo_amb.pop("KOEMA_UI_DADOS", None)
+        saida = open(f"{PR}/{log}", "a")
+        p = subprocess.Popen(cmd, cwd=RAIZ, env=processo_amb, stdout=saida, stderr=subprocess.STDOUT,
+                             start_new_session=True, pass_fds=fds); filhos.append(p)
         for fd in fds: os.close(fd)
         return p
     def derruba(p):
@@ -92,17 +104,22 @@ def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspecion
         # A ponte ainda lê da casa de quem roda o que não tem variável própria (conversas antigas, rastros, conexões, repositórios, índice):
         # com a casa trocada SÓ no processo da ponte de ensaio, essas leituras caem numa pasta vazia do ensaio.
         "HOME": f"{PR}/casa", **{k: v.replace("{PR}", PR) for k, v in (amb or {}).items()}}  # em `amb`, "{PR}" vira a pasta desta rodada
+    if dono_modo:
+        AMB.pop("KOEMA_UI_DADOS", None)
+        AMB.update({"KOEMA_UI_CASA_REAL": "1", "TMUX_TMPDIR": TX.DIR, "TMUX": ""})
     if portatil:
-        AMB.update({"KOEMA_UI_DADOS": "", "KOEMA_UI_CASA_REAL": "0", "KOEMA_UI_PORTATIL": "1", "XDG_DATA_HOME": f"{PR}/xdg",
+        raiz_xdg = f"{PR}/casa/.local/share" if dados_padrao else f"{PR}/xdg"
+        AMB.update({"KOEMA_UI_DADOS": "", "KOEMA_UI_CASA_REAL": "0", "KOEMA_UI_PORTATIL": "1",
+            "TMUX_TMPDIR": TX.DIR, "TMUX": "", "XDG_DATA_HOME": raiz_xdg,
             "XDG_CONFIG_HOME": f"{PR}/config", "XDG_CACHE_HOME": f"{PR}/cache", "XDG_STATE_HOME": f"{PR}/estado",
             "KOEMA_UI_INDICE": f"{DADOS}/indice_habilidades.tsv", "KOEMA_PREDADOR_CHAVE": f"{PR}/predador_chave",
             "KOEMA_GATEWAY_PORT": "9"})
     e.AMB = AMB
     # Onda 22: no modo portátil o teste faz o papel do processo principal do app: sorteia a chave, entrega à ponte por um pipe (como o app faz) e
     # libera a confirmação com ela. Sem isso a ponte recusa aprovar no navegador, de propósito, e a primeira memória nunca é escrita.
-    e.CHAVE = os.urandom(32).hex() if portatil else None
+    e.CHAVE = os.urandom(32).hex() if portatil or dono_modo else None
     def sobe_ponte():
-        if not portatil: return sobe(["node", SERVIDOR], AMB, "ponte.log")
+        if not (portatil or dono_modo): return sobe(["node", SERVIDOR], AMB, "ponte.log")
         r, w = os.pipe(); os.write(w, e.CHAVE.encode()); os.close(w)
         return sobe(["node", SERVIDOR], {**AMB, "KOEMA_UI_CHAVE_FD": str(r)}, "ponte.log", fds=(r,))
     def reinicia_ponte():  # derruba SÓ a ponte desta bateria (o processo que este teste subiu) e sobe outra com o mesmo ambiente e os mesmos dados
@@ -120,12 +137,20 @@ def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspecion
         if not espera(lambda: not livre(CDP)): sys.exit("o Chrome de teste não subiu: veja chrome.log")
         dono = subprocess.run(["ss", "-ltnpH", f"sport = :{CDP}"], capture_output=True, text=True).stdout
         meu = chrome.poll() is None and f"--user-data-dir={PR}/chrome" in open(f"/proc/{chrome.pid}/cmdline").read().replace("\0", " ") and f"pid={chrome.pid}," in dono
-        versao = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{CDP}/json/version", timeout=5).read())
+        versao = {}
+        def cdp_pronto():
+            try:
+                versao.update(json.loads(urllib.request.urlopen(
+                    f"http://127.0.0.1:{CDP}/json/version", timeout=2).read()))
+                return True
+            except Exception:
+                return False
+        if not espera(cdp_pronto, 20): sys.exit("Chrome abriu a porta CDP, mas /json/version não ficou pronto")
         confere(f"a porta {CDP} é do Chrome sem janela deste teste", meu and "Headless" in versao.get("User-Agent", "") + versao.get("Browser", ""), versao.get("Browser"))
         if not meu: sys.exit(f"a porta {CDP} não é do Chrome deste teste")
         with sync_playwright() as p:
             nav = p.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP}"); ctx = nav.contexts[0]
-            if portatil:
+            if portatil or dono_modo:
                 def libera(_fonte, pedido, token):
                     q = urllib.request.Request(f"http://127.0.0.1:{PONTE}/api/k/o2/confirmar/liberar", data=json.dumps({"pedido": pedido}).encode(), method="POST",
                         headers={"content-type": "application/json", "origin": f"http://127.0.0.1:{PONTE}", "x-koema-token": token, "x-koema-app": e.CHAVE})
@@ -170,7 +195,8 @@ def ensaio(nome, amb=None, antes=None, motor_amb=None, portatil=False, inspecion
         if inspeciona_casa:
             confere("no fim: ~/.koema com a mesma lista de antes e ~/Koema-area intocada", sorted(os.listdir(casa("~/.koema"))) == antes_koema and _area() == antes_area)
         else:
-            confere("no fim: a ponte usou HOME sintética, sem kernel do dono", AMB["HOME"] == f"{PR}/casa" and not os.path.exists(f"{PR}/casa/.koema/koema.py"))
+            confere("no fim: a ponte usou HOME sintética e kernel sintético", AMB["HOME"] == f"{PR}/casa"
+                    and os.path.exists(f"{PR}/casa/.koema/koema.py") == dono_modo)
         print(f"fotos: {OUT}/{nome}_*  ·  pasta desta rodada: {PR}")
 
 def fim():

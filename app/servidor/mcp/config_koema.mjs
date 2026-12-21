@@ -11,7 +11,7 @@ export function lerConfigKoema(arquivo) {
   const saida = {};
   for (const [nome, v] of Object.entries(servidores)) {
     if (!NOME.test(nome) || !v || typeof v !== 'object') continue;
-    if (v.type === 'stdio' && typeof v.command === 'string' && v.command) saida[nome] = { pedido: { tipo: 'local', comando: v.command, args: Array.isArray(v.args) ? v.args.filter((a) => typeof a === 'string') : [], variaveis: Object.keys(v.env && typeof v.env === 'object' ? v.env : {}).filter((k) => VAR.test(k)) } };
+    if (v.type === 'stdio' && typeof v.command === 'string' && v.command) saida[nome] = { pedido: { tipo: 'local', comando: v.command, args: Array.isArray(v.args) ? v.args.filter((a) => typeof a === 'string') : [], variaveis: Object.keys(v.env && typeof v.env === 'object' ? v.env : {}).filter((k) => VAR.test(k)), ...(v.sessaoGrafica === true ? { sessaoGrafica: true } : {}) } };
     else if (v.type === 'http' && typeof v.url === 'string' && v.url) saida[nome] = { pedido: { tipo: 'remoto', url: v.url } };
   }
   return saida;

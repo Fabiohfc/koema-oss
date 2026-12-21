@@ -1,5 +1,6 @@
 // Onda 18g (P1-3) · painel git do Repositório de ponta a ponta pela HTTP REAL da ponte (antes: GET 404 e POST 405, a rota nem era
 // encaminhada). Repositório de ensaio: status, ramos, log, diff e commit; push para remoto local é recusado (onda 18i).
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

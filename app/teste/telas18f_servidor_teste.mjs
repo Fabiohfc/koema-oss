@@ -1,5 +1,6 @@
 // Onda 18f · o lado do servidor das telas novas: navegador do agente (C1), webhook das automações (C7) e importar/buscar histórico (C9).
 // Tudo em pasta temporária; nenhuma rede além de 127.0.0.1.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

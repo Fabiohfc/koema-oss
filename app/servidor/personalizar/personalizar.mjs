@@ -26,7 +26,7 @@ export function criarPersonalizar({ indice, procedencia, habilidades, cargaMcp =
   // O que não está no índice: conexões MCP e habilidades carregadas pelo app. Sempre "suas".
   function doApp() {
     const con = tenta(() => conexoes(), []).map((c) => ({ tipo: 'mcp', nome: c.nome, escopo: c.ligada ? 'Claude Code' : 'app (desligada)', categoria: null, desc: c.linha ?? '', caminho: '', baixo: `${c.nome} ${c.linha ?? ''}`.toLowerCase(), aba: 'suas', estado: c.ligada ? 'ligada' : 'desligada', fonte: 'conexões MCP' }));
-    const hab = tenta(() => habilidades.carregadas(), []).map((h) => ({ tipo: 'skill', nome: h.nome, escopo: 'app (carregada)', categoria: null, desc: h.descricao ?? '', caminho: path.join(habilidades.pasta, h.nome, 'SKILL.md'), baixo: `${h.nome} ${h.descricao ?? ''}`.toLowerCase(), aba: 'suas',
+    const hab = tenta(() => habilidades.carregadas(), []).map((h) => ({ tipo: 'skill', nome: h.nome, escopo: 'app (carregada)', categoria: null, desc: h.descricao ?? '', caminho: path.join(habilidades.dirDe?.(h.nome) ?? path.join(habilidades.pasta, h.nome), 'SKILL.md'), baixo: `${h.nome} ${h.descricao ?? ''}`.toLowerCase(), aba: 'suas',
       estado: h.ligada ? 'ligada' : 'desligada', confiavel: h.confiavel === true, fonte: 'carregada pelo app' }));
     return [...con, ...hab];
   }

@@ -17,4 +17,3 @@ cd "$DESTINO/app"
 ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
 echo
 echo "Pronto. Para abrir a Koema:  cd \"$DESTINO/app\" && npm start"
-echo "Na primeira tela: entre com a sua conta Claude ou clique em \"Usar grátis, sem conta\"."

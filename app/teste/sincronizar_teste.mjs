@@ -1,5 +1,6 @@
 // Onda 18f (P1-3) · Sincronizar (exportar sem segredos, validar com prévia, importar com confirmação e cópia, desfazer) e a lista de
 // repositórios (adicionar pasta/clonar com confirmação, remover só da lista). Tudo em pasta temporária.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

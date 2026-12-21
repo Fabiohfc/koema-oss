@@ -1,5 +1,6 @@
 // CAL1 · limites do tipo de evento local que o aceite congelado não cobre: teto de 24, arquivo corrompido não é sobrescrito,
 // permissões privadas, texto com controle recusado, id malformado = 404 e as rotas registradas no roteador de escrita.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -3,11 +3,12 @@
 // sem segunda conexão ao bot. Slack/Discord: conectores prontos mas desligados de fábrica (token via cofre).
 // Filtro por canal no topo; "Depois" e "Responder" seguem o mesmo fluxo de três passos do WhatsApp.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { pega, manda, ha, plural, semCaminho } from './api';
+import { pega, manda, ha, plural, semCaminho, doisTempos } from './api';
 import { Vazio, Chip, avisa, confirma } from './kit';
 import { ChevronRight } from 'lucide-react';
+import CelularHub from './CelularHub';
 
-type Canal = 'whatsapp' | 'telegram' | 'slack' | 'discord';
+type Canal = 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'celular';
 interface Item { chat: string; nome: string; msg: string; quando: string; tipo?: string; texto: string; pede_resposta: boolean; estacionado: boolean; politica: string; canal?: Canal }
 interface Lista { itens: Item[]; parcial: boolean; contagem: { sem_resposta: number; estacionadas: number; falhas: number }; envio: boolean; motivos_desligados?: string[] }
 interface Pedido { id: string; chat: string; nome: string; pergunta: string; rascunho: string; canal?: Canal }
@@ -38,6 +39,7 @@ const CANAIS: { id: Canal; rotulo: string }[] = [
     { id: 'telegram', rotulo: 'Telegram' },
     { id: 'slack', rotulo: 'Slack' },
     { id: 'discord', rotulo: 'Discord' },
+    { id: 'celular', rotulo: 'Celular' },
 ];
 
 export default function Inbox() {
@@ -60,6 +62,8 @@ export default function Inbox() {
         );
     }, []);
     useEffect(() => { leAcessos(); }, [leAcessos]);
+    // D1017: a listagem do canal é que põe contato sem regra na fila; relê a fila quando ela chega.
+    useEffect(() => { if (e.d) leAcessos(); }, [e.d, leAcessos]);
     const decideAcesso = async (id: string, decisao: 'aprovado' | 'recusado') => {
         try {
             await manda('inbox/acessos/decidir', { id, decisao });
@@ -71,12 +75,13 @@ export default function Inbox() {
     const prefixoRota = canal === 'whatsapp' ? 'inbox' : `inbox/canais/${canal}`;
 
     const le = useCallback((fresca = false) => {
+        if (canal === 'celular') return; // D1043: a aba Celular tem a própria tela (CelularHub)
         setE((a) => ({ ...a, erro: undefined, lendo: true, desde: Date.now() }));
         pega<Lista>(`${rotaLista}${fresca ? '?fresca=1' : ''}`).then(
             (d) => setE({ d, lendo: false, desde: 0 }),
             (x: Error & { detalhe?: string }) => setE((a) => ({ d: a.d, erro: x.message, detalhe: x.detalhe, lendo: false, desde: 0 }))
         );
-    }, [rotaLista]);
+    }, [rotaLista, canal]);
 
     useEffect(() => { le(); }, [le]);
     useEffect(() => { if (!e.lendo) return; const t = window.setInterval(() => setSeg(Math.round((Date.now() - e.desde) / 1000)), 1000); return () => window.clearInterval(t); }, [e.lendo, e.desde]);
@@ -124,6 +129,13 @@ export default function Inbox() {
     };
 
     const nomeCanal = CANAIS.find((c) => c.id === canal)?.rotulo || canal;
+    if (canal === 'celular') return <section aria-label="Caixa de entrada — Celular" className="min-w-0">
+        <span className="inline-flex gap-1 flex-wrap mb-2" role="group" aria-label="Filtrar por canal">
+            {CANAIS.map((c) => <button key={c.id} aria-pressed={canal === c.id} onClick={() => { setCanal(c.id); setResp(null); }}
+                className={`px-3 min-h-[32px] rounded-k-md text-k-sm ${canal === c.id ? 'bg-koema-line/10 text-koema-text font-medium' : 'text-koema-muted hover:bg-koema-line/[0.06]'}`}>{c.rotulo}</button>)}
+        </span>
+        <CelularHub />
+    </section>;
     return (
         <section aria-label={`Caixa de entrada — ${nomeCanal}`} className="min-w-0">
             <header className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
@@ -152,6 +164,7 @@ export default function Inbox() {
                 <span className="flex-1" />
                 {d && <button className="k-btn k-btn-sm k-btn-ghost" disabled={e.lendo} onClick={() => le(true)}>{e.lendo ? `Atualizando… ${seg} s` : 'Atualizar'}</button>}
             </header>
+            {canal === 'telegram' && <AutoTelegram />}
             {/* C11 · Pedidos de acesso: fila independente de canal. */}
             <section aria-label="Pedidos de acesso" className="mb-3 k-card px-4 py-3">
                 <h2 className="font-semibold text-koema-text mb-2">Pedidos de acesso{acessos.lista.length > 0 && <span className="ml-1.5 text-koema-faint font-normal">{acessos.lista.length}</span>}</h2>
@@ -197,7 +210,7 @@ export default function Inbox() {
                     ? <div role="status" className="px-5 py-8 text-center"><p className="font-semibold text-koema-text">Lendo as conversas no {nomeCanal}… {seg} s</p>
                         <p className="mt-1 text-k-sm text-koema-muted">A primeira leitura pode levar alguns segundos.</p></div>
                     : <Vazio erro titulo={`${nomeCanal} não respondeu`} sub={`Sem a leitura, não dá para saber quem espera resposta no ${nomeCanal}.`}
-                        acao={<button className="k-btn" onClick={() => le()}>Tentar de novo</button>} />)
+                        acao={<button className="k-btn" onClick={() => le(true)}>Tentar de novo</button>} />)
                     : itensBrutos.length === 0
                         ? <Vazio titulo={aba === 'depois' ? 'Nada guardado para depois' : 'Ninguém esperando resposta'}
                             sub={aba === 'depois' ? undefined : `Nos últimos 7 dias, toda conversa no ${nomeCanal} terminou com uma mensagem sua.`} />
@@ -285,4 +298,23 @@ export default function Inbox() {
             {d && <p className="k-meta mt-2 px-1">{plural(d.contagem.sem_resposta, 'conversa sem resposta', 'conversas sem resposta')} nos últimos 7 dias{d.contagem.estacionadas ? ` (${d.contagem.estacionadas} em Depois)` : ''}.{d.contagem.falhas ? ` ${plural(d.contagem.falhas, 'conversa não pôde ser lida', 'conversas não puderam ser lidas')}.` : ''} O conteúdo fica só nesta tela.</p>}
         </section>
     );
+}
+// D1042 · resposta automática no Telegram: a Koema responde sozinha cada mensagem nova sua no bot. Liga e desliga pelo cartão.
+function AutoTelegram() {
+    const [a, setA] = useState<{ ligado: boolean; ultima: { em: string; ok: boolean; por: string | null; erro?: string } | null } | null>(null);
+    const le = useCallback(() => { pega<NonNullable<typeof a>>('conectores/telegram-auto').then(setA, () => setA(null)); }, []);
+    useEffect(() => { le(); const t = setInterval(le, 5000); return () => clearInterval(t); }, [le]);
+    if (!a) return null;
+    const troca = () => doisTempos<{ feito: string }>(`conectores/telegram-auto/${a.ligado ? 'desligar' : 'ligar'}`, {},
+        (resumo) => confirma({ titulo: a.ligado ? 'Desligar a resposta automática?' : 'Ligar a resposta automática no Telegram?', linhas: resumo.split('\n'), rotulo: a.ligado ? 'Desligar' : 'Ligar' }))
+        .then((r) => { if (r) { avisa(`${r.feito}.`); le(); } }, (e: Error) => avisa(e.message, true));
+    return <section aria-label="Resposta automática no Telegram" data-auto-telegram className="mb-3 k-card px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="min-w-0 flex-1 basis-[240px]">
+            <span className="font-medium text-koema-text">Resposta automática</span>
+            <span className="k-meta block">{a.ligado ? 'A Koema responde sozinha cada mensagem nova sua no bot, com "Koema aqui:".' : 'Desligada: as mensagens chegam aqui e você responde pelo cartão.'}</span>
+            {a.ultima && <span className="k-meta block">Última: {new Date(a.ultima.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · {a.ultima.ok ? `respondida${a.ultima.por ? ` (${a.ultima.por})` : ''}` : `falhou (${a.ultima.erro || 'sem detalhe'})`}</span>}
+        </span>
+        <Chip tom={a.ligado ? 'verde' : 'neutro'}>{a.ligado ? 'ligada' : 'desligada'}</Chip>
+        <button className="k-btn k-btn-sm" onClick={() => void troca()}>{a.ligado ? 'Desligar…' : 'Ligar…'}</button>
+    </section>;
 }

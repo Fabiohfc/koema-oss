@@ -1,5 +1,6 @@
 // C3 · estado da página: banco por artefato (coleções de registros que a página lê/grava) + comentários por artefato + a ponte (runtime) que a página usa.
 // Dados fictícios em os.tmpdir(). Rodar: node --test teste/artefatos_c3_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';

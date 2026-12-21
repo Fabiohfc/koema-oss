@@ -1,6 +1,7 @@
 // Onda 18c (P0-1) · Personalizar › Descobrir: catálogos (índice local, registro MCP com cache, marketplaces do Claude Code) e Instalar
 // (texto exato no resumo, cópia de antes, desfazer). Registro MCP = servidor FALSO em 127.0.0.1; tudo em pasta temporária.
 // Rodar: node --test teste/catalogo_personalizar_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { clica } from './_confirmacao.mjs';

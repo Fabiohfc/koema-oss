@@ -105,6 +105,7 @@ test('R1·médio3b: cada carga (Personalizar E Descobrir) tem arquivo da Koema E
 
 test('R2·médio3: no ramo de PRODUÇÃO a listagem mantém as fontes externas (padrões da onda 1) e acrescenta a da Koema', () => {
   const fonte = fs.readFileSync(new URL('../servidor/koema-ui.mjs', import.meta.url), 'utf8'); assert.match(fonte, /mcp: \{ \.\.\.\(process\.env\.KOEMA_UI_DADOS \? \{ claudeJson: ARQ_MCP_CLAUDE \} : padroesOnda1\(HOME\)\.mcp\), koemaJson: ARQ_MCP_KOEMA \}/);
+  assert.match(fonte, /const PASTA_OPENBOT = process\.env\.KOEMA_UI_DADOS[\s\S]*?path\.join\(DADOS, 'koema_home', 'openbot-nl'\)/);
   const p = padroes('/casa').mcp; assert.ok(p.claudeJson && p.codexToml && p.opencodeJson && p.koemaJson, 'os padrões perderam uma fonte');
 });
 

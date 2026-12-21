@@ -1,5 +1,6 @@
 // D676 (19/11) · "Adicionar reunião" sem motor de voz: importar transcrição de texto/legenda (.txt/.srt/.vtt), sem
 // nenhuma dependência do telegram-voz. Rodar: node --test teste/reunioes_texto_d676_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

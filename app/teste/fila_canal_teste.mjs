@@ -1,6 +1,7 @@
 // Teste da fila durável de canal (onda 18): append-only, índice, idempotência por chave, reentrega após queda,
 // estado visível. Não toca em rede nem em canal real; tudo em pasta temporária isolada.
 // Rodar: node teste/fila_canal_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,15 +51,21 @@ test('próximo: marca como enviando ANTES de devolver; queda no meio deixa item 
   // "queda": nova instância lê o índice e vê o item como enviando
   const indice = F.carregarIndice(dir);
   assert.equal(indice['tg-1'].situacao, 'enviando');
-  // Sem confirmação, proximo_em não avançou: reentrega é imediata (comportamento correto — a fila não presume backoff sem falha registrada).
-  const p2 = F.proximo(dir, { agora: AGORA + 1000 });
-  assert.equal(p2.itens.length, 1);
+  // D1030: SAÍDA em envio nunca é reentregue sozinha (sairia duas vezes); passado o prazo vira "incerto", à vista.
+  assert.equal(F.proximo(dir, { agora: AGORA + 1000 }).itens.length, 0);
+  assert.equal(F.proximo(dir, { agora: AGORA + F.PRAZO_ENVIANDO_MS }).itens.length, 0);
+  assert.equal(F.carregarIndice(dir)['tg-1'].situacao, 'incerto');
+  assert.equal(F.estado(dir).contagem.incerto, 1);
+  // só o dono reenvia (uma vez); a falha confirmada depois aplica backoff
+  assert.equal(F.reenviar(dir, { chave: 'tg-1' }, AGORA + F.PRAZO_ENVIANDO_MS).situacao, 'pendente');
+  const p2 = F.proximo(dir, { agora: AGORA + F.PRAZO_ENVIANDO_MS });
   assert.equal(p2.itens[0].chave, 'tg-1');
   // Após confirmação de falha, backoff entra: antes do backoff, nada; depois, devolve.
-  F.confirmar(dir, { id: p2.itens[0].id, chave: 'tg-1', ok: false, erro: 'timeout' }, AGORA + 2000);
-  const vazio = F.proximo(dir, { agora: AGORA + 3000 });
+  const T = AGORA + F.PRAZO_ENVIANDO_MS;
+  F.confirmar(dir, { id: p2.itens[0].id, chave: 'tg-1', ok: false, erro: 'timeout' }, T + 2000);
+  const vazio = F.proximo(dir, { agora: T + 3000 });
   assert.equal(vazio.itens.length, 0);
-  const p3 = F.proximo(dir, { agora: AGORA + 10_000 });
+  const p3 = F.proximo(dir, { agora: T + 10_000 });
   assert.equal(p3.itens.length, 1);
   assert.equal(p3.itens[0].chave, 'tg-1');
 });
@@ -162,4 +169,17 @@ test('montagem criarFilaCanal: funções usam o mesmo diretório e sobrevivem en
   // outra instância com o mesmo dir vê o item
   const g = F.criarFilaCanal({ dir });
   assert.equal(g.estado({}, AGORA).contagem.pendente, 1);
+});
+test('D1030: entrada parada no meio volta após o prazo; chave repetida nunca vira item novo; confirmação repetida é recusada', () => {
+  const dir = dirBase();
+  F.enfileirar(dir, { direcao: 'entrada', canal: 'whatsapp', chave: 'in-1', payload: {}, resumo: 'E' }, AGORA);
+  const a = F.proximo(dir, { agora: AGORA });
+  assert.equal(F.proximo(dir, { agora: AGORA + 1000 }).itens.length, 0); // ainda no prazo: ninguém mais pega
+  const b = F.proximo(dir, { agora: AGORA + F.PRAZO_ENVIANDO_MS });
+  assert.equal(b.itens[0].chave, 'in-1'); // entrada: pelo menos uma vez
+  assert.equal(F.confirmar(dir, { id: a.itens[0].id, chave: 'in-1', ok: true }, AGORA + F.PRAZO_ENVIANDO_MS + 1).situacao, 'enviado');
+  assert.equal(F.confirmar(dir, { id: a.itens[0].id, chave: 'in-1', ok: true }, AGORA + F.PRAZO_ENVIANDO_MS + 2).status, 409);
+  const de_novo = F.enfileirar(dir, { direcao: 'entrada', canal: 'whatsapp', chave: 'in-1', payload: {}, resumo: 'E' }, AGORA + 5);
+  assert.equal(de_novo.duplicado, true);
+  assert.equal(F.estado(dir).contagem.total, 1);
 });

@@ -1,5 +1,6 @@
 // r24 (C) · "Adicionar modelo" no servidor de verdade (rotas HTTP, token, origem) e na tela (código-fonte). Modelos falsos em 127.0.0.1.
 // Rodar: node --test teste/r24_adicionar_modelo_servidor_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

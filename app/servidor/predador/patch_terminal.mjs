@@ -18,9 +18,12 @@ const instalado = (bin) =>`],
     + "    if (f && !tenta(() => fs.lstatSync(path.join(pasta, f.exige)).isFile(), false)) recusa(409, `falta o ${f.exige} nesta pasta: gere o briefing antes de abrir`);\n"
     + "    const resumo = `Abrir um terminal com ${lancador.nome} (${lancador.bin}) na pasta ${pasta}${f ? `, já com a frase inicial fixa: \"${f.texto}\"` : ''}. Ele roda com os seus poderes nesta máquina.`;"],
   // 3. a frase entra como um argumento a mais, depois do binário
-  [`'--', '/usr/bin/env', lancador.bin]) === null)`, `'--', '/usr/bin/env', lancador.bin, ...(f ? [f.texto] : [])]) === null)`],
+  [`const comando = ['new-session', ...envCli, '-d', '-s', nome, '-x', '120', '-y', '32', '-c', pasta,
+        '--', '/usr/bin/env', lancador.bin];`, `const comando = ['new-session', ...envCli, '-d', '-s', nome, '-x', '120', '-y', '32', '-c', pasta,
+        '--', '/usr/bin/env', lancador.bin, ...(f ? [f.texto] : [])];`],
 ];
 export function aplicar(fonte) {
+  fonte = fonte.replace('      // porta de servidor/onda2/terminal.mjs:114.\n', '');
   for (const [de, para] of TROCAS) {
     if (fonte.split(de).length !== 2) throw new Error(`âncora do patch não bate (0 ou mais de 1 ocorrência): ${de.slice(0, 60)}`);
     fonte = fonte.replace(de, () => para);

@@ -1,5 +1,6 @@
 // Onda ação e extensões · item 7: cliente MCP no laço. Servidor MCP SIMULADO local (teste/mcp_simulado.mjs), sem rede.
 // Rodar: node --test teste/mcp_cliente_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { clica } from './_confirmacao.mjs';
@@ -88,8 +89,10 @@ function harnessCom(m, passos, opc = {}) {
   const casa = fs.mkdtempSync(path.join(m.dir, 'casa-')); fs.mkdirSync(path.join(casa, 'Koema-area'));
   const pedidos = [];
   const h = criarHarness({ dir: path.join(casa, 'estado'), raiz: path.join(casa, 'Koema-area'), home: casa, sincronizadas: { pastas: [], falhas: [] }, leitura: m.C.leituras(), ...opc,
-    motor: async function* ({ mensagens, ferramentas }) { pedidos.push({ mensagens: structuredClone(mensagens), nomes: ferramentas.map((f) => f.function.name) }); for (const p of passos.shift() ?? [{ tipo: 'texto', delta: '(fim)' }]) yield p; },
-    efeitos: { lerQuadro: () => ({ pendencias: [] }), kernel: async () => ({ ok: true }), ...(opc.semMcp ? {} : { mcp: m.C }) } });
+    motor: async function* ({ mensagens, ferramentas }) { pedidos.push({ mensagens: structuredClone(mensagens), ferramentas: structuredClone(ferramentas), nomes: ferramentas.map((f) => f.function.name) }); for (const p of passos.shift() ?? [{ tipo: 'texto', delta: '(fim)' }]) yield p; },
+    efeitos: { lerQuadro: () => ({ pendencias: [] }), kernel: async () => ({ ok: true }),
+      ...(opc.catalogoMcp ? { catalogoMcp: opc.catalogoMcp } : {}),
+      ...(opc.semMcp ? {} : { mcp: opc.mcp ?? m.C }) } });
   return { h, casa, pedidos, p: (s) => h.desde(s).projecoes };
 }
 const chama = (nome, args) => ({ tipo: 'chamada', nome, args: JSON.stringify(args) });
@@ -98,6 +101,17 @@ test('harness: sem o cliente a ferramenta não existe; com ele, mcp_chamar é es
   assert.equal(harnessCom(m, [], { semMcp: true }).h.estado().ferramentas.some((f) => f.nome === 'mcp_chamar'), false);
   const f = Object.fromEntries(harnessCom(m, []).h.estado().ferramentas.map((x) => [x.nome, x]));
   assert.deepEqual([f.mcp_chamar.nivel, f.mcp_ferramentas.nivel, f.mcp_ler.nivel, f.mcp_ferramentas.externo, f.mcp_ler.externo], [NIVEL.ESCRITA_LOCAL, NIVEL.LEITURA, NIVEL.LEITURA, true, true]);
+  const x = harnessCom(m, []), s = x.h.novaSessao().sessao;
+  x.h.definirModo(s, 'escrita_aprovada'); x.h.enviar(s, 'Crie index.html no Estúdio.'); await x.h.espera(s);
+  const ofertaMcp = x.pedidos[0].ferramentas.find(item => item.function.name === 'mcp_chamar');
+  assert.doesNotMatch(ofertaMcp.function.description, /Estúdio|escrever_arquivo/);
+  const comEstudio = harnessCom(m, [], { catalogoMcp: () => ({ nome: 'estudio', estado: 'conectado', ferramentas: [{ nome: 'escrever_arquivo' }] }) });
+  const s2 = comEstudio.h.novaSessao().sessao;
+  comEstudio.h.definirModo(s2, 'escrita_aprovada');
+  comEstudio.h.enviar(s2, 'Crie um arquivo no Estúdio.');
+  await comEstudio.h.espera(s2);
+  const descr = comEstudio.pedidos[0].ferramentas.find(item => item.function.name === 'mcp_chamar').function.description;
+  assert.match(descr, /Estúdio[\s\S]*servidor "estudio"[\s\S]*"escrever_arquivo"[\s\S]*shaAnterior null/);
 });
 test('harness: mcp_chamar pede cartão com o texto exato, só "negar" e "uma vez"; aprovado, o resultado entra no envelope e marca a conversa; a isca não vira ordem', async () => {
   const m = mundo(); await confirma((c) => m.C.ligar(c), { nome: 'sim' });

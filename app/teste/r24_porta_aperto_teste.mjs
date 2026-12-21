@@ -1,6 +1,7 @@
 // r24 (B) · porta ocupada por outro programa ou por um Koema de OUTRA versão: o app sobe o seu em outra porta, e o aperto de mão
 // (versão do app + id da partida) faz a tela e o app recusarem um servidor errado, com frase de leigo. Servidores falsos em 127.0.0.1.
 // Rodar: node --test teste/r24_porta_aperto_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

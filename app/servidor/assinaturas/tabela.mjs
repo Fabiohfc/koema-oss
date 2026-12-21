@@ -11,6 +11,8 @@ const cru = (pedaco) => ({ texto: pedaco });
 // não mandar delta, vale o texto da mensagem `assistant`; se nem isso, o `result`. Linha que não é JSON é ignorada.
 function claudeJson(linha, mem) {
   let e; try { e = JSON.parse(linha); } catch { return {}; }
+  if (e?.type === 'rate_limit_event') { mem.cota = cotaClaude(e.rate_limit_info) ?? mem.cota; return {}; }
+  if (e?.type === 'result') mem.uso = usoClaude(e);
   if (mem.estruturada) {
     if (e?.type !== 'result') return {};
     if (e.is_error) return { erro: String(e.result ?? e.subtype ?? 'o programa devolveu erro') };
@@ -50,12 +52,56 @@ function leLoginClaude(saida) {
   return null;
 }
 
+// D1027 · esforço por assinatura: nível da tela → valor do CLI; e o valor que o programa diz ter usado → nível. Só Claude e Codex aceitam.
+export const ESFORCO_CLI = Object.freeze({ baixo: 'low', medio: 'medium', alto: 'high' });
+export const FAMILIAS_COM_ESFORCO = new Set(['claude', 'codex']);
+export function esforcoObservado(familia, stderrInicio) {
+  if (familia !== 'codex') return null;
+  const valor = /^reasoning effort:\s*([a-z]+)\s*$/im.exec(String(stderrInicio || ''))?.[1];
+  const nivel = Object.keys(ESFORCO_CLI).find((n) => ESFORCO_CLI[n] === valor);
+  return nivel ? { nivel, valor } : null;
+}
+
+// D1027: o modelo que o codex diz estar usando ("model: <id>" no mesmo cabeçalho). Só id curto e sem espaço; o resto não é lido.
+// D1028 · uso, custo e cota como a fonte informa. Nada estimado: campo que a fonte não manda fica null.
+const n0 = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+const pct = (v) => (n0(v) == null ? null : Math.round(Number(v) * 1000) / 10);
+const quando = (s) => (n0(s) ? new Date(Number(s) * 1000).toISOString() : null);
+// claude: evento `result` traz total_cost_usd e usage; `rate_limit_event` traz as janelas (utilização 0..1).
+export function usoClaude(e) {
+  const u = e?.usage || {}, ent = ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'].map((k) => n0(u[k]) ?? 0).reduce((a, b) => a + b, 0);
+  return { entrada: ent || null, saida: n0(u.output_tokens), custo_usd: n0(e?.total_cost_usd) };
+}
+const JANELA = { five_hour: '5 horas', seven_day: '7 dias', seven_day_opus: '7 dias (Opus)', seven_day_sonnet: '7 dias (Sonnet)' };
+export function cotaClaude(info) {
+  const w = info?.unifiedWindows;
+  if (!w || typeof w !== 'object') return null;
+  const l = Object.entries(w).map(([k, v]) => ({ janela: JANELA[k] ?? k, usado_pct: pct(v?.utilization), renova_em: quando(v?.resetsAt) })).filter((x) => x.usado_pct != null);
+  return l.length ? l : null;
+}
+// codex (texto): o stderr termina com "tokens used\n16,098".
+export function usoCodex(stderr) {
+  const t = /tokens used\s*\n\s*([\d.,]+)/i.exec(String(stderr || ''))?.[1];
+  return t ? { tokens: Number(t.replace(/[.,]/g, '')) } : null;
+}
+// `codex app-server` › account/rateLimits/read: usedPercent e windowDurationMins (só leitura da conta; nenhum conteúdo vai junto).
+export function cotaCodex(rl) {
+  const l = ['primary', 'secondary'].map((k) => rl?.[k]).filter(Boolean).map((v) => { const m = n0(v.windowDurationMins);
+    return { janela: m ? (m % 1440 === 0 ? `${m / 1440} dias` : `${Math.round(m / 60)} horas`) : 'janela', usado_pct: n0(v.usedPercent), renova_em: quando(v.resetsAt) }; }).filter((x) => x.usado_pct != null);
+  return l.length ? l : null;
+}
+export function modeloObservado(familia, stderrInicio) {
+  if (familia !== 'codex') return null;
+  return /^model:\s*([\w.:/-]{1,80})\s*$/im.exec(String(stderrInicio || ''))?.[1] ?? null;
+}
+
 export const FAMILIAS = Object.freeze({
   claude: {
     nome: 'Claude Code', entrada: 'stdin', porLinha: true, le: claudeJson,
     // 18/11 (bancada): o sistema dizia só "Você é um assistente" e a identidade ia colada na mensagem da pessoa; o modelo dava razão ao
     // sistema e às instruções da organização e largava a Koema ("eu sou o Claude"). Com `sistema` (a identidade do app), ela vai no sistema também.
-    args: (_texto, sistema, { imagens = [], esquema = null } = {}) => ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--input-format', imagens.length ? 'stream-json' : 'text',
+    args: (_texto, sistema, { imagens = [], esquema = null, esforco = null } = {}) => ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--input-format', imagens.length ? 'stream-json' : 'text',
+      ...(esforco ? ['--effort', esforco] : []), // D1027: o claude aceita, mas não devolve o esforço usado (observado fica "não informado")
       '--tools', '', '--strict-mcp-config', '--setting-sources', 'project', '--disable-slash-commands', '--no-session-persistence',
       ...(esquema ? ['--json-schema', JSON.stringify(esquema)] : []),
       '--system-prompt', esquema ? sistema : typeof sistema === 'string' && sistema.trim() ? `${SISTEMA}\n\n${sistema.slice(0, 20000)}` : SISTEMA],
@@ -64,7 +110,8 @@ export const FAMILIAS = Object.freeze({
   },
   codex: {
     nome: 'Codex', entrada: 'stdin', le: cru,
-    args: (_texto, _sistema, { modo = 'leitura', pastas = [], imagens = [], esquemaArquivo = null } = {}) => ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
+    args: (_texto, _sistema, { modo = 'leitura', pastas = [], imagens = [], esquemaArquivo = null, esforco = null } = {}) => ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
+      ...(esforco ? ['-c', `model_reasoning_effort=${esforco}`] : []), // D1027: o codex devolve no cabeçalho do stderr "reasoning effort: <valor>"
       ...(esquemaArquivo ? ['--output-schema', esquemaArquivo] : []), // D887-3: saída estruturada pelo Codex (o arquivo do esquema nasce na pasta do pedido)
       '-s', !esquemaArquivo && modo === 'controle_total' && pastas.length ? 'workspace-write' : 'read-only', // saída estruturada (esquema) é SEMPRE read-only: só planeja, quem executa é o harness
       ...(!esquemaArquivo && modo === 'controle_total' ? pastas.flatMap((p) => ['--add-dir', p]) : []),
@@ -83,13 +130,6 @@ export const FAMILIAS = Object.freeze({
     args: () => ['@ga', 'flash', 'Responda em texto, no idioma do usuário, só à última mensagem do usuário da conversa no contexto.'],
     estado: null, semEstado: 'o koema-gemini não tem subcomando de estado; só se sabe ao conversar',
   },
-  // 11/12: Antigravity CLI (`agy`), o sucessor do Gemini CLI para conta Google pessoal (o Google recusa o login pessoal no gemini).
-  // Medido no agy 1.5.22: sem -p, lê a conversa da entrada padrão e responde em texto; roda na pasta vazia da assinatura, sem skills.
-  agy: {
-    nome: 'Antigravity', entrada: 'stdin', le: cru,
-    args: () => ['--disable-slash-commands', '--print-timeout=600s'],
-    estado: null, semEstado: 'o agy não tem subcomando de estado (`agy usage` responde até sem login nesta pasta); só se sabe ao conversar',
-  },
 });
 
 // id do lançador (lista do terminal) → família. `local: true` = não é nuvem (D502: tudo que não é claude-local é nuvem).
@@ -100,7 +140,6 @@ export const LANCADOR = Object.freeze({
   'claude-local': { familia: 'claude', local: true, semEstado: 'modelo local: depende do motor local estar de pé' },
   codex: { familia: 'codex' },
   gemini: { familia: 'gemini' },
-  agy: { familia: 'agy' },
   // 24/11: claudep = CLAUDE_CONFIG_DIR=~/.claude-pessoal (perfil pessoal); codex-kotas = CODEX_HOME=~/.codex-kotas + proxy Tailscale.
   claudep: { familia: 'claude' },
   'codex-kotas': { familia: 'codex' },

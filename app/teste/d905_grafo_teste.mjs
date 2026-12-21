@@ -2,6 +2,7 @@
 // PARIDADE byte a byte com o gerador Python (teste/fixtures/skills_codep_graph.py = cópia do original) sobre um HOME de mentira com casos de borda (acentos, emoji,
 // CRLF, BOM, bloco YAML, duplicata por caixa, pasta oculta, categoria pela pasta, utilitária, trilhas, MCP). Sem python3, a parte de paridade é pulada (as demais rodam).
 // O Python de referência recebe UMA mudança mecânica: desempate determinístico (menor nome) no fallback (no original esse desempate muda a cada execução: PYTHONHASHSEED).
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';

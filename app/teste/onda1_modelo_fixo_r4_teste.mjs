@@ -7,14 +7,23 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { duplexPair, Readable } from 'node:stream';
-import { mock, test } from 'node:test';
+import { after, mock, test } from 'node:test';
 import { setImmediate as drenar } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const arquivo = fileURLToPath(import.meta.url);
-const servidorDaCopia = fileURLToPath(new URL('../servidor/', import.meta.url));
-const PONTE = 'http://127.0.0.1:24664';
-const MOTOR = 'http://127.0.0.1:24666';
+const servidorDaCopia = process.env.KOEMA_TEST_SERVER_COPY
+  || fs.mkdtempSync(path.join(os.tmpdir(), 'onda1-r4-servidor-'));
+if (!process.env.KOEMA_TEST_SERVER_COPY) {
+  fs.cpSync(fileURLToPath(new URL('../servidor/', import.meta.url)), servidorDaCopia, { recursive: true });
+  for (const pacote of ['@babel/parser', 'postcss', 'nanoid', 'picocolors', 'source-map-js']) {
+    fs.cpSync(path.resolve(path.dirname(arquivo), '../node_modules', pacote),
+      path.join(servidorDaCopia, 'node_modules', pacote), { recursive: true });
+  }
+  after(() => fs.rmSync(servidorDaCopia, { recursive: true, force: true }));
+}
+const PONTE = process.env.KOEMA_TEST_PONTE || 'http://127.0.0.1:24664';
+const MOTOR = process.env.KOEMA_LLM_URL || 'http://127.0.0.1:24666';
 const A = 'fixture-a', B = 'fixture-b';
 const TEXTO = 'Resposta da fixture.';
 const TETO = 120_000;
@@ -118,8 +127,8 @@ async function iniciar(f) {
     return requisitar(f.servidor, entrada, opcoes);
   });
 
-  const { servidor, TOKEN } = await import('../servidor/koema-ui.mjs');
-  const { PARTIDA } = await import('../servidor/plataforma/partida.mjs');
+  const { servidor, TOKEN } = await import(pathToFileURL(path.join(servidorDaCopia, 'koema-ui.mjs')));
+  const { PARTIDA } = await import(pathToFileURL(path.join(servidorDaCopia, 'plataforma/partida.mjs')));
   assert.equal(PARTIDA.modo, 'dono');
   assert.equal(PARTIDA.casa, process.cwd());
   const api = async (rota, dados) => {
@@ -259,8 +268,12 @@ const casos = {
 
 if (process.argv[2] === '--caso') {
   await casos[process.argv[3]]();
+  process.exit(0);
 } else {
+  let proximaPorta = 45_000 + (process.pid % 200) * 50;
   for (const nome of Object.keys(casos)) test(nome, () => {
+    const ponte = `http://127.0.0.1:${proximaPorta++}`;
+    const motor = `http://127.0.0.1:${proximaPorta++}`;
     const casa = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onda1-r4-')));
     try {
       const em = nome => path.join(casa, nome);
@@ -271,10 +284,13 @@ if (process.argv[2] === '--caso') {
       const r = spawnSync(process.execPath, ['--permission', '--allow-fs-read=' + servidorDaCopia,
         '--allow-fs-read=' + arquivo, '--allow-fs-read=' + casa, '--allow-fs-write=' + casa, arquivo, '--caso', nome], {
         cwd: casa, timeout: 12_000, stdio: ['ignore', 'ignore', 'inherit'],
+        killSignal: process.platform === 'win32' ? 'SIGTERM' : 'SIGKILL',
         env: { HOME: casa, USERPROFILE: casa, TMPDIR: casa, // USERPROFILE: a casa do os.homedir() no Windows XDG_RUNTIME_DIR: casa, PATH: em('sem-programas'),
-          KOEMA_UI_CASA_REAL: '1', KOEMA_UI_AMBIENTE: 'ensaio', KOEMA_UI_PORT: new URL(PONTE).port, KOEMA_LLM_URL: MOTOR,
+          KOEMA_UI_CASA_REAL: '1', KOEMA_UI_AMBIENTE: 'ensaio', KOEMA_UI_PORT: new URL(ponte).port,
+          KOEMA_TEST_PONTE: ponte, KOEMA_LLM_URL: motor,
           KOEMA_MODELOS_POLITICA: em('politica.json'), KOEMA_MODELOS_SEMENTE: em('catalogo.json'),
           KOEMA_UI_SEM_DECISAO: '1', KOEMA_GATEWAY_PORT: '9', KOEMA_INBOX_PORTA: '9',
+          KOEMA_TEST_SERVER_COPY: servidorDaCopia,
           KOEMA_HARNESS_ENSAIO: JSON.stringify({ contexto: { livro: false, entregaAtiva: false } }),
         },
       });

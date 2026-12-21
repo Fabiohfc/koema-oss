@@ -56,8 +56,9 @@ export function leitorTelegram({ urlLeitura = process.env.KOEMA_TELEGRAM_LEITURA
             }
             if (motivo && !itens.length) return { ok: false, status: 503, motivo, itens: [], parcial: false, contagem: vazio() };
             // Normaliza: cada item precisa de id, texto, quando (ISO ou epoch ms), nome (opcional)
-            const normalizados = [];
-            for (const raw of itens.slice(0, max)) {
+            const normalizados = [], respondidos = new Set();
+            const tempo = (x) => (typeof x.quando === 'number' ? x.quando : typeof x.ts === 'number' ? x.ts : Date.parse(x.quando ?? x.ts) || 0);
+            for (const raw of [...itens].sort((a, b) => tempo(b) - tempo(a)).slice(0, max)) {
                 const quando = typeof raw.quando === 'number' ? raw.quando : typeof raw.ts === 'number' ? raw.ts
                     : typeof raw.quando === 'string' ? Date.parse(raw.quando) : typeof raw.ts === 'string' ? Date.parse(raw.ts) : 0;
                 if (quando < corte) continue;
@@ -65,7 +66,9 @@ export function leitorTelegram({ urlLeitura = process.env.KOEMA_TELEGRAM_LEITURA
                 const texto = String(raw.texto || raw.text || raw.body || '').slice(0, 300);
                 const nome = String(raw.nome || raw.from || raw.sender || raw.chat_title || 'Contato do Telegram');
                 const minha = raw.minha === true || raw.from_me === true || String(raw.de || '').toLowerCase() === 'eu';
-                if (minha) continue; // última é minha: nada a responder
+                const chatDe = String(raw.chat || raw.chat_id || id);
+                if (minha) { respondidos.add(chatDe); continue; } // última da conversa é minha: nada a responder nela
+                if (respondidos.has(chatDe)) continue;
                 normalizados.push({ id, nome, texto, quando, canal: CANAL, chat: String(raw.chat || raw.chat_id || id), tipo: raw.tipo || 'texto' });
             }
             return { ok: true, status: 200, itens: normalizados, parcial, contagem: { total: normalizados.length, sem_resposta: normalizados.length, estacionadas: 0, falhas: 0 } };
@@ -167,7 +170,7 @@ export function criarCanalTelegram({ dir = path.join(os.homedir(), '.local/share
     const lista = async (fresca = false) => {
         if (!fresca && cache && agora() - cache.em < cacheMs) return cache.dado;
         const dado = await leitor.listar({ agora: agora() });
-        cache = { em: agora(), dado };
+        cache = dado?.ok ? { em: agora(), dado } : null; // falha não fica guardada: a próxima leitura tenta de novo
         return dado;
     };
     const comEstado = async (fn) => {
@@ -189,3 +192,9 @@ export function criarCanalTelegram({ dir = path.join(os.homedir(), '.local/share
         enviar: (c) => comEstado((e, gravar) => enviar(e, c, { enviarServico, agora: agora(), gravar, registrar })),
     };
 }
+// D1041 · envio pelo MESMO serviço do dono (koema-telegram-voz em modo app): POST local; o token fica no serviço.
+export const enviarTelegramServico = (url = process.env.KOEMA_TELEGRAM_ENVIO_URL || 'http://127.0.0.1:8798/enviar') => async ({ chat, texto }) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat, texto }), signal: AbortSignal.timeout(20_000) });
+    const d = await r.json().catch(() => ({}));
+    return { enviado: r.ok && d.enviado === true, motivo: d.motivo || (r.ok ? null : `serviço do Telegram respondeu ${r.status}`) };
+};

@@ -6,6 +6,7 @@
 // O bloco "ao vivo" sobe um Chrome sem janela e páginas de mentira em 127.0.0.1 e 127.0.0.2; sem Chrome na máquina, ele é pulado.
 // Nada aqui toca a tela de quem roda: o koema-tela não é chamado, só uma pasta de teste com um log e prints sintéticos.
 // Rodar: node --test teste/onda19c_sec12_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

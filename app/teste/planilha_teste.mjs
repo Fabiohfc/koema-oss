@@ -1,5 +1,6 @@
 // Onda modelos e entradas (item 8) · ler planilha anexada por aba e intervalo, com valores e fórmulas. Planilha SINTÉTICA montada aqui
 // (zip sem compressão e zip com compressão, XML mínimo no formato do .xlsx). Rodar: node --test teste/planilha_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -2,6 +2,7 @@
 // novas (conferência de protegidos nas escritas, pacote de auto-melhoria, habilidade ligada, bots da Sala e imagem na conversa).
 // Tudo SIMULADO: o "modelo" é um servidor compatível com OpenAI de mentira, nesta máquina; nenhum modelo, navegador nem placa de vídeo.
 // A casa do processo é uma pasta vazia e tem de terminar vazia. Rodar: node --test teste/ponte_onda3_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { clicaHttp } from './_confirmacao.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,6 +62,34 @@ const ok = async (rota, opc) => { const r = await pede(rota, opc); assert.equal(
 const confirma = async (rota, corpo, campo = 'confirmacao') => { const p = await pede(rota, { corpo }); assert.equal(p.status, 428, `${rota}: ${p.status} ${JSON.stringify(p.dado).slice(0, 300)}`); return ok(rota, { corpo: { ...corpo, [campo]: await tk(p.dado) } }); };
 const tk = (d) => clicaHttp((c, corpo) => pede(c, { corpo }), d); // onda 18e: o token do clique no diálogo, pelas rotas de confirmar
 
+test('OD091 · contexto ativo do Estúdio exige token e preserva projeto e arquivo em foco', async () => {
+  const criado = await ok('/api/k/estudio/projeto', { corpo: { nome: 'Projeto sintético t091', kind: 'prototype' } });
+  const projeto = criado.id;
+  const escrito = await pede('/api/k/estudio/ativo', {
+    corpo: { projeto, projetoNome: 'Nome forjado', arquivo: 'foco.html' },
+  });
+  assert.equal(escrito.status, 200);
+  const lido = await pede('/api/k/estudio/ativo');
+  assert.equal(lido.status, 200);
+  assert.deepEqual(
+    [lido.dado.ativo, lido.dado.projeto, lido.dado.projetoNome, lido.dado.arquivo],
+    [true, projeto, 'Projeto sintético t091', 'foco.html'],
+  );
+  const arquivoSessao = path.join(DADOS, 'estudio-session-token');
+  const sessaoEstudio = JSON.parse(fs.readFileSync(arquivoSessao, 'utf8'));
+  assert.equal(sessaoEstudio.token, TOKEN);
+  assert.equal(sessaoEstudio.url, BASE);
+  process.platform === 'win32' || assert.equal(fs.statSync(arquivoSessao).mode & 0o777, 0o600);
+  assert.equal((await pede('/api/k/estudio/ativo', { corpo: { projeto: 'inexistente', projetoNome: 'Forjado' } })).status, 400);
+  assert.equal((await pede('/api/k/estudio/ativo', { token: '' })).status, 403);
+  assert.deepEqual(
+    (await pede('/api/k/estudio/ativo', { corpo: { ativo: false } })).dado,
+    { ok: true, ativo: false },
+  );
+  assert.equal(fs.existsSync(arquivoSessao), false, 'encerrar o contexto ativo remove o token da sessão');
+  assert.equal((await pede('/api/k/estudio/ativo', { corpo: { projeto, arquivo: 'foco.html' } })).status, 200);
+});
+
 const ate = async (fn, ms = 10000) => { const fim = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > fim) return null; await new Promise((r) => setTimeout(r, 40)); } };
 const conversa = async (id) => (await ok(`/api/k/h/sessao?id=${id}`));
 const parada = (id, status = 'idle', turnos = 1) => ate(async () => { const c = await conversa(id); return c.projecoes.status === status && c.projecoes.turnos.length >= turnos ? c : null; });
@@ -89,13 +118,15 @@ before(async () => {
   assert.equal(ponte.exitCode, null, `a ponte caiu ao subir:\n${saida}`);
   TOKEN = /content="([a-f0-9]{64})"/.exec((await (await fetch(BASE + '/')).text()))?.[1];
   assert.ok(TOKEN, 'a página servida traz o token da sessão');
+  const arquivoSessao = path.join(DADOS, 'estudio-session-token');
+  assert.equal(fs.existsSync(arquivoSessao), false, 'subir a ponte não inicia sessão do Estúdio');
   FONTE_LOCAL = (await ok('/api/k/fontes/adicionar', { corpo: { nome: 'Servidor local de teste', tipo: 'local', base: `${URL_FONTE}/v1` } })).fonte.id;
   await ok('/api/k/fontes/modelos', { corpo: { id: FONTE_LOCAL } }); await ok('/api/k/fontes/ligar', { corpo: { id: FONTE_LOCAL, ligada: true } });
 });
 after(async () => {
   fonteSim.closeAllConnections(); fonteSim.close();
   if (ponte && ponte.exitCode === null) { ponte.kill('SIGTERM'); await new Promise((fim) => { ponte.once('exit', fim); setTimeout(() => { ponte.kill('SIGKILL'); fim(); }, 3000).unref(); }); }
-  console.log(`# pasta temporária deste teste (não apagada): ${TMP}`);
+  fs.rmSync(TMP, { recursive: true, force: true });
 });
 
 // ── parte 2 · conferência de protegidos ───────────────────────────────────────────────────────────────────────────────────────────

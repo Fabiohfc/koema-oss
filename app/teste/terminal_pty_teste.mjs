@@ -1,5 +1,6 @@
 // Terminal sem tmux sobre node-pty (servidor/plataforma/terminal_app.mjs): abre, ecoa pelo canal WS, redimensiona, harness lê sem ANSI, encerra.
 // node --test teste/terminal_pty_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

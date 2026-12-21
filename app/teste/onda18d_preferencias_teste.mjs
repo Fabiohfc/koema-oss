@@ -1,5 +1,6 @@
 // Onda 18d (P0-1) · os controles de Configurações têm efeito. HOME isolada (pasta temporária): ~/.config real nunca é tocado.
 // Rodar: node --test teste/onda18d_preferencias_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';

@@ -5,6 +5,7 @@
 // (2) Predador: todo caso nasce fechado para nuvem; só o clique abre; restrição (do caso ou da fonte, mesmo depois) vence; terminal de nuvem
 //     recusado em pasta de caso fechado, cópia de caso e dentro da raiz; HOME continua liberado (risco residual aceito pelo dono).
 // (3) intenção: "o que NÃO fazer" sempre perguntado, "Nada a restringir" primeiro, motor ligado ou não; oração de risco fora do alvo.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';

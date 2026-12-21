@@ -1,4 +1,5 @@
 // D622 · o resumo do dia vai para serviço de fora por padrão e o primeiro acesso deixa desligar (ao vivo no harness).
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

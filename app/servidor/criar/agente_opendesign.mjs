@@ -138,7 +138,11 @@ ${entrada.prompt}`;
         },
         leituras() {
             return {
-                opendesign_listar: { descricao: 'Lista arquivos textuais do projeto OpenDesign desta conversa.', parametros: {}, resumo: resultado => `${resultado.arquivos.length} arquivos do projeto`,
+                // porta OD general-orchestration.md:92-94 — oferecer somente ferramentas disponíveis nesta conversa.
+                opendesign_listar: {
+                    oculta: sessao => !daSessao(sessao),
+                    descricao: 'Lista arquivos textuais do projeto OpenDesign desta conversa.',
+                    parametros: {}, resumo: resultado => `${resultado.arquivos.length} arquivos do projeto`,
                     roda: (_args, contexto) => {
                         const thread = sessaoObrigatoria(contexto), raiz = projeto(thread.raiz), arquivos = [];
                         const percorrer = (pasta, profundidade = 0) => {
@@ -154,7 +158,11 @@ ${entrada.prompt}`;
                         percorrer(raiz);
                         return { projeto: path.basename(raiz), arquivos };
                     } },
-                opendesign_ler: { descricao: 'Lê um arquivo do projeto. Retorna sha256 para edição sem sobrescrever alterações concorrentes. Use de para continuar a leitura.', parametros: { caminho: { type: 'string' }, de: { type: 'integer' } }, obrigatorios: ['caminho'], resumo: resultado => `${resultado.caminho}: ${resultado.texto.length} caracteres`,
+                opendesign_ler: {
+                    oculta: sessao => !daSessao(sessao),
+                    descricao: 'Lê um arquivo do projeto. Retorna sha256 para edição sem sobrescrever alterações concorrentes.',
+                    parametros: { caminho: { type: 'string' }, de: { type: 'integer' } },
+                    obrigatorios: ['caminho'], resumo: resultado => `${resultado.caminho}: ${resultado.texto.length} caracteres`,
                     roda: (args, contexto) => {
                         const arquivoAlvo = alvo(sessaoObrigatoria(contexto), args.caminho);
                         if (!fs.statSync(arquivoAlvo).isFile() || fs.statSync(arquivoAlvo).size > 1024 * 1024) recusa(413, 'Arquivo muito grande.');

@@ -1,6 +1,7 @@
 // Rodada 8 · o que fecha os achados do auditor no servidor: "Nesta sessão" visível e cancelável, texto da regra com os nomes da tela,
 // última medida de contexto guardada depois de compactar. MOTOR SIMULADO, relógio e casa de mentira em pasta temporária (não é apagada).
 // Rodar: node --test teste/harness_rodada8_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

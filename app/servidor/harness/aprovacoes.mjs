@@ -1,4 +1,4 @@
-// Harness (D488, onda 1) · registro durável de aprovação. Nega por padrão; prazo vencido fecha negado; primeira resposta vence;
+// Harness (D488, onda 1) · registro durável de aprovação. Prazo vencido continua pendente; primeira resposta vence;
 // a resposta só vale com o TEXTO EXATO do pedido (mesma régua de `exigeConfirmacao` da D484); aprovação usada não serve de novo.
 // Escopos: negar · uma_vez · sessao. Não existe "sempre" nesta onda.
 import fs from 'node:fs';
@@ -45,12 +45,11 @@ export function criarAprovacoes({ arquivo, agora = Date.now, prazoMs = 300_000, 
     responder(id, { escolha, texto, por, origem }) {
       const p = pega(id);
       if (p.resposta) return { primeira: false, ...p.resposta };
-      if (agora() >= p.expira) return { primeira: false, ...fecha(p, 'negar', 'prazo') };
       if (!p.escolhas.includes(escolha)) recusa(400, `resposta não aceita para este pedido (vale: ${p.escolhas.join(', ')})`);
       exigeConfirmacao({ confirmacao: texto }, p.texto); // 428 sem o texto; 409 se o texto não é o deste pedido
       return { primeira: true, ...fecha(p, escolha, por, origem) };
     },
-    // Fecha negado por prazo, parada ou reinício. Não mexe em pedido já respondido.
+    // Fecha negado por parada ou reinício. Não mexe em pedido já respondido.
     fechar(id, por) { const p = pega(id); return p.resposta ? null : fecha(p, 'negar', por); },
     vencidos: () => [...pedidos.values()].filter((p) => !p.resposta && agora() >= p.expira),
     // A execução só segue com aprovação positiva, ainda não usada, e para o mesmo texto que foi aprovado.

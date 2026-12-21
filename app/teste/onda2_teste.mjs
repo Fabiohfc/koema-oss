@@ -17,6 +17,7 @@ import { criarArquivos, LIXEIRA } from '../servidor/onda2/arquivos.mjs';
 import { criarTerminal, LANCADORES, CAMINHO_WS, desescapa } from '../servidor/onda2/terminal.mjs';
 import { filasVivas } from '../servidor/onda2/modelo.mjs';
 import { criarMcp } from '../servidor/onda2/mcp.mjs';
+import { TETO } from '../servidor/onda2/quadro.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda2-'));
@@ -173,7 +174,7 @@ test('missão: grava frente e pendências pelo kernel; recusa quando passaria do
   assert.equal(r.status, 200); assert.equal(r.id, 'missao-fechar-o-mes');
   assert.deepEqual(feito.kernel.slice(-3).map((c) => c.acao), ['frente', 'pendencia', 'pendencia']);
   assert.equal(feito.kernel.at(-1).texto, '[missao-fechar-o-mes] 2/2: Revisar provisões');
-  const cheio = { ...efeitos.quadro, lerQuadro: () => ({ frentes: [], pendencias: Array.from({ length: 11 }, (_x, i) => ({ texto: `p${i}` })) }) };
+  const cheio = { ...efeitos.quadro, lerQuadro: () => ({ frentes: [], pendencias: Array.from({ length: TETO.pendencias - 1 }, (_x, i) => ({ texto: `p${i}` })) }) };
   const { decomporMissao } = await import('../servidor/onda2/quadro.mjs');
   await assert.rejects(() => decomporMissao(VALIDOS['/api/k/o2/missao/decompor'], cheio), (e) => e.status === 409 && /apagaria/.test(e.message));
   await assert.rejects(() => decomporMissao({ assunto: 'x'.repeat(5), tarefas: [] }, cheio), (e) => e.status === 400);
@@ -357,6 +358,9 @@ test('terminal: cria uma sessão própria de verdade, leva e traz uma linha pelo
   const protos = ['koema-term', `tk.${TOKEN}`, `bilhete.${b1.bilhete}`];
   assert.equal((await ws(['koema-term', `bilhete.${b1.bilhete}`])).status, 403, 'canal sem token');
   assert.equal((await ws(['koema-term', `tk.${'b'.repeat(64)}`, `bilhete.${b1.bilhete}`])).status, 403, 'canal com token errado');
+  assert.equal((await ws(['koema-term', 'tk.', `bilhete.${b1.bilhete}`])).status, 403, 'token legado vazio');
+  const conflito = ['koema-term', `tk.${TOKEN}`, `tk64.${Buffer.from('d'.repeat(64)).toString('base64url')}`, `bilhete.${b1.bilhete}`];
+  assert.equal((await ws(conflito)).status, 403, 'formatos conflitantes');
   assert.equal((await ws(protos, { origem: 'http://evil.example' })).status, 403, 'canal com Origin de fora');
   assert.equal((await ws(protos, { origem: null })).status, 403, 'canal sem Origin');
   assert.equal((await ws(['koema-term', `tk.${TOKEN}`, 'bilhete.' + '0'.repeat(48)])).status, 403, 'canal sem bilhete válido');
@@ -372,7 +376,7 @@ test('terminal: cria uma sessão própria de verdade, leva e traz uma linha pelo
 
   // modo leitura: a tecla não chega
   const b2 = await pede('/api/k/o2/terminal/anexar', { corpo: { sessao: nome, modo: 'leitura' } });
-  const l = await ws(['koema-term', `tk.${TOKEN}`, `bilhete.${b2.bilhete}`]);
+  const l = await ws(['koema-term', `tk64.${Buffer.from(TOKEN).toString('base64url')}`, `bilhete.${b2.bilhete}`]);
   l.manda({ t: 'e', d: 'echo nao-devia-$((1+1))\r' });
   assert.equal(await l.espera(/nao-devia-2/, 1200), false, 'em leitura nada é digitado');
   l.fecha();

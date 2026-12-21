@@ -1,6 +1,7 @@
 // Testes do backend de Artefatos interativos (servidor/artefatos/).
 // Cobre: criação, revisão, versionamento, conflito otimista, prompt vazio,
 // timeout do modelo, traversal de id, exportação ZIP e CSP/sandbox.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

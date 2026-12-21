@@ -42,8 +42,8 @@ export function carregar(def, { env = process.env, home = os.homedir(), base = '
   let arq = def.tokens_css_env ? env[def.tokens_css_env] : def.tokens_css;
   if (!arq) return naoDisp(id, nome, def.tokens_css_env ? `defina a variável ${def.tokens_css_env} com o caminho do arquivo de tokens` : 'sistema.json sem "tokens_css"');
   arq = arq.startsWith('~/') ? path.join(home, arq.slice(2)) : path.resolve(base, arq);
-  let vars;
-  try { vars = variaveisCss(ler(arq)); } catch { return naoDisp(id, nome, 'o arquivo de tokens configurado não foi achado ou não abre'); }
+  let vars, arquivo;
+  try { arquivo = ler(arq); vars = variaveisCss(arquivo); } catch { return naoDisp(id, nome, 'o arquivo de tokens configurado não foi achado ou não abre'); }
   const cor = {}, faltam = [];
   for (const t of TOKENS_COR) { const v = def.cor?.[t], hex = typeof v === 'string' && v.startsWith('--') ? vars[v] : v; if (typeof hex === 'string' && HEX.test(hex)) cor[t] = hex.toLowerCase(); else faltam.push(t); }
   if (faltam.length) return naoDisp(id, nome, `faltam tokens de cor no mapa ou no arquivo: ${faltam.join(', ')}`);
@@ -51,7 +51,7 @@ export function carregar(def, { env = process.env, home = os.homedir(), base = '
  const fonteTitulos = def.fonte_titulos_var ? (String(vars[def.fonte_titulos_var] || '').replace(/[^\w\s",.-]/g, '') || null) : null;
   const raio = Number.parseFloat(vars[def.raio_var]); // px do sistema → unidade do quadro (quadro é ~1,5× uma tela de 1280)
   const tipo = Object.fromEntries(TOKENS_TIPO.map((t) => [t, { ...TIPO_PADRAO[t], ...(def.tipo?.[t] || {}) }]));
- return { id, nome, origem: 'arquivo de tokens configurado', disponivel: true, fonte, ...(fonteTitulos ? { fonteTitulos } : {}), raio: Number.isFinite(raio) ? raio * 1.5 : 6, cor, tipo };
+ return { id, nome, origem: 'arquivo de tokens configurado', disponivel: true, tokensCssArquivo: String(arquivo).slice(0, 20000), fonte, ...(fonteTitulos ? { fonteTitulos } : {}), raio: Number.isFinite(raio) ? raio * 1.5 : 6, cor, tipo };
 }
 
 /** criarSistemas({ pastas }) → { listar(), pegar(id) }. Relê a cada chamada: pasta copiada aparece sem reiniciar. */

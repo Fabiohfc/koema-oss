@@ -1,0 +1,16 @@
+{
+  "name": "Koema",
+  "short_name": "Koema",
+  "description": "Koema no celular: suas memórias e conversas ficam neste aparelho",
+  "id": "/celular/",
+  "start_url": "/celular/",
+  "scope": "/celular/",
+  "display": "standalone",
+  "background_color": "#101319",
+  "theme_color": "#101319",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

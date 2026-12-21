@@ -1,5 +1,6 @@
 // Onda 18c (P1-3) · conectores: certificado validado, sem TLS recusado fora deste computador, LOGIN do IMAP escapado.
 // Servidores falsos locais; o certificado autoassinado é gerado com openssl numa pasta temporária. Rodar: node --test teste/conectores_tls_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';

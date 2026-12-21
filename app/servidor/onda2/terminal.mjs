@@ -19,7 +19,7 @@ export const LANCADORES = [
   { id: 'shell', nome: `Shell (${path.basename(shell())})`, bin: shell() },
   ...[['claude', 'Claude Code'], ['claude-8', 'Claude Code · claude-8'], ['claude-astra', 'Claude Code · astra'], ['claude-local', 'Claude Code · modelo local'], ['claude-p', 'Claude Code · claude-p'],
     ['codex', 'Codex'], ['codex-p', 'Codex · codex-p'], ['opencode', 'opencode'], ['opencode-p', 'opencode · opencode-p'], ['hermes', 'Hermes'], ['hermes-agent', 'Hermes · agent'],
-    ['gemini', 'Gemini'], ['agy', 'Antigravity'], ['dsh', 'DeepSeek harness'],
+    ['gemini', 'Gemini'], ['dsh', 'DeepSeek harness'],
     // 24/11: contas já configuradas nesta máquina (inventário do dia); cada lançador traz a própria configuração.
     ['claudep', 'Claude Code · pessoal (claudep)'], ['codex-kotas', 'Codex · kotas'], ['koema-gemini', 'Gemini · Antigravity (koema-gemini)'], ['kimi', 'Kimi']].map(([id, nome]) => ({ id, nome, bin: path.join(BIN, id) })),
 ];
@@ -111,7 +111,13 @@ export function criarTerminal({ token, hosts, registro = () => {}, prefixo = 'ka
       usado = true;
       await conferir();
       const nome = prefixo + crypto.randomBytes(4).toString('hex');
-      if (await tmux(['new-session', '-d', '-s', nome, '-x', '120', '-y', '32', '-c', pasta, '--', '/usr/bin/env', lancador.bin, ...(f ? [f.texto] : [])]) === null) recusa(502, 'o tmux não criou a sessão');
+      const envCli = [];
+      for (const chave of ['KOEMA_ESTUDIO_SESSION_FILE', 'KOEMA_ESTUDIO_URL']) {
+        if (process.env[chave]) envCli.push('-e', `${chave}=${process.env[chave]}`);
+      }
+      const comando = ['new-session', ...envCli, '-d', '-s', nome, '-x', '120', '-y', '32', '-c', pasta,
+        '--', '/usr/bin/env', lancador.bin, ...(f ? [f.texto] : [])];
+      if (await tmux(comando) === null) recusa(502, 'o tmux não criou a sessão');
       await tmux(['set-option', '-t', `=${nome}:`, '@kapp_lancador', lancador.id]);
       await tmux(['set-option', '-t', `=${nome}:`, '@kapp_pasta', pasta]);
       return { feito: resumo, sessao: nome, passe: passeDe(nome), desfazer: { rota: '/api/k/o2/terminal/encerrar', corpo: { sessao: nome } } };
@@ -221,18 +227,28 @@ export function criarTerminal({ token, hosts, registro = () => {}, prefixo = 'ka
       for (const [k, b] of bilhetes) if (b.expira < agora()) bilhetes.delete(k);
       const bilhete = crypto.randomBytes(24).toString('hex');
       bilhetes.set(bilhete, { sessao: s.nome, modo, do_app: s.do_app, frente: s.frente === true, expira: agora() + 30e3 });
-      return { feito: resumo, bilhete, ...(modo === 'escrita' ? { passe: passeDe(s.nome) } : {}), caminho: CAMINHO_WS, protocolos: ['koema-term', 'tk.<token>', `bilhete.${bilhete}`] };
+      return { feito: resumo, bilhete, ...(modo === 'escrita' ? { passe: passeDe(s.nome) } : {}), caminho: CAMINHO_WS,
+        protocolos: ['koema-term', 'tk64.<base64url>', `bilhete.${bilhete}`] };
     },
     // Devolve false se o caminho não é daqui. Token e bilhete vêm no cabeçalho Sec-WebSocket-Protocol (navegador não manda outro), nunca na URL.
     atendeUpgrade(req, soquete) {
       if (new URL(req.url, 'http://local').pathname !== CAMINHO_WS) return false;
       const nega = () => { soquete.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return true; };
       const protos = String(req.headers['sec-websocket-protocol'] || '').split(',').map((s) => s.trim());
-      const tk = Buffer.from(protos.find((p) => p.startsWith('tk.'))?.slice(3) || ''), certo = Buffer.from(token);
+      const novos = protos.filter((p) => p.startsWith('tk64.'));
+      const antigos = protos.filter((p) => p.startsWith('tk.'));
+      const codificado = novos.length === 1 ? novos[0].slice(5) : '';
+      const decodificado = Buffer.from(codificado, 'base64url');
+      const tk64Valido = novos.length === 1 && /^[A-Za-z0-9_-]+$/.test(codificado)
+        && decodificado.toString('base64url') === codificado;
+      const valores = [ ...(tk64Valido ? [decodificado] : []), ...(antigos.length === 1 ? [Buffer.from(antigos[0].slice(3))] : []) ];
+      const certo = Buffer.from(token);
+      const valido = valores.length > 0 && valores.every((v) => v.length === certo.length && crypto.timingSafeEqual(v, certo))
+        && novos.length <= 1 && antigos.length <= 1 && (novos.length === 0 || tk64Valido);
       const b = bilhetes.get(protos.find((p) => p.startsWith('bilhete.'))?.slice(8) || '');
       const origem = req.headers.origin;
       if (!hosts.has(req.headers.host || '') || !origem || !hosts.has(origem.replace(/^http:\/\//, '')) || !protos.includes('koema-term') || !req.headers['sec-websocket-key']) return nega();
-      if (tk.length !== certo.length || !crypto.timingSafeEqual(tk, certo) || !b || b.expira < agora()) return nega();
+      if (!valido || !b || b.expira < agora()) return nega();
       bilhetes.delete(protos.find((p) => p.startsWith('bilhete.')).slice(8));
       const aceite = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
       soquete.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${aceite}\r\nSec-WebSocket-Protocol: koema-term\r\n\r\n`);

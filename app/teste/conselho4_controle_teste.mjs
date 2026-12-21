@@ -1,6 +1,7 @@
 // Conselho 4 · B1 e B2 (Controle total). Fábrica de casos: cada comando que MUDA arquivo × { `--`, argumento com hífen que é arquivo, link
 // para fora, link quebrado, `-t dir`, `--target-directory=dir`, opção colada }. E git: com repositório sintético que configura programa
 // externo, nenhum subcomando passa livre e a sentinela não nasce. Rodar: node --test teste/conselho4_controle_teste.mjs
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,4 +1,5 @@
 // CAL5 · assentos: lotação por horário e saída individual sem apagar o grupo. Espec: evidencias/retomada-maquina-a/cal5-assentos/F3.md.
+import './_tmp_isolado.mjs'; // primeiro: TMPDIR só deste arquivo, apagado no fim
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
